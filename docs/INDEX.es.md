@@ -10,7 +10,6 @@
 - [Pruebas WebSocket SignalR con HTML](SIGNALR.es.md)
 - [Referencia de APIs](API.es.md)
 - [Seguridad, límites y pendientes](SECURITY.es.md)
-- [Modelo de datos y migraciones](DATA-MODEL.es.md)
 - [Pruebas automatizadas e integración SQL](TESTING.es.md)
 - [Hoja de ruta](ROADMAP.es.md)
 - [Demo para revisores de portafolio/Alignerr](DEMO.es.md)

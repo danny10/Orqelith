@@ -15,4 +15,4 @@
 
 REST remains the source of truth. SignalR sends lightweight change notices. Modern filtered listings use **POST+JSON**; individual lookup endpoints use `GET`.
 
-The author previously reported 74 non-SQL and 8 isolated SQL tests and manual tenant/SignalR demonstrations; this export does not claim they were rerun.
+Previously verified on the clean local copy: **81/81 non-SQL + 8/8 isolated SQL = 89/89 local tests**, plus manual tenant/SignalR scenarios. GitHub Actions `Backend CI` also succeeded after commit `579975d`; CI does not run SQL tests. This documentation audit does not claim fresh test executions.

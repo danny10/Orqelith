@@ -13,3 +13,15 @@ Use runtime Swagger and the [84-request Postman collection](../postman/Orqelith.
 | All | respective port | `GET /health`, `/health/ready` |
 
 Protected calls require a current JWT, tenant-specific operations require selected organization and relevant permission. Advanced listings use **POST+JSON**. `GetMySessionId()` is a **hub invocation**, not HTTP GET/POST.
+
+## Shared contracts for the future Angular frontend
+
+Success envelopes use `ApiResponseDto<T>` (`Success`, `Message`, `Data` in C#); verify actual JSON casing in Swagger/Postman before locking TypeScript interfaces. POST listings return `ApiResponseDto<PagedResponseDto<T>>` with C# pagination fields `Pagina`, `TamanoPagina`, `TotalRegistros`, `TotalPaginas`, `Registros`. **Not all endpoints return JSON**: session revocation, for example, returns `204 No Content`.
+
+Base `ListRequestDto` defines `Pagina` (default **1**), `TamanoPagina` (default **20**, max **100**), `OrdenCampo`, and `OrdenDireccion` (`asc` / `desc`, default `desc`). Domain-specific request DTOs define their own filters and allowed sort fields; do not infer them. Server tenant scoping runs before count/pagination; do not trust a freely supplied tenant ID as a search filter.
+
+**HTTP handling:** distinguish `400` validation, `401` authentication/invalid session or account-lockout flow, `403` permission denial, `404` missing or out-of-scope resources, `409` endpoint-dependent conflicts, and `429` on rate-limited Auth actions. Confirm the error envelope with the `OrqelithCommon` exception middleware and runtime Swagger before implementing a global interceptor.
+
+**SignalR:** connect with the SignalR client to the relevant service's `/hubs/tenant`; listen to transport event **`entity.changed`**. The `TenantChangeMessage` payload contains C# fields `Tipo` (e.g. `cobro.changed`), `Id`, `Accion`, `FechaUtc`; verify serialized JSON casing. Refresh through authenticated REST upon notification. `GetMySessionId()` is a Hub call, never an HTTP route.
+
+**Authority:** source controllers/DTOs and each service's runtime Swagger. This guide does not invent new endpoints or claim planned contracts are implemented.

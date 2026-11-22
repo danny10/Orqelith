@@ -15,4 +15,4 @@
 
 Los endpoints REST son la fuente de verdad. Un evento SignalR significa **“consulta de nuevo este registro”**. Los listados modernos usan **POST con JSON** para filtros/orden/paginación; `GET` permanece en consultas puntuales por ID.
 
-Las pruebas históricas del desarrollador: 74 no SQL y 8 SQL, más escenarios manuales de aislamiento y SignalR. No se atribuyen esas ejecuciones a esta copia exportada.
+Verificaciones anteriores en la copia limpia: **81/81 no SQL + 8/8 SQL aisladas = 89/89 locales**, más escenarios manuales de aislamiento y SignalR. GitHub Actions `Backend CI` también finalizó exitosamente después del commit `579975d`; CI no ejecuta las pruebas SQL. No se atribuyen nuevas ejecuciones a esta auditoría documental.

@@ -18,7 +18,7 @@ dotnet test Orqelith.sln -c Release --filter "Category!=SqlServer"
 dotnet list Orqelith.sln package --vulnerable --include-transitive
 ```
 
-Las pruebas de SQL se ejecutan **aisladamente**, usando scripts bajo `scripts/` y bases controladas (no apuntar a datos reales). **Antecedentes informados por el autor:** 74 pruebas sin SQL y 8 de integración SQL aprobadas en ejecuciones previas. No se afirma haberlas vuelto a ejecutar en esta exportación ni se presenta el número como conteo universal del código actual.
+Las pruebas de SQL se ejecutan **aisladamente**, usando scripts bajo `scripts/` y bases controladas (no apuntar a datos reales). **Resultado local confirmado anteriormente en la copia limpia:** **81/81** pruebas no SQL y **8/8** pruebas de integración SQL aisladas (**89/89** en total). Esas ejecuciones ocurrieron en el entorno local verificado, no durante esta auditoría documental. GitHub Actions `Backend CI` terminó correctamente después del commit `579975d`; CI ejecuta las pruebas no SQL, **no** las de SQL Server. Los resultados no son una certificación productiva.
 
 ## Criterios previos a publicar
 

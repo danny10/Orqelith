@@ -14,3 +14,12 @@
 8. **Después:** ampliar módulos (inventario/ventas/facturación/reportes/agenda médica) y construir una app móvil híbrida.
 
 **No consta una decisión final verificable** sobre paleta de colores, biblioteca de UI (Material, PrimeNG, etc.), tipografía, estructura exacta del dashboard o mockups. Esos detalles no se inventan ni se presentan como instrucciones ya confirmadas.
+
+## Reglas de integración que debe respetar Angular
+
+- Usar el [contrato compartido API](API.es.md) para paginación, paginación máxima de 100 y formatos de respuestas, confirmando los nombres JSON reales en Swagger.
+- Manejar explícitamente `429` (límite temporal) frente a `401` (autenticación), `403` (autorización) y `404` (recurso fuera de alcance o inexistente); evitar reintentos agresivos ante `429`.
+- No deducir permisos solo por nombre de rol. Leer las capacidades autorizadas del contexto/token y permitir que el backend revalide `sid`, `org_id`, MFA y permisos.
+- En SignalR escuchar `entity.changed`, filtrar según `Tipo` y recargar el recurso desde REST; no persistir eventos como si fueran un histórico garantizado.
+
+Las medidas de frontend son complementarias: no sustituyen las políticas de servidor ni convierten el rate limiting actual en una configuración aprobada para producción.
