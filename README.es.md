@@ -75,3 +75,7 @@ Se utiliza **arquitectura por microservicios y capas** como ejercicio deliberado
 ## Avisos
 
 No publiques `.env`, `appsettings.Development.json`, passwords, JWT, bases `.mdf/.bak`, logs ni entornos Postman reales. La [comprobación de publicación](docs/PUBLISH.es.md) es obligatoria antes de subir el repositorio. La seguridad de producción, correo end-to-end, auditoría NuGet y despliegue público son tareas pendientes.
+<!-- ORQELITH-VALIDATION-20261122 -->
+## Validacion del backend â€” 22 de noviembre de 2026
+
+En la copia exportada `Orqelith_GitHub`, el autor confirmo una compilacion Release de .NET 10, **81/81 pruebas automatizadas sin SQL**, **8/8 pruebas de integracion SQL Server aisladas** (89/89 en total) y una auditoria NuGet sin vulnerabilidades conocidas reportadas en los origenes configurados. El trabajo `verify` de GitHub Actions **Backend CI** finalizo correctamente para el commit `9a7f5ef`; CI **no ejecuta** las pruebas SQL de integracion. Estos resultados corresponden al entorno y commit verificados y no certifican que el proyecto este listo para produccion.

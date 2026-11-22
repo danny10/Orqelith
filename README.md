@@ -71,3 +71,7 @@ Microservices are chosen intentionally to showcase **bounded contexts, per-servi
 [Index](docs/INDEX.md) · [Architecture](docs/ARCHITECTURE.md) · [Current features](docs/FEATURES.md) · [Setup](docs/SETUP.md) · [Postman](docs/POSTMAN.md) · [SignalR](docs/SIGNALR.md) · [Security](docs/SECURITY.md) · [Data model](docs/DATA-MODEL.md) · [API](docs/API.md) · [Testing](docs/TESTING.md) · [Roadmap](docs/ROADMAP.md) · [Reviewer demo](docs/DEMO.md) · [Publish checklist](docs/PUBLISH.md) · [Future Angular UI](docs/FRONTEND.md).
 
 **Do not publish** local development config, `.env`, credentials, real Postman environments, JWTs, SQL databases, or logs. Review the [publishing checklist](docs/PUBLISH.md) and independently validate installation, dependencies and security before claiming production readiness.
+<!-- ORQELITH-VALIDATION-20261122 -->
+## Verified portfolio build â€” November 22, 2026
+
+On the exported `Orqelith_GitHub` copy, the author confirmed a successful .NET 10 Release build, **81/81 non-SQL automated tests**, **8/8 isolated SQL Server integration tests** (89/89 in total), and a NuGet vulnerability audit that reported no known vulnerable packages in the configured sources. The GitHub Actions **Backend CI** `verify` job succeeded for commit `9a7f5ef`; CI does **not** execute SQL integration tests. These are results for the verified environment and commit, not a production-readiness certification.
