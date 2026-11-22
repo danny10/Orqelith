@@ -1,0 +1,22 @@
+name: Orqelith / Backend CI
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Restore
+        run: dotnet restore Orqelith.sln
+      - name: Build Release
+        run: dotnet build Orqelith.sln -c Release --no-restore
+      - name: Tests without SQL integration (SQL run on controlled local instance)
+        run: dotnet test Orqelith.sln -c Release --no-build --filter 'Category!=SqlServer'
+      - name: NuGet vulnerability audit (including transitive)
+        run: dotnet list Orqelith.sln package --vulnerable --include-transitive

@@ -1,0 +1,63 @@
+# Build outputs and local IDE state
+.vs/
+.vs*/
+**/.vs/
+**/.vs*/
+**/bin/
+**/obj/
+**/TestResults/
+TestResults/
+.idea/
+.vscode/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+**/REPORTE_GIT_LOCAL.txt
+INFORMES_PRIVADOS/
+*.trx
+coverage/
+**/coverage/
+
+# Local credentials and untracked environments
+.env
+.env.*
+!.env.example
+**/appsettings.Development.json
+**/appsettings.Local.json
+**/appsettings.Production.json
+**/appsettings.Staging.json
+**/secrets.json
+**/secrets.*.json
+*.pfx
+*.p12
+*.key
+*.pem
+*.snk
+*.publishsettings
+
+# Local databases, archives, backups and exports
+*.mdf
+*.ldf
+*.bak
+*.backup
+*.zip
+*.7z
+*.rar
+.vs_respaldo*/
+**/.vs_respaldo*/
+*RESPALDO_FASE*/
+**/*RESPALDO_FASE*/
+backup/
+backups/
+**/backup/
+**/backups/
+
+# Keep EF Core source migrations, SQL scripts and the shared F5 profile in Git.
+
+# Private Postman environments and generated export folders
+postman/*environment*.json
+!postman/*.example.json
+**/Orqelith_GitHub_Export*/
+**/RESPALDO_SIGNALR*/
+*.ps1.user

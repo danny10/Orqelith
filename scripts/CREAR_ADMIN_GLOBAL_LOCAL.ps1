@@ -1,0 +1,38 @@
+#Requires -Version 5.1
+# Single-use OFFLINE bootstrap for a freshly prepared local Auth database.
+[CmdletBinding()]
+param()
+$ErrorActionPreference = 'Stop'
+$root = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+if (-not (Test-Path (Join-Path $root 'Orqelith.sln'))) { throw 'Orqelith.sln no encontrado.' }
+if (-not (Test-Path (Join-Path $root 'OrqelithAuth\appsettings.Development.json'))) {
+    throw 'Configure primero Auth local con SETUP_WINDOWS.ps1 o una configuracion privada equivalente.'
+}
+Write-Host 'Deten OrqelithAuth si esta iniciado. Este proceso es offline y crea UN Global si no existe.'
+$email = Read-Host 'Correo NUEVO del Administrador Global'
+if ($email -notmatch '^[^@\s]+@[^@\s]+\.[^@\s]+$') { throw 'Correo invalido.' }
+$passwordSecure = Read-Host -AsSecureString 'Contrasena fuerte (oculta)'
+$ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($passwordSecure)
+try { $password = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr) }
+finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr) }
+$oldEmail = [Environment]::GetEnvironmentVariable('ORQ_BOOTSTRAP_EMAIL','Process')
+$oldPass = [Environment]::GetEnvironmentVariable('ORQ_BOOTSTRAP_PASSWORD','Process')
+$oldEnv = [Environment]::GetEnvironmentVariable('ASPNETCORE_ENVIRONMENT','Process')
+try {
+    [Environment]::SetEnvironmentVariable('ORQ_BOOTSTRAP_EMAIL',$email,'Process')
+    [Environment]::SetEnvironmentVariable('ORQ_BOOTSTRAP_PASSWORD',$password,'Process')
+    [Environment]::SetEnvironmentVariable('ASPNETCORE_ENVIRONMENT','Development','Process')
+    Push-Location $root
+    try {
+        & dotnet run --project OrqelithAuth --no-launch-profile -- --bootstrap-global
+        if ($LASTEXITCODE -ne 0) { throw 'Bootstrap fallido. No intentes crear roles por SQL. Revisa el mensaje del servicio.' }
+    }
+    finally { Pop-Location }
+}
+finally {
+    [Environment]::SetEnvironmentVariable('ORQ_BOOTSTRAP_EMAIL',$oldEmail,'Process')
+    [Environment]::SetEnvironmentVariable('ORQ_BOOTSTRAP_PASSWORD',$oldPass,'Process')
+    [Environment]::SetEnvironmentVariable('ASPNETCORE_ENVIRONMENT',$oldEnv,'Process')
+    $password = $null
+}
+Write-Host 'Listo. Inicia APIs, configura MFA de este usuario y selecciona organizacion desde Postman.' -ForegroundColor Green

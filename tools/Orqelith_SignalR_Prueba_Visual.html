@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Orqelith · Verificador local de SignalR</title>
+  <style>
+    :root {font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:dark;background:#101726;color:#eaf0fa;line-height:1.5}
+    *{box-sizing:border-box}body{max-width:1050px;margin:36px auto;padding:0 20px}h1{margin:0 0 6px;font-size:25px}p{color:#b9c6d9;margin:0 0 18px}.note{font-size:13px;color:#aebed0;margin:12px 0 22px}.toolbar{display:flex;gap:12px;align-items:center;margin:20px 0;flex-wrap:wrap}
+    select,input,button{font:inherit}select,input{color:#fff;background:#192438;border:1px solid #40506c;padding:10px;border-radius:8px;min-width:0}button{background:#176fa6;border:0;border-radius:8px;padding:10px 15px;color:#fff;font-weight:600;cursor:pointer}button:disabled{opacity:.5;cursor:default}.secondary{background:#344259}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(285px,1fr));gap:14px}.panel{background:#182335;border:1px solid #3b4b65;border-radius:12px;padding:18px;min-width:0}.panel h2{font-size:17px;margin:0 0 8px}.status{color:#eab96b;margin-bottom:12px;font-size:13px}.status.ok{color:#63deb2}.status.bad{color:#ff8585}.token{display:block;width:100%;margin:7px 0 9px}.actions{display:flex;gap:8px;flex-wrap:wrap}.session-result{margin-top:10px;font-size:12px;color:#aebed0;overflow-wrap:anywhere}.events{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;white-space:pre-wrap;word-break:break-word;margin:14px 0 0;background:#101726;border:1px solid #344259;border-radius:7px;min-height:130px;max-height:320px;overflow:auto;padding:12px}.instructions{background:#14263a;padding:15px;border-left:3px solid #4d9ed4;margin-bottom:18px;border-radius:7px}.instructions ol{margin:6px 0 0 22px;padding:0}.small{font-size:12px;color:#aebed0}.badge{border:1px solid #49607f;border-radius:18px;padding:4px 10px;font-size:12px}footer{margin:20px 0;font-size:12px;color:#8da0ba}
+  </style>
+</head>
+<body>
+  <h1>Orqelith · Prueba visual de SignalR</h1>
+  <p>Conecta usuarios con su accessToken y comprueba los eventos <code>entity.changed</code> sin PowerShell, Docker ni paquetes externos.</p>
+  <div class="instructions"><strong>Instrucciones</strong><ol><li>Inicia OrqelithAuth y OrqelithClientes.</li><li>En Postman, copia el <b>valor real</b> de <code>adminEmpresaToken</code> y pégalo en el campo Administrador. Pulsa <b>Conectar</b>.</li><li>Repite con <code>operadorToken</code> en el campo Operador. Los tokens deben tener contexto de la misma organización.</li><li>Desde Postman crea o modifica una persona autorizada y comprueba los eventos en ambas columnas.</li><li>Después puedes probar Cobros o una tercera organización cambiando el servicio y los tokens.</li><li>En Cobros, después de conectar al Operador, pulsa <b>Consultar sesión</b> para obtener el ID exacto que debes revocar.</li></ol></div>
+  <div class="toolbar"><label for="service">Servicio:</label><select id="service"><option value="5102">Clientes · localhost:5102</option><option value="5103">Cobros · localhost:5103</option></select><span class="badge">Solo entorno local</span></div>
+  <main class="grid">
+    <section class="panel" data-client="0"><h2>Administrador de Empresa</h2><div class="status" aria-live="polite">Sin conectar</div><label class="small" for="token0">AccessToken JWT con contexto</label><input id="token0" class="token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Pegar accessToken real"><div class="actions"><button class="connect">Conectar</button><button class="secondary disconnect" disabled>Desconectar</button></div><pre class="events">Esperando conexión…</pre></section>
+    <section class="panel" data-client="1"><h2>Operador</h2><div class="status" aria-live="polite">Sin conectar</div><label class="small" for="token1">AccessToken JWT con contexto</label><input id="token1" class="token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Pegar accessToken real"><div class="actions"><button class="connect">Conectar</button><button class="secondary disconnect" disabled>Desconectar</button><button class="secondary get-session" disabled>Consultar sesión</button><button class="secondary copy-session" disabled>Copiar ID</button></div><div class="session-result" aria-live="polite">Sesión SignalR: pendiente de consulta</div><pre class="events">Esperando conexión…</pre></section>
+    <section class="panel" data-client="2"><h2>Otra organización (opcional)</h2><div class="status" aria-live="polite">Sin conectar</div><label class="small" for="token2">AccessToken con contexto de organización B</label><input id="token2" class="token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Pegar accessToken real"><div class="actions"><button class="connect">Conectar</button><button class="secondary disconnect" disabled>Desconectar</button></div><pre class="events">Esperando conexión…</pre></section>
+  </main>
+  <footer>La página no guarda tokens en archivos, cookies ni almacenamiento del navegador. El JWT se utiliza únicamente para conectarse al Hub local mediante <code>access_token</code>, mecanismo admitido por Orqelith para WebSockets. No usar este comprobador con servidores públicos.</footer>
+  <script>
+    'use strict';
+    const RS = '\u001e';
+    const clients = [...document.querySelectorAll('[data-client]')].map(panel => ({
+      panel, socket: null, ping: null, buffer: '', hasHandshake: false, closedByUser: false,
+      sessionId: null, pendingSessionRequest: null, nextInvocationId: 1,
+      sessionLabel: panel.querySelector('.session-result'), getSession: panel.querySelector('.get-session'), copySession: panel.querySelector('.copy-session'),
+      token: panel.querySelector('input'), status: panel.querySelector('.status'),
+      log: panel.querySelector('.events'), connect: panel.querySelector('.connect'),
+      disconnect: panel.querySelector('.disconnect')
+    }));
+    const timestamp = () => new Date().toLocaleTimeString('es-CO', { hour12: false });
+    function append(client, message) {
+      const text = `[${timestamp()}] ${message}\n`;
+      if (client.log.textContent === 'Esperando conexión…') client.log.textContent = '';
+      client.log.textContent += text;
+      if (client.log.textContent.length > 35000) client.log.textContent = client.log.textContent.slice(-23000);
+      client.log.scrollTop = client.log.scrollHeight;
+    }
+    function setStatus(client, message, kind = '') {
+      client.status.textContent = message;
+      client.status.className = 'status ' + kind;
+    }
+    function resetSession(client) {
+      client.sessionId = null;
+      client.pendingSessionRequest = null;
+      if (client.getSession) client.getSession.disabled = true;
+      if (client.copySession) client.copySession.disabled = true;
+      if (client.sessionLabel) client.sessionLabel.textContent = 'Sesión SignalR: pendiente de consulta';
+    }
+    function requestSession(client) {
+      if (!client.hasHandshake || !client.socket || client.socket.readyState !== WebSocket.OPEN) {
+        append(client, 'Conecta primero al Operador y espera el handshake.');
+        return;
+      }
+      if (client.pendingSessionRequest !== null) return;
+      const invocationId = String(client.nextInvocationId++);
+      client.pendingSessionRequest = invocationId;
+      client.getSession.disabled = true;
+      client.socket.send(JSON.stringify({ type: 1, target: 'GetMySessionId', arguments: [], invocationId }) + RS);
+      append(client, 'Consultando sesión real de esta conexión SignalR…');
+    }
+    function closeClient(client) {
+      resetSession(client);
+      client.closedByUser = true;
+      if (client.ping !== null) { clearInterval(client.ping); client.ping = null; }
+      if (client.socket) { client.socket.close(); client.socket = null; }
+      client.connect.disabled = false;
+      client.disconnect.disabled = true;
+      setStatus(client, 'Desconectado');
+    }
+    function handleFrame(client, frame) {
+      let data;
+      try { data = JSON.parse(frame); } catch { append(client, 'Mensaje recibido que no es JSON.'); return; }
+      if (!client.hasHandshake && !Object.hasOwn(data, 'type')) {
+        client.hasHandshake = true;
+        setStatus(client, 'Handshake SignalR confirmado', 'ok');
+        append(client, 'Conexión SignalR confirmada. Esperando eventos…');
+        if (client.getSession) client.getSession.disabled = false;
+        return;
+      }
+      if (data.type === 3 && client.pendingSessionRequest === String(data.invocationId)) {
+        client.pendingSessionRequest = null;
+        if (client.getSession && client.socket?.readyState === WebSocket.OPEN) client.getSession.disabled = false;
+        if (data.error) {
+          append(client, 'ERROR al consultar sesión: ' + String(data.error));
+          return;
+        }
+        const id = typeof data.result === 'string' ? data.result : null;
+        if (!id || !/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(id)) {
+          append(client, 'Respuesta de sesión inesperada: ' + JSON.stringify(data.result ?? null));
+          return;
+        }
+        client.sessionId = id;
+        client.sessionLabel.textContent = 'Sesión SignalR del Operador: ' + id;
+        client.copySession.disabled = false;
+        append(client, 'SESION DEL OPERADOR: ' + id);
+      } else if (data.error) {
+        append(client, 'ERROR SignalR: ' + String(data.error));
+      } else if (data.type === 1 && data.target === 'entity.changed') {
+        append(client, 'EVENTO: ' + JSON.stringify(data.arguments ?? []));
+      } else if (data.type === 7) {
+        append(client, 'SignalR cerró la conexión' + (data.error ? ': ' + data.error : '.'));
+      } else if (data.type !== 6) {
+        append(client, 'Mensaje SignalR tipo ' + String(data.type));
+      }
+    }
+    function connectClient(client) {
+      const token = client.token.value.trim().replace(/^Bearer\s+/i, '');
+      if (!/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(token)) {
+        setStatus(client, 'Pega el accessToken completo (JWT de tres partes)', 'bad');
+        return;
+      }
+      if (client.socket) closeClient(client);
+      const port = document.getElementById('service').value;
+      const url = `ws://127.0.0.1:${port}/hubs/tenant?access_token=${encodeURIComponent(token)}`;
+      client.token.value = ''; // no retener el token en el input
+      client.buffer = ''; client.hasHandshake = false; client.closedByUser = false;
+      resetSession(client);
+      client.log.textContent = '';
+      setStatus(client, 'Conectando…');
+      client.connect.disabled = true;
+      client.disconnect.disabled = false;
+      let socket;
+      try { socket = new WebSocket(url); } catch (e) {
+        setStatus(client, 'No se pudo iniciar WebSocket', 'bad');
+        append(client, e.message);
+        client.connect.disabled = false; client.disconnect.disabled = true;
+        return;
+      }
+      client.socket = socket;
+      socket.onopen = () => {
+        socket.send(JSON.stringify({protocol:'json',version:1}) + RS);
+        client.ping = setInterval(() => {
+          if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({type:6}) + RS);
+        }, 12000);
+        append(client, 'WebSocket conectado. Enviando handshake SignalR…');
+      };
+      socket.onmessage = event => {
+        if (typeof event.data !== 'string') return;
+        client.buffer += event.data;
+        let idx;
+        while ((idx = client.buffer.indexOf(RS)) !== -1) {
+          const frame = client.buffer.slice(0, idx);
+          client.buffer = client.buffer.slice(idx + 1);
+          if (frame) handleFrame(client, frame);
+        }
+      };
+      socket.onerror = () => { append(client, 'Error WebSocket. Comprueba que la API y Auth están activos y el token tiene contexto/permisos.'); };
+      socket.onclose = event => {
+        if (client.ping !== null) {clearInterval(client.ping); client.ping = null;}
+        if (client.socket === socket) { client.socket = null; resetSession(client); }
+        client.connect.disabled = false; client.disconnect.disabled = true;
+        if (!client.closedByUser) {
+          setStatus(client, `Conexión cerrada (${event.code})`, 'bad');
+          append(client, `Conexión cerrada. Código ${event.code}.`);
+        }
+      };
+    }
+    for (const client of clients) {
+      client.connect.addEventListener('click', () => connectClient(client));
+      client.disconnect.addEventListener('click', () => closeClient(client));
+      if (client.getSession) client.getSession.addEventListener('click', () => requestSession(client));
+      if (client.copySession) client.copySession.addEventListener('click', async () => {
+        if (!client.sessionId) return;
+        try { await navigator.clipboard.writeText(client.sessionId); append(client, 'ID de sesión copiado.'); }
+        catch { append(client, 'No se pudo copiar automáticamente. Selecciona el ID mostrado en pantalla.'); }
+      });
+    }
+    document.getElementById('service').addEventListener('change', () => {
+      for (const client of clients) closeClient(client);
+    });
+    window.addEventListener('beforeunload', () => {
+      for (const client of clients) if (client.socket) client.socket.close();
+    });
+  </script>
+</body>
+</html>

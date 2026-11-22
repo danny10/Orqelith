@@ -1,0 +1,21 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using OrqelithAuth.Modules.Auth.Dto;
+using OrqelithCommon.Dto;
+using OrqelithAuth.Modules.Auth.Entities;
+
+namespace OrqelithAuth.Modules.Auth.Repository;
+
+public interface IRefreshTokenRepository
+{
+    Task<RefreshToken?> FindByHashAsync(string hash);
+    Task AddAsync(RefreshToken token);
+    Task<bool> TryRotateAsync(Guid tokenId, RefreshToken replacement);
+    Task<bool> IsSessionActiveAsync(Guid usuarioId, Guid sesionId);
+    Task<IReadOnlyList<SesionDto>> ListSessionsAsync(Guid usuarioId);
+    Task<PagedResponseDto<SesionDto>> PageSessionsAsync(Guid usuarioId, SesionesListRequestDto request);
+    Task<int> RevokeSessionAsync(Guid usuarioId, Guid sesionId);
+    Task<int> RevokeAllSessionsAsync(Guid usuarioId);
+    Task SaveChangesAsync();
+}
