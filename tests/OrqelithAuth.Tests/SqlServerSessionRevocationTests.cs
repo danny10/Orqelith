@@ -38,7 +38,8 @@ public class SqlServerSessionRevocationTests
         {
             UsuarioId = ownerId, SesionId = firstSession,
             TokenHash = Guid.NewGuid().ToString("N").PadRight(64, 'A'),
-            ExpiraUtc = DateTimeOffset.UtcNow.AddDays(5)
+            ExpiraUtc = DateTimeOffset.UtcNow.AddHours(8),
+            InicioSesionUtc = DateTimeOffset.UtcNow, UltimaActividadUtc = DateTimeOffset.UtcNow
         };
         await using (var setup = new AuthDbContext(options)) await setup.Database.EnsureCreatedAsync();
         try
@@ -51,7 +52,8 @@ public class SqlServerSessionRevocationTests
                     Email = "other@demo.local", NormalizedEmail = "OTHER@DEMO.LOCAL", NombreCompleto = "Otro", Activo = true });
                 db.RefreshTokens.Add(firstRefresh);
                 db.RefreshTokens.Add(new RefreshToken { UsuarioId = ownerId, SesionId = secondSession,
-                    TokenHash = Guid.NewGuid().ToString("N").PadRight(64, 'B'), ExpiraUtc = DateTimeOffset.UtcNow.AddDays(5) });
+                    TokenHash = Guid.NewGuid().ToString("N").PadRight(64, 'B'), ExpiraUtc = DateTimeOffset.UtcNow.AddHours(8),
+                    InicioSesionUtc = DateTimeOffset.UtcNow, UltimaActividadUtc = DateTimeOffset.UtcNow });
                 await db.SaveChangesAsync();
             }
             await using var read = new AuthDbContext(options);

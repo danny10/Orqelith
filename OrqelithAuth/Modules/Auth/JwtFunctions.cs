@@ -17,9 +17,13 @@ public sealed class JwtFunctions
     public JwtFunctions(IOptions<JwtOptions> config) => _config = config.Value;
 
     public (string Token, DateTimeOffset ExpiresAtUtc) CreateAccessToken(Usuario user, IEnumerable<string> roles, Guid sesionId,
-        Guid? organizacionId = null, IEnumerable<string>? permissions = null, DateTimeOffset? mfaUtc = null)
+        Guid? organizacionId = null, IEnumerable<string>? permissions = null, DateTimeOffset? mfaUtc = null,
+        DateTimeOffset? sessionEndsUtc = null)
     {
-        var expires = DateTimeOffset.UtcNow.AddMinutes(_config.AccessTokenMinutes);
+        // Nunca emitir JWT con mas de 15 minutos, incluso si un entorno tiene una configuracion antigua.
+        var expires = DateTimeOffset.UtcNow.AddMinutes(Math.Min(_config.AccessTokenMinutes, 15));
+        if (sessionEndsUtc.HasValue && expires > sessionEndsUtc.Value)
+            expires = sessionEndsUtc.Value;
         var claims = new List<Claim>
         {
             new(JwtRegisteredClaimNames.Sub, user.Id.ToString()),

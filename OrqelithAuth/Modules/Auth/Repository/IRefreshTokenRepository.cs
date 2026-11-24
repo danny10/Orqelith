@@ -10,6 +10,8 @@ namespace OrqelithAuth.Modules.Auth.Repository;
 public interface IRefreshTokenRepository
 {
     Task<RefreshToken?> FindByHashAsync(string hash);
+    Task<RefreshToken?> FindActiveSessionAsync(Guid usuarioId, Guid sesionId);
+    Task<bool> TouchSessionAsync(Guid usuarioId, Guid sesionId);
     Task AddAsync(RefreshToken token);
     Task<bool> TryRotateAsync(Guid tokenId, RefreshToken replacement);
     Task<bool> IsSessionActiveAsync(Guid usuarioId, Guid sesionId);

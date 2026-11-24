@@ -12,7 +12,8 @@ public interface IAuthService
     Task<UsuarioDto> RegisterAsync(RegisterDto dto);
     Task<AuthResponseDto> LoginAsync(LoginDto dto);
     Task<AuthResponseDto> RefreshAsync(RefreshTokenDto dto);
-    Task<AuthResponseDto> ChangeContextAsync(Guid userId, Guid orgId, string? mfaCode);
+    Task<AuthResponseDto> ChangeContextAsync(Guid userId, Guid sessionId, Guid orgId);
+    Task<bool> TouchSessionAsync(Guid userId, Guid sessionId);
     Task<bool> ValidateClaimsAsync(Guid userId, Guid sessionId, Guid? orgId,
         IEnumerable<string> roles, IEnumerable<string> permissions, bool hasMfa, DateTimeOffset? mfaTs);
     Task<bool> IsSessionActiveAsync(Guid usuarioId, Guid sesionId);

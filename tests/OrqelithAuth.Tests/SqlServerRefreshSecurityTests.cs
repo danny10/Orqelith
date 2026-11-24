@@ -60,7 +60,8 @@ public class SqlServerRefreshSecurityTests
                 db.RefreshTokens.Add(new RefreshToken
                 {
                     Id = tokenId, UsuarioId = userId, SesionId = sesionId, TokenHash = tokenHash,
-                    ExpiraUtc = DateTimeOffset.UtcNow.AddDays(1)
+                    ExpiraUtc = DateTimeOffset.UtcNow.AddHours(8),
+                    InicioSesionUtc = DateTimeOffset.UtcNow, UltimaActividadUtc = DateTimeOffset.UtcNow
                 });
                 await db.SaveChangesAsync();
             }
@@ -73,7 +74,8 @@ public class SqlServerRefreshSecurityTests
                 {
                     UsuarioId = userId, SesionId = sesionId,
                     TokenHash = Guid.NewGuid().ToString("N").PadRight(64, 'B'),
-                    ExpiraUtc = DateTimeOffset.UtcNow.AddDays(1)
+                    ExpiraUtc = DateTimeOffset.UtcNow.AddHours(8),
+                    InicioSesionUtc = DateTimeOffset.UtcNow, UltimaActividadUtc = DateTimeOffset.UtcNow
                 });
             }
             var successes = await Task.WhenAll(RotarAsync(), RotarAsync());
