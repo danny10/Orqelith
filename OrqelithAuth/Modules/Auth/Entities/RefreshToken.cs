@@ -27,6 +27,11 @@ public sealed class RefreshToken
     public Guid? OrganizacionId { get; set; }
     [Column("MFA_VERIFICADA_UTC")]
     public DateTimeOffset? MfaVerificadaUtc { get; set; }
+    // NULL en sesiones anteriores a la migracion: requieren un nuevo login (fail closed).
+    [Column("INICIO_SESION_UTC")]
+    public DateTimeOffset? InicioSesionUtc { get; set; }
+    [Column("ULTIMA_ACTIVIDAD_UTC")]
+    public DateTimeOffset? UltimaActividadUtc { get; set; }
     [Column("EXPIRA_UTC")]
     public DateTimeOffset ExpiraUtc { get; set; }
     [Column("REVOCADO_UTC")]

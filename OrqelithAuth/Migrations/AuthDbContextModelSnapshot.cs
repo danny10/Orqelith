@@ -227,6 +227,14 @@ namespace OrqelithAuth.Migrations
                         .HasColumnType("datetimeoffset")
                         .HasColumnName("FECHA_CREACION_UTC");
 
+                    b.Property<DateTimeOffset?>("InicioSesionUtc")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("INICIO_SESION_UTC");
+
+                    b.Property<DateTimeOffset?>("UltimaActividadUtc")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("ULTIMA_ACTIVIDAD_UTC");
+
                     b.Property<DateTimeOffset?>("RevocadoUtc")
                         .HasColumnType("datetimeoffset")
                         .HasColumnName("REVOCADO_UTC");

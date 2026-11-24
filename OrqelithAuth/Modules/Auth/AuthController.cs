@@ -59,10 +59,21 @@ public sealed class AuthController : ControllerBase
     [HttpPost("contexto/{organizacionId:guid}")]
     [Authorize]
     [EnableRateLimiting("auth-public")]
-    public async Task<ActionResult<ApiResponseDto<AuthResponseDto>>> Contexto(Guid organizacionId,
-        [FromBody] CambiarContextoDto dto) =>
-        Ok(ApiResponseDto<AuthResponseDto>.Ok(await _service.ChangeContextAsync(
-            User.RequiredUserId(), organizacionId, dto.CodigoMfa)));
+    public async Task<ActionResult<ApiResponseDto<AuthResponseDto>>> Contexto(Guid organizacionId)
+    {
+        if (!Guid.TryParse(User.FindFirst("sid")?.Value, out var sid)) return Unauthorized();
+        return Ok(ApiResponseDto<AuthResponseDto>.Ok(await _service.ChangeContextAsync(
+            User.RequiredUserId(), sid, organizacionId)));
+    }
+
+    [HttpPost("session/activity")]
+    [Authorize]
+    public async Task<IActionResult> Activity()
+    {
+        if (!Guid.TryParse(User.FindFirst("sid")?.Value, out var sid)) return Unauthorized();
+        if (!await _service.TouchSessionAsync(User.RequiredUserId(), sid)) return Unauthorized();
+        return NoContent();
+    }
 
     [HttpPost("sessions")]
     [Authorize]
