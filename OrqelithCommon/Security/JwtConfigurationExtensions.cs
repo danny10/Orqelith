@@ -11,11 +11,11 @@ namespace OrqelithCommon.Security;
 
 public static class JwtConfigurationExtensions
 {
-    private static bool HasRecentMfa(System.Security.Claims.ClaimsPrincipal user) =>
+    private static bool HasSessionMfa(System.Security.Claims.ClaimsPrincipal user) =>
         user.HasClaim("amr", "mfa") &&
         long.TryParse(user.FindFirst("mfa_ts")?.Value, out var unix) &&
         unix <= DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 60 &&
-        unix >= DateTimeOffset.UtcNow.AddMinutes(-60).ToUnixTimeSeconds();
+        unix >= DateTimeOffset.UtcNow.AddHours(-8).ToUnixTimeSeconds();
 
     public static IServiceCollection AddOrqelithJwt(this IServiceCollection services, IConfiguration configuration)
     {
@@ -54,10 +54,10 @@ public static class JwtConfigurationExtensions
                     .RequireAssertion(context => context.User.HasPermission(permission) &&
                         (!(context.User.IsInRole(OrqelithCommon.Constants.Roles.AdministradorGlobal) ||
                            context.User.IsInRole(OrqelithCommon.Constants.Roles.AdministradorEmpresa)) ||
-                          HasRecentMfa(context.User))));
+                          HasSessionMfa(context.User))));
             // La MFA de la cuenta privilegiada se valida al emitir el JWT y al revisar sesión en Auth.
             policy.AddPolicy("admin-mfa", builder => builder.RequireAuthenticatedUser()
-                .RequireAssertion(ctx => HasRecentMfa(ctx.User)));
+                .RequireAssertion(ctx => HasSessionMfa(ctx.User)));
         });
         return services;
     }

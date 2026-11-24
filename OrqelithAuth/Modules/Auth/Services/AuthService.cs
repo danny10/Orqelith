@@ -99,23 +99,28 @@ public sealed class AuthService : IAuthService
         return await IssueTokensAsync(user, null, mfaVerifiedUtc);
     }
 
+    private static readonly TimeSpan IdleLimit = TimeSpan.FromMinutes(30);
+    private static readonly TimeSpan SessionLimit = TimeSpan.FromHours(8);
+
+    private static bool IsCurrentSession(RefreshToken session, DateTimeOffset now) =>
+        session.SesionId.HasValue && session.RevocadoUtc is null &&
+        session.InicioSesionUtc.HasValue && session.UltimaActividadUtc.HasValue &&
+        session.InicioSesionUtc.Value <= now && session.InicioSesionUtc.Value > now - SessionLimit &&
+        session.UltimaActividadUtc.Value <= now && session.UltimaActividadUtc.Value > now - IdleLimit &&
+        session.ExpiraUtc > now;
+
     public async Task<AuthResponseDto> RefreshAsync(RefreshTokenDto dto)
     {
         var existing = await _refreshTokens.FindByHashAsync(JwtFunctions.Hash(dto.RefreshToken));
-        if (existing is null || existing.RevocadoUtc is not null ||
-            existing.ExpiraUtc <= DateTimeOffset.UtcNow || !existing.Usuario.Activo ||
-            !existing.SesionId.HasValue ||
-            (_users.SupportsUserLockout && await _users.IsLockedOutAsync(existing.Usuario)))
+        var now = DateTimeOffset.UtcNow;
+        if (existing is null || !IsCurrentSession(existing, now) || !existing.Usuario.Activo ||
+            (_users.SupportsUserLockout && await _users.IsLockedOutAsync(existing.Usuario)) ||
+            existing.Usuario.TwoFactorEnabled != existing.MfaVerificadaUtc.HasValue)
             throw new UnauthorizedAppException("Refresh token inválido o vencido.");
 
         var accessContext = await GetContextAsync(existing.Usuario, existing.OrganizacionId);
-        if (accessContext.Organization != existing.OrganizacionId ||
-            accessContext.Roles.Length == 0)
+        if (accessContext.Organization != existing.OrganizacionId || accessContext.Roles.Length == 0)
             throw new UnauthorizedAppException("La membresía fue revocada o la sesión perdió autorización.");
-        var roles = accessContext.Roles;
-        var access = _jwt.CreateAccessToken(existing.Usuario, roles, existing.SesionId.Value,
-            accessContext.Organization, accessContext.Permissions,
-            existing.MfaVerificadaUtc);
         var refresh = JwtFunctions.NewRefreshToken();
         var replacement = new RefreshToken
         {
@@ -123,25 +128,30 @@ public sealed class AuthService : IAuthService
             SesionId = existing.SesionId,
             OrganizacionId = existing.OrganizacionId,
             MfaVerificadaUtc = existing.MfaVerificadaUtc,
+            InicioSesionUtc = existing.InicioSesionUtc,
+            UltimaActividadUtc = existing.UltimaActividadUtc, // refresh NO cuenta como actividad.
             TokenHash = JwtFunctions.Hash(refresh),
-            ExpiraUtc = DateTimeOffset.UtcNow.AddDays(30)
+            ExpiraUtc = existing.InicioSesionUtc!.Value.Add(SessionLimit)
         };
-
         if (!await _refreshTokens.TryRotateAsync(existing.Id, replacement))
             throw new UnauthorizedAppException("Refresh token inválido o vencido.");
-
+        var access = _jwt.CreateAccessToken(existing.Usuario, accessContext.Roles, existing.SesionId!.Value,
+            accessContext.Organization, accessContext.Permissions,
+            existing.MfaVerificadaUtc, existing.InicioSesionUtc.Value.Add(SessionLimit));
         return new AuthResponseDto(existing.Usuario.Id, existing.Usuario.Email ?? string.Empty,
-            access.Token, access.ExpiresAtUtc, refresh, roles);
+            access.Token, access.ExpiresAtUtc, refresh, accessContext.Roles);
     }
 
-    // orgId es un contexto explícito y nunca se obtiene de un header no firmado.
+    // Crea una unica sesión lógica al completar el login.
     private async Task<AuthResponseDto> IssueTokensAsync(Usuario user, Guid? orgId = null,
         DateTimeOffset? mfaUtc = null)
     {
         var ctx = await GetContextAsync(user, orgId);
+        var now = DateTimeOffset.UtcNow;
+        var sessionEnd = now.Add(SessionLimit);
         var sesionId = Guid.NewGuid();
         var access = _jwt.CreateAccessToken(user, ctx.Roles, sesionId,
-            ctx.Organization, ctx.Permissions, mfaUtc);
+            ctx.Organization, ctx.Permissions, mfaUtc, sessionEnd);
         var refresh = JwtFunctions.NewRefreshToken();
         await _refreshTokens.AddAsync(new RefreshToken
         {
@@ -149,8 +159,11 @@ public sealed class AuthService : IAuthService
             SesionId = sesionId,
             OrganizacionId = ctx.Organization,
             MfaVerificadaUtc = mfaUtc,
+            InicioSesionUtc = now,
+            UltimaActividadUtc = now,
+            FechaCreacionUtc = now,
             TokenHash = JwtFunctions.Hash(refresh),
-            ExpiraUtc = DateTimeOffset.UtcNow.AddDays(30)
+            ExpiraUtc = sessionEnd
         });
         await _refreshTokens.SaveChangesAsync();
         return new AuthResponseDto(user.Id, user.Email ?? string.Empty,
@@ -189,24 +202,44 @@ public sealed class AuthService : IAuthService
         return (new[] { membership.Rol }, membership.OrganizacionId, perms);
     }
 
-    public async Task<AuthResponseDto> ChangeContextAsync(Guid userId, Guid orgId, string? mfaCode)
+    // Cambiar de empresa es una accion de la misma sesión autenticada.
+    // MFA ya se verifico en el login y NO se vuelve a solicitar por su antiguedad.
+    public async Task<AuthResponseDto> ChangeContextAsync(Guid userId, Guid sessionId, Guid orgId)
     {
-        if (_db is null || orgId == Guid.Empty) throw new UnauthorizedAppException("Contexto no disponible.");
-        var user = await _users.FindByIdAsync(userId.ToString())
-            ?? throw new UnauthorizedAppException("Usuario inválido.");
-        DateTimeOffset? verified = null;
-        if (user.TwoFactorEnabled)
+        if (_db is null || orgId == Guid.Empty || sessionId == Guid.Empty)
+            throw new UnauthorizedAppException("Contexto no disponible.");
+        var session = await _refreshTokens.FindActiveSessionAsync(userId, sessionId)
+            ?? throw new UnauthorizedAppException("La sesión ya no está activa.");
+        var user = session.Usuario;
+        if (user.TwoFactorEnabled != session.MfaVerificadaUtc.HasValue)
+            throw new UnauthorizedAppException("Es necesario iniciar sesión nuevamente.");
+        var ctx = await GetContextAsync(user, orgId);
+        if (ctx.Organization != orgId || ctx.Roles.Length == 0)
+            throw new UnauthorizedAppException("No estás autorizado para esta organización.");
+        var now = DateTimeOffset.UtcNow;
+        if (!IsCurrentSession(session, now))
+            throw new UnauthorizedAppException("Sesión vencida.");
+        var refresh = JwtFunctions.NewRefreshToken();
+        var replacement = new RefreshToken
         {
-            if (string.IsNullOrWhiteSpace(mfaCode) ||
-                !await _users.VerifyTwoFactorTokenAsync(user, TokenOptions.DefaultAuthenticatorProvider, mfaCode))
-            {
-                if (_users.SupportsUserLockout) await _users.AccessFailedAsync(user);
-                throw new UnauthorizedAppException("Segundo factor inválido.");
-            }
-            verified = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
-        }
-        return await IssueTokensAsync(user, orgId, verified);
+            UsuarioId = user.Id, SesionId = sessionId, OrganizacionId = orgId,
+            InicioSesionUtc = session.InicioSesionUtc,
+            UltimaActividadUtc = now, // Cambio manual de empresa cuenta como accion real.
+            MfaVerificadaUtc = session.MfaVerificadaUtc,
+            TokenHash = JwtFunctions.Hash(refresh),
+            ExpiraUtc = session.InicioSesionUtc!.Value.Add(SessionLimit)
+        };
+        if (!await _refreshTokens.TryRotateAsync(session.Id, replacement))
+            throw new UnauthorizedAppException("La sesión cambió; vuelve a intentar.");
+        var access = _jwt.CreateAccessToken(user, ctx.Roles, sessionId,
+            ctx.Organization, ctx.Permissions, session.MfaVerificadaUtc,
+            session.InicioSesionUtc.Value.Add(SessionLimit));
+        return new AuthResponseDto(user.Id, user.Email ?? string.Empty,
+            access.Token, access.ExpiresAtUtc, refresh, ctx.Roles);
     }
+
+    public Task<bool> TouchSessionAsync(Guid userId, Guid sessionId) =>
+        _refreshTokens.TouchSessionAsync(userId, sessionId);
 
     // Se comprueban en Auth los permisos contra membresías vivas para impedir
     // que una modificación de rol conserve privilegios por un JWT anterior.
@@ -221,13 +254,15 @@ public sealed class AuthService : IAuthService
         var stored = await _db.RefreshTokens.AsNoTracking().AnyAsync(r =>
             r.UsuarioId == userId && r.SesionId == sessionId && r.RevocadoUtc == null &&
             r.ExpiraUtc > DateTimeOffset.UtcNow && r.OrganizacionId == orgId &&
+            r.InicioSesionUtc.HasValue && r.InicioSesionUtc > DateTimeOffset.UtcNow.AddHours(-8) &&
+            r.UltimaActividadUtc.HasValue && r.UltimaActividadUtc > DateTimeOffset.UtcNow.AddMinutes(-30) &&
             r.MfaVerificadaUtc == mfaTs);
         if (!stored) return false;
         var expected = await GetContextAsync(user, orgId);
         if (expected.Organization != orgId ||
             !expected.Roles.ToHashSet(StringComparer.Ordinal).SetEquals(roles) ||
             !expected.Permissions.ToHashSet(StringComparer.Ordinal).SetEquals(permissions)) return false;
-        if (hasMfa != mfaTs.HasValue || (hasMfa && !user.TwoFactorEnabled)) return false;
+        if (hasMfa != mfaTs.HasValue || user.TwoFactorEnabled != hasMfa) return false;
         return true;
     }
 

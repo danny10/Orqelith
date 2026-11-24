@@ -20,12 +20,12 @@ public class JwtTests
     private const string Audience = "Orqelith.Api.Tests";
 
     [Fact]
-    public void CrearJwt_IncluyeUsuarioRolesYExpiracion()
+    public void CrearJwt_IncluyeUsuarioRolesYLimitaLaExpiracionA15Minutos()
     {
         var usuario = new Usuario { Id = Guid.NewGuid(), Email = "demo@orqelith.test", NombreCompleto = "Prueba" };
         var sut = new JwtFunctions(Options.Create(new JwtOptions
         {
-            Key = Key, Issuer = Issuer, Audience = Audience, AccessTokenMinutes = 30
+            Key = Key, Issuer = Issuer, Audience = Audience, AccessTokenMinutes = 30 // Valor antiguo: la emision se limita a 15 minutos.
         }));
 
         var (token, vence) = sut.CreateAccessToken(usuario, new[] { "Operador" }, Guid.NewGuid());
@@ -35,7 +35,7 @@ public class JwtTests
         Assert.Contains(Audience, jwt.Audiences);
         Assert.Contains(jwt.Claims, c => c.Type == ClaimTypes.NameIdentifier && c.Value == usuario.Id.ToString());
         Assert.Contains(jwt.Claims, c => c.Type == ClaimTypes.Role && c.Value == "Operador");
-        Assert.InRange((vence - DateTimeOffset.UtcNow).TotalMinutes, 29, 31);
+        Assert.InRange((vence - DateTimeOffset.UtcNow).TotalMinutes, 14, 16);
 
         var parametros = new TokenValidationParameters
         {
@@ -108,5 +108,17 @@ public class JwtTests
         Assert.True(parametros.ValidateIssuerSigningKey);
         Assert.True(parametros.ValidateLifetime);
         Assert.Equal(TimeSpan.FromMinutes(1), parametros.ClockSkew);
+    }
+
+    [Fact]
+    public void Jwt_ExpiracionLimitadaPorFinDeSesion()
+    {
+        var sut = new JwtFunctions(Options.Create(new JwtOptions
+        { Key = Key, Issuer = Issuer, Audience = Audience, AccessTokenMinutes = 15 }));
+        var end = DateTimeOffset.UtcNow.AddMinutes(3);
+        var (jwt, expiry) = sut.CreateAccessToken(new Usuario { Id = Guid.NewGuid() },
+            new[] { "Operador" }, Guid.NewGuid(), sessionEndsUtc: end);
+        Assert.True(expiry <= end);
+        Assert.True(new JwtSecurityTokenHandler().ReadJwtToken(jwt).ValidTo <= end.UtcDateTime);
     }
 }

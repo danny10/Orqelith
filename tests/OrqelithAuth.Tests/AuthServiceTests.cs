@@ -116,7 +116,8 @@ public class AuthServiceTests
     {
         var usuario = new Usuario { Id = Guid.NewGuid(), Email = "u@test.local", Activo = true };
         var actual = new RefreshToken { Usuario = usuario, UsuarioId = usuario.Id,
-            TokenHash = JwtFunctions.Hash("refresh-inicial"), ExpiraUtc = DateTimeOffset.UtcNow.AddDays(7), SesionId = Guid.NewGuid() };
+            TokenHash = JwtFunctions.Hash("refresh-inicial"), ExpiraUtc = DateTimeOffset.UtcNow.AddHours(8), SesionId = Guid.NewGuid(),
+            InicioSesionUtc = DateTimeOffset.UtcNow, UltimaActividadUtc = DateTimeOffset.UtcNow };
         _refresh.Setup(x => x.FindByHashAsync(actual.TokenHash)).ReturnsAsync(actual);
         _manager.Setup(x => x.GetRolesAsync(usuario)).ReturnsAsync(new List<string> { "Operador" });
         _refresh.Setup(x => x.TryRotateAsync(actual.Id, It.IsAny<RefreshToken>()))
@@ -138,7 +139,8 @@ public class AuthServiceTests
     {
         var usuario = new Usuario { Id = Guid.NewGuid(), Activo = true };
         var actual = new RefreshToken { Usuario = usuario, UsuarioId = usuario.Id,
-            TokenHash = JwtFunctions.Hash("simultaneo"), ExpiraUtc = DateTimeOffset.UtcNow.AddDays(7), SesionId = Guid.NewGuid() };
+            TokenHash = JwtFunctions.Hash("simultaneo"), ExpiraUtc = DateTimeOffset.UtcNow.AddHours(8), SesionId = Guid.NewGuid(),
+            InicioSesionUtc = DateTimeOffset.UtcNow, UltimaActividadUtc = DateTimeOffset.UtcNow };
         _refresh.Setup(x => x.FindByHashAsync(actual.TokenHash)).ReturnsAsync(actual);
         _manager.Setup(x => x.GetRolesAsync(usuario)).ReturnsAsync(new List<string> { "Operador" });
         _refresh.Setup(x => x.TryRotateAsync(actual.Id, It.IsAny<RefreshToken>())).ReturnsAsync(false);
@@ -188,5 +190,46 @@ public class AuthServiceTests
         _refresh.Verify(x => x.RevokeSessionAsync(owner, sid), Times.Once);
         await Assert.ThrowsAsync<UnauthorizedAppException>(() => SUT().LogoutSessionAsync(Guid.Empty, sid));
         _refresh.Verify(x => x.RevokeAllSessionsAsync(It.IsAny<Guid>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Refresh_SesionInactivaPor30Minutos_RechazaSinRotar()
+    {
+        var user = new Usuario { Id = Guid.NewGuid(), Activo = true };
+        var token = new RefreshToken { UsuarioId = user.Id, Usuario = user, SesionId = Guid.NewGuid(),
+            TokenHash = JwtFunctions.Hash("sin-actividad"),
+            InicioSesionUtc = DateTimeOffset.UtcNow.AddHours(-1),
+            UltimaActividadUtc = DateTimeOffset.UtcNow.AddMinutes(-31),
+            ExpiraUtc = DateTimeOffset.UtcNow.AddHours(7) };
+        _refresh.Setup(x => x.FindByHashAsync(token.TokenHash)).ReturnsAsync(token);
+        await Assert.ThrowsAsync<UnauthorizedAppException>(() => SUT().RefreshAsync(new RefreshTokenDto
+        { RefreshToken = "sin-actividad" }));
+        _refresh.Verify(x => x.TryRotateAsync(It.IsAny<Guid>(), It.IsAny<RefreshToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Refresh_SesionAbsolutaDe8Horas_RechazaSinRotar()
+    {
+        var user = new Usuario { Id = Guid.NewGuid(), Activo = true };
+        var token = new RefreshToken { UsuarioId = user.Id, Usuario = user, SesionId = Guid.NewGuid(),
+            TokenHash = JwtFunctions.Hash("mas-de-ocho-horas"),
+            InicioSesionUtc = DateTimeOffset.UtcNow.AddHours(-8).AddMinutes(-1),
+            UltimaActividadUtc = DateTimeOffset.UtcNow.AddMinutes(-2),
+            ExpiraUtc = DateTimeOffset.UtcNow.AddHours(1) };
+        _refresh.Setup(x => x.FindByHashAsync(token.TokenHash)).ReturnsAsync(token);
+        await Assert.ThrowsAsync<UnauthorizedAppException>(() => SUT().RefreshAsync(new RefreshTokenDto
+        { RefreshToken = "mas-de-ocho-horas" }));
+        _refresh.Verify(x => x.TryRotateAsync(It.IsAny<Guid>(), It.IsAny<RefreshToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Login_MfaActivado_SinCodigoNoEmiteSesion()
+    {
+        var user = new Usuario { Id = Guid.NewGuid(), Email = "mfa@test.local", Activo = true, TwoFactorEnabled = true };
+        _usuarios.Setup(x => x.FindByEmailAsync(user.Email!)).ReturnsAsync(user);
+        _manager.Setup(x => x.CheckPasswordAsync(user, "Clave#2026")).ReturnsAsync(true);
+        await Assert.ThrowsAsync<UnauthorizedAppException>(() => SUT().LoginAsync(new LoginDto
+        { Email = user.Email!, Password = "Clave#2026", CodigoMfa = null }));
+        _refresh.Verify(x => x.AddAsync(It.IsAny<RefreshToken>()), Times.Never);
     }
 }
