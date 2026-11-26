@@ -41,6 +41,7 @@ public sealed class ExceptionHandlingMiddleware
                 Instance = context.Request.Path.ToString()
             };
             problem.Extensions["traceId"] = context.TraceIdentifier;
+            if (exception is UnauthorizedAppException { Code: { } code }) problem.Extensions["code"] = code;
             context.Response.ContentType = "application/problem+json";
             await context.Response.WriteAsJsonAsync(problem);
         }

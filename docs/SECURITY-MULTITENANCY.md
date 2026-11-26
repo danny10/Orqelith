@@ -1,0 +1,11 @@
+> **Current status (2026-11-25):** [Technical acceptance and production checklist](ACCEPTANCE-2026-11-25.md). 225/225 automated tests passed, none failed or skipped; prior NuGet/npm audits found no vulnerabilities (before the refresh fix). This cutoff supersedes conflicting historical counts and open items.
+
+# Orqelith — Multi-tenant security design
+
+> **Current update:** [Organization administration](ORGANIZACIONES_ADMIN.md). This specification supersedes historical public registration, recent-MFA, Postman and unscoped global-access workflows.
+
+Roles: `AdministradorGlobal` can manage all organizations; `AdministradorEmpresa` manages only its own organization; `Operador` receives strictly allowlisted permissions. The old `Administrador` role stays legacy and is **not** automatically promoted. `Consulta` receives explicitly assigned read permissions (clientes.read, cobros.read, pagos.read); no writes or administration. Cobros/Pagos also enforces ownership scope. An **organization** is the tenant using Orqelith, distinct from a juridical-person customer.
+
+Public self-registration is disabled (403); non-global users are provisioned through an authorized organization. Auth confirms email ownership before membership can be assigned; multi-factor authentication is required for privileged actions. The first global administrator is provisioned with an offline console command. Auth issues signed `sid`, `org_id`, role and granular permission claims, and revalidates current memberships on every authenticated call. Business services fail closed when Auth is unavailable. Both business database contexts apply tenant-level query filters; new rows get tenant IDs from verified token context. All legacy rows with NULL tenant ID are quarantined pending verified reconciliation.
+
+Migration and local setup: see [Guía española](MIGRACION-LOCAL-SEGURA.es.md). The audit tables cover EF tracked changes; bulk `ExecuteUpdateAsync` operations require additional transactional audit instrumentation before claiming regulatory-grade auditing. Distributed tracing, private-network TLS, secret vaults, reliable monitoring, tested disaster recovery and production hardening are future deployment work, not completed local infrastructure.

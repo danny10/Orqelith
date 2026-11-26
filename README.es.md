@@ -1,81 +1,85 @@
-# Orqelith — Backend multiempresa con .NET 10
+> **Estado vigente (25/11/2026):** [Aceptación técnica y checklist de producción](docs/ACCEPTANCE-2026-11-25.es.md). 225/225 pruebas automatizadas, cero fallidas u omitidas; auditorías NuGet/npm previas sin vulnerabilidades detectadas (antes del ajuste refresh). Este corte sustituye cifras y pendientes históricos contradictorios.
 
-**Español** · [English](README.md) · [Documentación](docs/INDEX.es.md) · [Guía de demo](docs/DEMO.es.md)
+> **Actualización de seguridad vigente:** [Guía de seguridad y aceptación](docs/SECURITY-HARDENING.es.md). Incluye rate limit general, CSP, recuperación de 30 min, confirmación de correo de 24 h, migración de secretos MFA, Gitleaks, CodeQL y evidencia CI. Las instrucciones anteriores que contradigan esta guía quedan sustituidas.
 
-> **Estado:** backend de portafolio en evolución. No es un producto SaaS desplegado ni se afirma que esté certificado para producción. La rama se ha preparado para publicarse **sin secretos locales**; los cambios recientes de la máquina del autor deben sincronizarse y verificarse antes del push.
+# Orqelith — Plataforma empresarial multiempresa
 
-## ¿Qué es y para quién?
+> **Actualización vigente:** [Administración de organizaciones](docs/ORGANIZACIONES_ADMIN.es.md). Esta especificación prevalece sobre flujos históricos de registro público, MFA temporal, contratos Postman y acceso global sin contexto.
 
-**Orqelith** es el backend de una futura plataforma para **profesionales independientes y pequeñas o medianas empresas** que necesitan gestionar usuarios, organizaciones, clientes, cobros, pagos parciales, saldos e historial. Está pensado para demostrar arquitectura, seguridad e integridad financiera; no incluye todavía una interfaz web comercial.
+**Español** · [English](README.md)
 
-## ¿Qué hace hoy?
+> Proyecto personal en desarrollo. Este repositorio muestra un backend funcional y sus decisiones de ingeniería; no se presenta como un producto SaaS desplegado ni como una plataforma comercial terminada.
 
-- Identidad con ASP.NET Core Identity: registro, JWT, refresh tokens rotativos, MFA TOTP, sesiones revocables, roles y permisos.
-- Organizaciones y membresías, contexto de organización en JWT, aislamiento de datos y auditoría.
-- Clientes: personas naturales y empresas cliente, con consultas y listados **POST + JSON** paginados (máximo 100).
-- Cobros individuales/empresariales, pagos y abonos, cálculo de saldo, protección de sobrepago, historial, transacciones e idempotencia.
-- Señalización en tiempo real mediante **SignalR** (`/hubs/tenant`): notificaciones de cambios a conexiones autorizadas de la organización; validación de sesión al entregar eventos y monitor de revocación. HTML de prueba incluido.
-- Swagger, salud de servicios, registro de errores, EF Core y migraciones de tres bases SQL, tests xUnit y colecciones Postman.
+Orqelith es una plataforma de gestión para profesionales independientes y empresas. Permite administrar identidades, organizaciones, clientes naturales y jurídicos, cobros, pagos parciales o totales y saldos. La siguiente evolución contempla inventario, ventas, facturación, reportes y nuevas interfaces comerciales. La fase administrativa Angular ya está implementada y validada localmente.
 
-**Por desarrollar:** inventario, ventas, facturación, administración ampliada, reportes, correo verificado de extremo a extremo, Angular y aplicación móvil; ver [roadmap](docs/ROADMAP.es.md). No se anuncian como implementados.
+## Stack y módulos
 
-## Arquitectura de un vistazo
+| Proyecto | Responsabilidad | Base de datos |
+|---|---|---|
+| `OrqelithAuth` | Usuarios, roles, MFA, sesiones, organizaciones y membresías | `OrqelithAuthDb` |
+| `OrqelithClientes` | Personas y empresas cliente, filtradas por organización | `OrqelithClientesDb` |
+| `OrqelithCobros` | Cobros, pagos, abonos, saldos, movimientos e idempotencia | `OrqelithCobrosDb` |
+| `OrqelithCommon` | JWT, autorización, excepciones y utilidades compartidas | Sin base propia |
 
-| Componente | Responsabilidad | Base SQL |
-| --- | --- | --- |
-| `OrqelithAuth` | Identidad, roles, MFA, permisos, sesiones, organizaciones y auditoría | `OrqelithAuthDb` |
-| `OrqelithClientes` | Clientes naturales y empresas | `OrqelithClientesDb` |
-| `OrqelithCobros` | Cobros, pagos, abonos, saldos e idempotencia | `OrqelithCobrosDb` |
-| `OrqelithCommon` | Contratos y código transversal: JWT, excepciones, aislamiento y SignalR | Sin BD |
-| `tests` | Pruebas de Auth, Clientes y Cobros | SQL solo en pruebas expresamente aisladas |
+**Tecnología:** .NET 10 · ASP.NET Core · EF Core 10 · SQL Server · Identity · JWT/refresh rotation · TOTP MFA · Serilog · Swagger/OpenAPI · xUnit · Postman. SQL Server se ejecuta de forma local o independiente; **Docker es opcional**.
 
-Se utiliza **arquitectura por microservicios y capas** como ejercicio deliberado de límites de dominio, bases independientes y contratos entre servicios. Un monolito modular sería una alternativa más sencilla para una operación pequeña: no afirmamos que microservicios sean universalmente superiores. [Razones, patrones y costes](docs/ARCHITECTURE.es.md).
+## Funcionalidades implementadas
 
-## Instalación rápida en Windows (sin Docker)
+- Alta administrativa (registro público denegado), login, confirmación/recuperación de cuentas mediante tokens de Identity; servicio de correo con perfiles **Mailpit (Development)** y **SMTP real (configurable)**. La entrega de correos aún está pendiente de verificación end-to-end.
+- Autenticación JWT y rotación de refresh tokens; revocación de sesiones, logout y logout global.
+- MFA verificado al inicio de la sesión; JWT 15 min, inactividad 30 min, máximo 8 h; bloqueo tras cinco fallos.
+- Organizaciones y membresías; aislamiento por organización en consultas y operaciones de negocio, más trazas de auditoría.
+- Clientes naturales y empresas cliente (distintos de las organizaciones que utilizan la plataforma).
+- Cobros por cliente, pagos y abonos transaccionales, control de sobrepago, saldos, historial e idempotencia.
 
-**Requisitos:** Windows con PowerShell 5.1+, **.NET 10 SDK**, **SQL Server 2022 Developer/Express** o SQL Server local compatible (Windows Authentication), permisos para crear 3 bases, **Postman** y navegador. Git y Visual Studio 2022+ son recomendables. No se requiere tocar ninguna conexión guardada de SSMS.
+## Inicio rápido — Windows, sin Docker
 
-1. Clona o extrae esta carpeta y abre PowerShell desde la raíz donde aparece `Orqelith.sln`.
-2. Confirma .NET y SQL local: `dotnet --info` y una conexión mediante SSMS; usa una instancia local dedicada, no tu base de otros proyectos.
-3. Prepara las **tres** bases y configuración privada con:
+**Requisitos:** .NET 10 SDK, SQL Server Developer/Express/2022 o compatible disponible localmente, PowerShell 5.1+ y Postman. Visual Studio es opcional.
 
-   ```powershell
-   powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\SETUP_WINDOWS.ps1 -SqlServer "localhost"
-   ```
+1. Clona el repositorio y abre PowerShell **en la carpeta raíz**.
+2. Ejecuta `powershell -ExecutionPolicy Bypass -File .\scripts\SETUP_WINDOWS.ps1`. Este script únicamente acepta instancias SQL locales con autenticación Windows. **Se detiene si ya existen las tres bases esperadas**, salvo que uses el modo explícito para bases existentes. Genera una clave JWT privada compartida para los tres servicios y aplica las migraciones a las bases del proyecto.
+3. **Antes de iniciar las APIs**, ejecuta `powershell -ExecutionPolicy Bypass -File .\scripts\CREAR_ADMIN_GLOBAL_LOCAL.ps1` para crear el primer usuario de forma offline. Después inicia los servicios con `powershell -ExecutionPolicy Bypass -File .\scripts\INICIAR_LOCAL.ps1`.
+4. Visita [Auth](http://localhost:5101/swagger), [Clientes](http://localhost:5102/swagger) y [Cobros](http://localhost:5103/swagger).
+5. Activa MFA (TOTP) para el Global recién creado y sigue [la guía de Postman](docs/POSTMAN.es.md). El setup no incorpora usuarios ni contraseñas de demostración.
 
-   Este script **se detiene si ya existen las bases** y no sobrescribe `appsettings.Development.json`. Para otras instancias locales: `-SqlServer ".\SQLEXPRESS"`. Genera una clave JWT común y aplica migraciones existentes.
-4. Con **Auth detenido**, crea una única cuenta Global para este entorno:
+**Ruta manual, SQL autenticado y errores frecuentes:** [Guía completa de instalación](docs/SETUP.es.md).
 
-   ```powershell
-   powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\CREAR_ADMIN_GLOBAL_LOCAL.ps1
-   ```
+## Probar con Postman
 
-   Introduce un correo de prueba propio y contraseña fuerte cuando te los solicite. No guardes credenciales en Git.
-5. Inicia las tres APIs:
+Incluye `postman/Orqelith.postman_collection.json` (**115 solicitudes, carpetas 00–14**) y `postman/Orqelith.postman_environment.example.json` (**sin secretos**). La colección guía un flujo de login → organización → contexto → clientes → cobros y pagos; además, incluye pruebas negativas de seguridad y aislamiento multiempresa. Lee [POSTMAN en español](docs/POSTMAN.es.md) antes de ejecutar pruebas que revocan sesiones.
 
-   ```powershell
-   powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\INICIAR_LOCAL.ps1
-   ```
+Las pruebas manuales previamente reportadas por el autor cubrieron las carpetas 06–08 y 7 de 9 solicitudes de la carpeta 09; **las dos confirmaciones que requieren tokens recibidos por correo siguen pendientes**. Esos resultados no sustituyen una ejecución independiente por el revisor.
 
-6. Abre `http://localhost:5101/swagger` (**Auth**), `:5102/swagger` (**Clientes**) y `:5103/swagger` (**Cobros**). Importa la [colección Postman](postman/Orqelith.postman_collection.json) y el [entorno de ejemplo](postman/Orqelith.postman_environment.example.json); configura tus cuentas localmente.
-7. Sigue la [demostración completa](docs/DEMO.es.md): login → MFA → organización/contexto → clientes → cobros/abonos → eventos SignalR.
+## Documentación ES / EN
 
-> **Precaución:** la ruta automática acepta **SQL local con autenticación Windows**. Si ya tienes bases de Orqelith, no ejecutes `SETUP_WINDOWS.ps1` nuevamente sin leer [instalación detallada](docs/SETUP.es.md). Docker existe como alternativa de infraestructura, no se presenta como un primer arranque completamente automatizado.
+[Índice](docs/INDEX.es.md) · [Arquitectura](docs/ARCHITECTURE.es.md) · [Instalación](docs/SETUP.es.md) · [Postman](docs/POSTMAN.es.md) · [Seguridad](docs/SECURITY.es.md) · [Modelo de datos](docs/DATA-MODEL.es.md) · [API](docs/API.es.md) · [Pruebas](docs/TESTING.es.md) · [Correo](docs/MAIL.es.md) · [Roadmap](docs/ROADMAP.es.md) · [Guía de GitHub](docs/PUBLISH.es.md) · [Presentación técnica](docs/PORTFOLIO.es.md)
 
-## Cómo probar
+## Transparencia y publicación
 
-- **REST:** [Postman paso a paso](docs/POSTMAN.es.md): colección principal de **84 solicitudes**, más **17 escenarios de regresión POST** independientes. No necesitas ejecutar escenarios destructivos para probar la demo.
-- **WebSockets:** abre `tools/Orqelith_SignalR_Prueba_Visual.html` (solo localhost), selecciona Clientes/Cobros y conecta tres tokens de contexto distintos. Pulsa **Consultar sesión** en Operador; revoca esa sesión con la API y comprueba la desconexión. [Guía SignalR](docs/SIGNALR.es.md).
-- **Automatizadas:** `dotnet test Orqelith.sln --filter "Category!=SqlServer"`. Las pruebas SQL aisladas son opcionales y requieren una instancia dedicada. Los resultados históricos comunicados por el autor no equivalen a CI ejecutado para esta exportación.
+Código en evolución; inventario, ventas, facturación y reportes están **planificados**. Angular cuenta con una fase administrativa implementada y validada localmente. Los secretos y conexiones privadas **no** deben publicarse. El script `scripts/COMPROBAR_PUBLICACION.ps1` inspecciona archivos habituales de riesgo antes del primer `git push`, pero ninguna búsqueda automática reemplaza una revisión humana de todo el código, imágenes, historial y autoría. No se publican bases con datos reales.
 
-## Documentación
+## Copia entregada desde el código local
 
-[Índice](docs/INDEX.es.md) · [Arquitectura](docs/ARCHITECTURE.es.md) · [Funcionalidades](docs/FEATURES.es.md) · [Instalación](docs/SETUP.es.md) · [Uso y Postman](docs/POSTMAN.es.md) · [SignalR](docs/SIGNALR.es.md) · [Seguridad](docs/SECURITY.es.md) · [Modelo de datos](docs/DATA-MODEL.es.md) · [API](docs/API.es.md) · [Pruebas](docs/TESTING.es.md) · [Roadmap](docs/ROADMAP.es.md) · [Demo para evaluadores](docs/DEMO.es.md) · [Preparación GitHub](docs/PUBLISH.es.md) · [Frontend futuro](docs/FRONTEND.es.md).
+Versión local de validación aprobada el 25/11/2026: 173/173 xUnit y 52/52 Vitest. La publicación y CI del commit definitivo requieren verificación independiente.
 
-## Avisos
+## Calidad y pruebas SQL
 
-No publiques `.env`, `appsettings.Development.json`, passwords, JWT, bases `.mdf/.bak`, logs ni entornos Postman reales. La [comprobación de publicación](docs/PUBLISH.es.md) es obligatoria antes de subir el repositorio. La seguridad de producción, correo end-to-end, auditoría NuGet y despliegue público son tareas pendientes.
-<!-- ORQELITH-VALIDATION-20261122 -->
-## Validacion del backend â€” 22 de noviembre de 2026
+[Estado de auditoría](docs/AUDIT-STATUS.es.md) · [Diagnóstico de índices y pruebas aisladas](docs/DATABASE-VALIDATION.es.md) · [Plan SignalR](docs/REALTIME-PLAN.es.md). La ejecución local incluyó pruebas SQL aisladas y cotejo de auditoría; no constituye certificación de producción.
 
-En la copia exportada `Orqelith_GitHub`, el autor confirmo una compilacion Release de .NET 10, **81/81 pruebas automatizadas sin SQL**, **8/8 pruebas de integracion SQL Server aisladas** (89/89 en total) y una auditoria NuGet sin vulnerabilidades conocidas reportadas en los origenes configurados. El trabajo `verify` de GitHub Actions **Backend CI** finalizo correctamente para el commit `9a7f5ef`; CI **no ejecuta** las pruebas SQL de integracion. Estos resultados corresponden al entorno y commit verificados y no certifican que el proyecto este listo para produccion.
+## Actualización: paginación, índices y SignalR
+
+Los listados de Personas, Empresas, Cobros por cliente, Organizaciones y Auditoría admiten paginación (`pagina=1`, `tamanoPagina=20`, máximo 100). Las operaciones exitosas de creación/edición en Personas, Empresas y Cobros, así como pagos y abonos, notifican mediante `/hubs/tenant` en Clientes/Cobros. Las conexiones requieren JWT, contexto de organización y permisos; cada destinatario se revalida antes del aviso. El frontend Angular incluye administración de organizaciones; los módulos comerciales continúan en desarrollo. [Guía técnica de paginación y tiempo real](docs/PAGINACION_Y_REALTIME.es.md).
+
+Se incluyen migraciones para índices de listados y auditoría, health checks de SQL/dependencias, comprobaciones HTTPS y manejo uniforme del error SMTP. **Esta versión requiere compilar y probar contra una instancia SQL Server local antes de publicar**; la existencia de código de pruebas no equivale a su ejecución.
+
+
+## Transporte seguro de sesión y validación
+Consulta [seguridad y criterios de aceptación](docs/HARDENING.es.md). El refresh JSON solo está disponible para clientes de desarrollo sin contexto de navegador; Angular usa cookie HttpOnly.
+
+## Frontend administrativo y resultados
+
+Angular 22.3, Angular Material, Signals y Vitest. Login, MFA, organizaciones, usuarios, roles, permisos, membresías, operaciones masivas, sesiones, perfil, auditoría y selector Estado corporativo. Para iniciar desde la carpeta `frontend`, usar Node compatible con `package.json`, `npm.cmd ci` en una instalación limpia y `npm.cmd start`; abrir `http://localhost:4200`. Las API deben estar iniciadas y el proxy local configurado. No reinstalar dependencias en una copia validada sin motivo.
+
+**225/225 pruebas automatizadas aprobadas**, 173 backend y 52 frontend, cero fallidas/omitidas. Colección de aceptación dirigida de 113 casos y auditoría SQL: 6 eventos de cambios reales, cero inesperados para los motivos verificados. La colección general de Postman es distinta. Consultar [evidencia y límites](docs/ACCEPTANCE-2026-11-25.es.md).
+
+Para instalaciones existentes, consulta [actualización de secretos MFA](docs/SECURITY-HARDENING.es.md) y [recuperación idempotente](frontend/docs/REFRESH_RELOAD.md).

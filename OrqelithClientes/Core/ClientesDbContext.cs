@@ -17,7 +17,6 @@ public sealed class ClientesDbContext : DbContext
     public ClientesDbContext(DbContextOptions<ClientesDbContext> options, ITenantScope? tenant = null) : base(options)
         => _tenant = tenant ?? new DenyTenantScope();
     public Guid? TenantId => _tenant.OrganizationId;
-    public bool GlobalUnscoped => _tenant.IsGlobal && _tenant.OrganizationId is null;
 
     public DbSet<Persona> Personas => Set<Persona>();
     public DbSet<Empresa> Empresas => Set<Empresa>();
@@ -30,9 +29,9 @@ public sealed class ClientesDbContext : DbContext
         // Mantener la conversión explícita de la migración inicial.
         modelBuilder.Entity<Persona>().Property(x => x.TipoPersona).HasConversion<int>();
         modelBuilder.Entity<Persona>().HasQueryFilter(x =>
-            x.OrganizacionId != null && (GlobalUnscoped || (TenantId != null && x.OrganizacionId == TenantId)));
+            TenantId != null && x.OrganizacionId == TenantId);
         modelBuilder.Entity<Empresa>().HasQueryFilter(x =>
-            x.Persona.OrganizacionId != null && (GlobalUnscoped || (TenantId != null && x.Persona.OrganizacionId == TenantId)));
+            TenantId != null && x.Persona.OrganizacionId == TenantId);
         // Relación 1:1 con PK compartida; no se expresa inequívocamente solo con atributos.
         modelBuilder.Entity<Empresa>().HasOne(x => x.Persona).WithOne()
             .HasForeignKey<Empresa>(x => x.PersonaId)

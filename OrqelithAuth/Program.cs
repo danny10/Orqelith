@@ -45,7 +45,14 @@ builder.Services.AddIdentityCore<Usuario>(options =>
     options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
     options.Lockout.MaxFailedAccessAttempts = 5;
     options.Lockout.AllowedForNewUsers = true;
-}).AddRoles<IdentityRole<Guid>>().AddEntityFrameworkStores<AuthDbContext>().AddDefaultTokenProviders();
+    options.Tokens.PasswordResetTokenProvider = RecoveryTokenProvider.ProviderName;
+}).AddRoles<IdentityRole<Guid>>().AddEntityFrameworkStores<AuthDbContext>().AddDefaultTokenProviders()
+    .AddTokenProvider<RecoveryTokenProvider>(RecoveryTokenProvider.ProviderName);
+// Preserve the existing confirmation provider and its keys; explicitly set 24 hours.
+builder.Services.Configure<DataProtectionTokenProviderOptions>(options => options.TokenLifespan = TimeSpan.FromHours(24));
+builder.Services.AddSingleton(sp => MfaSecretProtector.Create(builder.Configuration, builder.Environment));
+builder.Services.AddScoped<IUserStore<Usuario>, ProtectedIdentityUserStore>();
+builder.Services.AddScoped<MfaSecretMigration>();
 builder.Services.AddOrqelithJwt(builder.Configuration);
 builder.Services.AddHealthChecks().AddCheck<SqlReadinessCheck<AuthDbContext>>("sql_server");
 // Auth también valida en SQL la sesión y los permisos de CADA JWT.
@@ -70,7 +77,8 @@ builder.Services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.Authenticatio
             var auth = context.HttpContext.RequestServices.GetRequiredService<IAuthService>();
             if (!await auth.ValidateClaimsAsync(userId, sid, org,
                 principal.FindAll(ClaimTypes.Role).Select(x => x.Value),
-                principal.FindAll(Permissions.ClaimType).Select(x => x.Value), mfa, mfaTs))
+                principal.FindAll(Permissions.ClaimType).Select(x => x.Value), mfa, mfaTs,
+                Guid.TryParse(principal.FindFirst("ctx")?.Value, out var contextId) ? contextId : null))
                 context.Fail("Sesión revocada o permisos desactualizados.");
         }
     };
@@ -79,25 +87,39 @@ builder.Services.AddScoped<IUsuarioRepository, UsuarioRepository>();
 builder.Services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
 builder.Services.AddScoped<IUsuarioService, UsuarioService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<BrowserSessionTransport>();
+builder.Services.AddScoped<OrqelithAuth.Modules.Organizaciones.Services.OrganizacionesService>();
 builder.Services.AddScoped<ISecurityEmailDelivery, SmtpEmailDelivery>();
 builder.Services.AddScoped<IRolService, RolService>();
 builder.Services.AddScoped<JwtFunctions>();
 // Limita los intentos en endpoints públicos de autenticación por dirección IP.
 // Si se usa un proxy inverso, configurar primero el tratamiento de IPs confiables.
+var authPermitLimit = builder.Configuration.GetValue("RateLimit:AuthPermitLimit", 10);
+var authWindowSeconds = builder.Configuration.GetValue("RateLimit:AuthWindowSeconds", 60);
+var refreshPermitLimit = builder.Configuration.GetValue("RateLimit:RefreshPermitLimit", 60);
+var contextPermitLimit = builder.Configuration.GetValue("RateLimit:ContextPermitLimit", 30);
+if (authPermitLimit < 5 || authPermitLimit > 1000 || authWindowSeconds < 1 || authWindowSeconds > 3600 || refreshPermitLimit < 5 || refreshPermitLimit > 10000 || contextPermitLimit < 5 || contextPermitLimit > 10000)
+    throw new InvalidOperationException("RateLimit: parámetros fuera del rango permitido.");
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    options.AddPolicy("auth-public", context =>
-        RateLimitPartition.GetFixedWindowLimiter(
+    void AddLimit(string name, int limit)
+    {
+        options.AddPolicy(name, context => RateLimitPartition.GetFixedWindowLimiter(
             partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "sin-ip",
             factory: _ => new FixedWindowRateLimiterOptions
             {
-                PermitLimit = 10,
-                Window = TimeSpan.FromMinutes(1),
+                PermitLimit = limit,
+                Window = TimeSpan.FromSeconds(authWindowSeconds),
                 QueueLimit = 0,
                 AutoReplenishment = true
             }));
+    }
+    AddLimit("auth-public", authPermitLimit);
+    AddLimit("auth-refresh", refreshPermitLimit);
+    AddLimit("auth-context", contextPermitLimit);
 });
+builder.Services.AddOrqelithApiRateLimit(builder.Configuration, 600);
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
@@ -116,10 +138,42 @@ app.UseOrqelithErrors();
 app.UseRouting();
 app.UseRateLimiter();
 app.UseAuthentication();
+app.Use(async (context, next) =>
+{
+    if (PasswordChangeRestriction.IsRequired(context.User) &&
+        !PasswordChangeRestriction.AllowsAuthRequest(context.Request.Method, context.Request.Path.Value))
+    {
+        await Results.Problem(statusCode: 403, title: "Debes cambiar tu contraseña inicial.").ExecuteAsync(context);
+        return;
+    }
+    await next(context);
+});
 app.UseAuthorization();
 app.MapControllers();
 app.MapHealthChecks("/health/ready").AllowAnonymous();
 app.MapGet("/health", () => Results.Ok(new { status = "ok", service = "OrqelithAuth" })).AllowAnonymous();
+
+// Offline data migration; never expose it via HTTP or run automatically on startup.
+if (args.Contains("--protect-mfa-secrets", StringComparer.OrdinalIgnoreCase) ||
+    args.Contains("--verify-mfa-secrets", StringComparer.OrdinalIgnoreCase))
+{
+    if (!app.Environment.IsDevelopment()) throw new InvalidOperationException("Comando MFA solo permitido en Development.");
+    var apply = args.Contains("--protect-mfa-secrets", StringComparer.OrdinalIgnoreCase);
+    var expected = Environment.GetEnvironmentVariable("ORQ_MFA_MIGRATION_DATABASE");
+    await using var scope = app.Services.CreateAsyncScope();
+    var db = scope.ServiceProvider.GetRequiredService<AuthDbContext>();
+    var migrationConnection = new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(connection);
+    var migrationHost = migrationConnection.DataSource.Trim().ToLowerInvariant();
+    var isLocal = migrationHost is "localhost" or "." or "(local)" or "127.0.0.1" ||
+        migrationHost.StartsWith("localhost\\", StringComparison.Ordinal) || migrationHost.StartsWith(".\\", StringComparison.Ordinal);
+    if (!isLocal || string.IsNullOrWhiteSpace(expected) || !expected.StartsWith("OrqelithAuth", StringComparison.OrdinalIgnoreCase) ||
+        !string.Equals(expected, db.Database.GetDbConnection().Database, StringComparison.OrdinalIgnoreCase))
+        throw new InvalidOperationException("Confirme SQL local y una base OrqelithAuth en ORQ_MFA_MIGRATION_DATABASE.");
+    var result = await scope.ServiceProvider.GetRequiredService<MfaSecretMigration>().RunAsync(apply);
+    Console.WriteLine($"MFA: protegidos={result.Protected}; verificados={result.AlreadyProtected}; pendientes={result.Pending}");
+    if (result.Pending != 0) Environment.ExitCode = 2;
+    return;
+}
 
 // Solo consola local y ambiente Development: verificación manual tras comprobar titularidad
 // fuera de banda. NO hay endpoint HTTP ni esta opción en Production.

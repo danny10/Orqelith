@@ -1,75 +1,73 @@
-# Postman — guía de uso y pruebas
+> **Actualización de seguridad vigente:** [Guía de seguridad y aceptación](SECURITY-HARDENING.es.md). Incluye rate limit general, CSP, recuperación de 30 min, confirmación de correo de 24 h, migración de secretos MFA, Gitleaks, CodeQL y evidencia CI. Las instrucciones anteriores que contradigan esta guía quedan sustituidas.
 
-[English](POSTMAN.md) · [Instalación](SETUP.es.md)
+# Guía completa de Postman — 115 solicitudes
 
-## Qué importar
+> **Actualización vigente:** [Administración de organizaciones](ORGANIZACIONES_ADMIN.es.md). Esta especificación prevalece sobre flujos históricos de registro público, MFA temporal, contratos Postman y acceso global sin contexto.
 
-1. `postman/Orqelith.postman_collection.json`: **84 peticiones REST** organizadas en las carpetas 00–10; preserva scripts que capturan IDs y tokens durante la ejecución.
-2. `postman/Orqelith.postman_environment.example.json`: **plantilla sin credenciales**; duplica el entorno en Postman y añade los valores reales solo en tu equipo. Selecciónalo como entorno activo.
-3. `postman/Orqelith_Regresion_POST_Seguridad.postman_collection.json`: **17 escenarios de regresión**, separados de la colección principal. No son 17 endpoints adicionales.
+[English](POSTMAN.md) · [Índice](INDEX.es.md)
 
-**Nunca subas a GitHub tu exportación privada de Postman ni tokens accesibles por terceros.** No pegues literales `{{adminEmpresaToken}}` en el HTML; pega el valor JWT real de la variable.
+Archivos incluidos: `postman/Orqelith.postman_collection.json` y `postman/Orqelith.postman_environment.example.json` (entorno **sin valores secretos**). No se requiere crear peticiones desde cero. **No publiques nunca el entorno después de usarlo**, porque guarda JWT y refresh tokens durante las pruebas.
 
-## Orden recomendado (público revisor)
+**Listados filtrables:** las solicitudes de listado existentes se convirtieron de GET a POST con JSON (sin duplicar métodos). La colección se amplió de 76 a 99 solicitudes por la carpeta de paginación/disponibilidad. Vuelve a importar la colección **sin reemplazar tu entorno privado**; encontrarás ejemplos de filtros y ordenamiento en [Paginación y SignalR](PAGINACION_Y_REALTIME.es.md).
 
-| Carpeta | Acciones y dependencias |
-| --- | --- |
-| `00` | Health/Auth, Clientes y Cobros (`GET /health`) |
-| `01` | Login Global, mi usuario, roles, validar sesión, listar sesiones |
-| `02` | MFA setup/enable **solo la primera vez**; usa TOTP válido de la cuenta |
-| `03` | Crear organización A, listar, cambiar contexto, membresías, auditoría |
-| `04` | Crear persona y empresa cliente, consultar, editar, listar POST+JSON |
-| `05` | Cobro 500.000 COP → abono 200.000 → saldo 300.000 → pago 300.000 → saldo cero; reintentos idempotentes y sobrepago 409; cobro empresarial para SignalR |
-| `06` | Registrar Admin Empresa y Operador, asignar membresías, login/MFA/contexto para ambos |
-| `07` | Negativas 401/403 y roles no autorizados |
-| `08` | Crear organización B y probar visibilidad aislada (ID B no debe filtrarse a A) |
-| `09` | Sesiones, refresh, revocación, logout y flujos de correo; **09-04 y 09-06** necesitan tokens de correo aún no verificados |
-| `10` | Listados paginados POST+JSON, tamaño máximo 100, readiness SQL/dependencias |
+## 1. Importar y conectar
 
-En un clon limpio, crea primero la cuenta Global mediante `CREAR_ADMIN_GLOBAL_LOCAL.ps1`. Las carpetas 06, 08 y 09 dependen de usuarios y registros creados previamente; **no ejecutes la colección completa sin revisar solicitudes que crean, modifican o revocan datos**.
+1. Inicia las APIs (`:5101`, `:5102`, `:5103`) y verifica `/health`.
+2. En Postman pulsa **Import** e importa los dos JSON.
+3. Selecciona el entorno importado (puedes renombrarlo localmente).
+4. En ese entorno coloca `adminEmail` y `adminPassword` del Global que creaste **tú** con el script local. No son datos públicos. Los códigos MFA se actualizan al iniciar sesión; `adminCodigoMfa` es un código de seis dígitos **temporal**, no el secreto TOTP.
+5. Si cambiaste los puertos, ajusta las variables de **colección** `authUrl`, `clientesUrl`, `cobrosUrl`.
 
-## Variables clave
+## 2. Orden recomendado
 
-| Variable | Valor necesario |
-| --- | --- |
-| `authUrl`, `clientesUrl`, `cobrosUrl` | `http://localhost:5101`, `:5102`, `:5103` |
-| `adminEmail`, `adminPassword` | Cuenta Global generada en bootstrap (privado) |
-| `globalAccessToken` | JWT de login Global |
-| `adminCodigoMfa` | Código TOTP actual del Global al cambiar a B |
-| `organizacionId`, `organizacionBId` | ID retornados por creación de organizaciones, **no hardcodeados** |
-| `adminEmpresaToken` | JWT con **contexto A** generado en `06 → 09` |
-| `operadorToken` | JWT con **contexto A** generado en `06 → 11` |
-| `orgBToken` | JWT de contexto B generado en `08 → 02` |
-| `personaId`, `empresaId`, `cobroId`, `cobroEmpresaId` | IDs guardados por solicitudes anteriores |
-| `sesionId` | Sesión del operador comprobada mediante `GetMySessionId()` en el HTML |
+| Carpeta | Solicitudes | Qué se comprueba / instrucción |
+|---|---:|---|
+| **00 — Health** | 3 | `200` en Auth, Clientes y Cobros. |
+| **01 — Administrador Global** | 5 | Login, perfil, roles, sesión; guarda `globalAccessToken` y otros valores. |
+| **02 — MFA** | 2 | **Solo una vez por Global nuevo**. Setup entrega su `secret`; registra cuenta en Authenticator y habilítala con TOTP. Omite si MFA ya activa. |
+| **03 — Organización** | 5 | Crear tenant A, listar, seleccionar contexto y auditar. `accessToken` debe pertenecer al contexto correcto. |
+| **04 — Clientes** | 8 | Crear y gestionar persona/empresa cliente dentro del tenant. |
+| **05 — Cobros y pagos** | 18 | 500.000 COP → abono 200.000 → saldo 300.000 → pago 300.000 → saldo 0; también rechazos `409` e idempotencia. |
+| **06 — Onboarding** | 12 | Cuentas Admin Empresa y Operador. Confirma correos **antes de asignar membresías**. Admin Empresa configura MFA propio. |
+| **07 — Seguridad negativa** | 8 | `401` sin JWT, `403` para acciones no permitidas, `200` para lectura permitida. |
+| **08 — Aislamiento tenant A/B** | 6 | Global crea tenant B/persona B; Operador A y Admin A reciben `404`; Global en contexto B recibe `200`. |
+| **09 — Cuenta y sesiones** | 9 | Refresh, correo, recuperación, revocación/logout. **Manual y disruptiva**. No ejecutarla en bloque. |
+| **10 — Paginación y disponibilidad** | 8 | Listados POST con JSON, límites y `/health/ready`. |
 
-## Ejemplo concreto de listado POST
+**No uses Collection Runner indiscriminadamente**: hay altas, MFA, rotación y revocación de sesiones. Las pruebas negativas `401`, `403`, `404` y `409` pueden ser respuestas **correctas**; verifica también **Test Results**.
 
-```http
-POST http://localhost:5102/api/personas/listar
-Authorization: Bearer <JWT_CON_CONTEXTO_DE_ORGANIZACION>
-Content-Type: application/json
-```
+## 3. Variables importantes
 
-```json
-{"pagina":1,"tamanoPagina":20}
-```
+| Variable | Origen |
+|---|---|
+| `globalAccessToken` | Login Global (01-01) |
+| `organizacionId` | Crear organización (03-01) |
+| `accessToken` | Cambiar contexto a organización (03-03) |
+| `personaId`, `empresaId` | Crear clientes (04) |
+| `cobroId` y claves idempotentes | Flujo financiero (05) |
+| `adminEmpresaToken`, `operadorToken` | Login y contexto (06) |
+| `organizacionBId`, `orgBToken`, `personaBId` | Escenario de aislamiento (08) |
+| `emailConfirmUserId`, `emailConfirmToken` | Correo recibido mediante Mailpit/SMTP (09-04) |
+| `recoveryUserId`, `recoveryToken`, `recoveryNewPassword` | Correo de recuperación y contraseña nueva solo de prueba (09-06) |
+| `sesionId` | Consultar sesiones 09-01; elegir una sesión propia existente (09-07) |
 
-Para listar cobros: `POST /api/cobros/listar` con `{"pagina":1,"tamanoPagina":20,"personaId":"<GUID_DE_CLIENTE>"}`. Los parámetros de búsqueda/orden válidos dependen de los DTO de cada servicio. Los IDs puntuales siguen usando `GET /recurso/{id}`.
+## 4. MFA, errores HTTP y vigencias
 
-## Prueba de aislamiento A/B y sesión revocada
+- Cada usuario tiene **su propia** clave TOTP; no uses el autenticador del Global para Admin Empresa.
+- Un `401` al consultar roles con `operadorToken` puede significar sesión vencida: renueva `06-10` y `06-11` y reintenta la solicitud. El resultado **esperado para una prohibición de permisos es 403**.
+- MFA se valida durante el login y conserva la prueba durante la sesión válida (máximo 8 h).
+- `403` al intentar ver datos de tenant B desde A no demuestra por sí solo aislamiento de registro si la política de MFA interviene; la prueba 08-05 espera **404** con Admin Empresa autenticado y MFA vigente.
 
-1. Prepara los contextos de Admin A, Operador A y usuario Global en contexto B, cada uno con su token.
-2. Conecta los tres en `tools/Orqelith_SignalR_Prueba_Visual.html` y selecciona Cobros (5103).
-3. Ejecuta `05 → 16` para **crear** un cobro empresarial; Admin A y Operador A deben recibir `cobro.changed`; B no.
-4. En Operador pulsa **Consultar sesión** y copia el `sesionId` mostrado por esa conexión WebSocket (no infieras por fecha).
-5. Ejecuta `09 → 07 · Revocar una sesión propia` con **`{{operadorToken}}`** y ese `sesionId`: respuesta `204`.
-6. Sin reconectar Operador, verifica cierre automático del WebSocket. Luego ejecuta `05 → 17` con **`{{adminEmpresaToken}}`**; Admin A recibe `updated`, Operador revocado no y B no. [Guía con diagnóstico](SIGNALR.es.md).
+## 5. Métodos de correo que aún faltan validar
 
-## Regresiones de seguridad
+- **09-04** requiere `UsuarioId` (GUID) y token de **confirmación enviado por correo**. No se almacena como texto recuperable en SQL Server.
+- **09-06** requiere `UsuarioId` y token de **reset enviado por correo**, además de contraseña nueva. Puede revocar sesiones; utiliza un usuario demo.
+- El proveedor de correo local **Mailpit no está instalado** todavía. La integración está preparada, pero esas dos respuestas **no se deben marcar como aprobadas**. [Guía de correo](MAIL.es.md).
 
-La colección separada tiene 17 casos: `401` sin JWT/token mal formado; `403` por permisos; `200` con listados filtrados según organización; `404` al pedir un ID externo; `400` para tamaño 101 y orden no permitido. **Los códigos esperados son objetivos de prueba, no resultados acreditados de esta exportación.**
+## 6. En un clon recién creado
 
-## Correo y MFA
+El revisor debe crear primero su Global y organización; las carpetas 06 y 08 dependen de datos generados por solicitudes anteriores. Las cuentas, claves JWT y tokens **no** están pregrabados en Git. Si no necesita comprobar seguridad multiempresa desde cero, puede detenerse tras el flujo 00–05.
 
-MFA utiliza la app autenticadora TOTP vinculada al usuario; no se genera un código administrativo desde Postman. Los métodos **09-04** y **09-06** requieren el token recibido vía correo y siguen pendientes de la configuración/verificación de entrega SMTP/Mailpit. Usa cuentas de demo, nunca reales.
+
+## Transporte seguro de sesión y validación
+Consulta [seguridad y criterios de aceptación](HARDENING.es.md). El refresh JSON solo está disponible para clientes de desarrollo sin contexto de navegador; Angular usa cookie HttpOnly.

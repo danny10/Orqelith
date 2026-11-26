@@ -1,77 +1,85 @@
-# Orqelith — .NET 10 Multi-tenant Backend
+> **Current status (2026-11-25):** [Technical acceptance and production checklist](docs/ACCEPTANCE-2026-11-25.md). 225/225 automated tests passed, none failed or skipped; prior NuGet/npm audits found no vulnerabilities (before the refresh fix). This cutoff supersedes conflicting historical counts and open items.
 
-[Español](README.es.md) · **English** · [Documentation index](docs/INDEX.md)
+> **Current security update:** [Security and acceptance guide](docs/SECURITY-HARDENING.md). Includes general rate limiting, CSP, 30-minute recovery, 24-hour email confirmation, MFA data protection, Gitleaks, CodeQL and CI evidence. Conflicting historical instructions are superseded.
 
-> **Status:** evolving portfolio backend, **not** a deployed or production-certified SaaS. This export excludes known local secrets. Sync any subsequent changes from the author's working copy before pushing to GitHub.
+# Orqelith — Multi-tenant Business Platform
 
-## Purpose and audience
+> **Current update:** [Organization administration](docs/ORGANIZACIONES_ADMIN.md). This specification supersedes historical public registration, recent-MFA, Postman and unscoped global-access workflows.
 
-Orqelith is the backend for a future management platform for **freelancers and small-to-medium businesses**. It demonstrates service boundaries, tenant-aware access control and financial consistency across customer management, charges, payments, partial installments and balances.
+[Español](README.es.md) · **English**
 
-## Implemented today
+> Independent work in progress. This repository showcases a functional backend and its engineering decisions; it is **not** represented as a deployed, production-ready SaaS product.
 
-- ASP.NET Core Identity, JWT, rotating refresh tokens, TOTP MFA, revocable sessions, roles and permissions.
-- Tenant organizations, memberships, tenant-scoped data and audit events.
-- Individual and business customers, filtered **POST+JSON** listing with pagination (page size capped at 100).
-- Charges, payments, installments, outstanding balances, overpayment checks, transactional updates and idempotency.
-- **SignalR** on `/hubs/tenant`: organization-scoped minimal change events, recipient session validation and a background monitor that closes revoked WebSockets; includes a local HTML verification client.
-- Swagger/OpenAPI, EF Core migrations, SQL health checks, structured logging, xUnit tests and Postman collections.
+Orqelith is a business platform for freelancers and businesses, covering identities, tenant organizations, individual and corporate customers, charges, partial and full payments, and outstanding balances. Planned additions include inventory, sales, invoicing, reporting and additional commercial UI modules. The Angular administration phase is implemented and locally accepted.
 
-**Not yet implemented:** Angular UI, mobile app, inventory, sales, invoicing and reporting. Mail delivery end-to-end verification remains pending. See the [roadmap](docs/ROADMAP.md).
+## Stack and services
 
-## Solution layout
+| Project | Responsibility | Database |
+|---|---|---|
+| `OrqelithAuth` | Identity, roles, MFA, sessions, tenant organizations and memberships | `OrqelithAuthDb` |
+| `OrqelithClientes` | Individual and business customers, tenant-scoped | `OrqelithClientesDb` |
+| `OrqelithCobros` | Charges, payments, installments, balances, ledger and idempotency | `OrqelithCobrosDb` |
+| `OrqelithCommon` | Shared JWT/security, exception handling and utilities | None |
 
-| Project | Scope | SQL database |
-| --- | --- | --- |
-| `OrqelithAuth` | Identity, MFA, permissions, sessions, organizations | `OrqelithAuthDb` |
-| `OrqelithClientes` | Individual and business customers | `OrqelithClientesDb` |
-| `OrqelithCobros` | Charges, payments, installments, ledger, idempotency | `OrqelithCobrosDb` |
-| `OrqelithCommon` | Shared security, contracts, SignalR and cross-cutting code | None |
-| `tests` | Service tests | SQL tests require explicit isolation |
+**Stack:** .NET 10 · ASP.NET Core · EF Core 10 · SQL Server · Identity · JWT/refresh rotation · TOTP MFA · Serilog · Swagger/OpenAPI · xUnit · Postman. Docker is **optional**, not required for local development.
 
-Microservices are chosen intentionally to showcase **bounded contexts, per-service persistence and HTTP contracts**. A modular monolith would be simpler for a small deployment; this choice trades operational simplicity for explicit domain boundaries. [Architecture and trade-offs](docs/ARCHITECTURE.md).
+## Implemented features
 
-## Windows quick start (Docker not required)
+- Administrative provisioning (public registration denied) and login; Identity email verification and password-reset token flows; configurable **Mailpit (development)** or **real SMTP** delivery. End-to-end mail delivery remains unverified.
+- JWT authentication, rotating refresh tokens, session revocation and global logout.
+- MFA verified at login; JWT 15 min, idle 30 min, absolute 8 h; lockout after five failures.
+- Tenant organizations, memberships, tenant-scoped data access and audit trail mechanisms.
+- Natural-person and business customers (distinct from tenant organizations).
+- Transactional charges, installments and settlements, overpayment prevention, balances, history, idempotency.
 
-**Required:** Windows PowerShell 5.1+, .NET 10 SDK, local SQL Server 2022 Developer/Express or compatible (Windows Authentication), permissions to create three new databases, a browser and Postman. Git and Visual Studio are optional. The scripts do not alter existing SSMS saved connections.
+## Quick start — Windows, no Docker
 
-1. Clone the repository and open PowerShell in the folder containing `Orqelith.sln`.
-2. Confirm that `dotnet --info` works and your local SQL instance is running.
-3. Create the three Orqelith databases, private local settings and apply EF migrations:
+**Requirements:** .NET 10 SDK, a local SQL Server Developer/Express/2022-compatible instance, PowerShell 5.1+, and Postman. Visual Studio is optional.
 
-   ```powershell
-   powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\SETUP_WINDOWS.ps1 -SqlServer "localhost"
-   ```
+1. Clone the repository and open PowerShell in its root.
+2. Run `powershell -ExecutionPolicy Bypass -File .\scripts\SETUP_WINDOWS.ps1`. It accepts **local SQL Server with Windows authentication only**, refuses pre-existing Orqelith databases by default, creates one private shared JWT key and applies each service's existing EF migrations.
+3. Run `powershell -ExecutionPolicy Bypass -File .\scripts\INICIAR_LOCAL.ps1`, or launch the three APIs in Visual Studio.
+4. Open [Auth Swagger](http://localhost:5101/swagger), [Clientes Swagger](http://localhost:5102/swagger), and [Cobros Swagger](http://localhost:5103/swagger).
+5. Provision the initial global administrator with `scripts/CREAR_ADMIN_GLOBAL_LOCAL.ps1`, enroll TOTP MFA and follow the [Postman walkthrough](docs/POSTMAN.md). No test admin credentials are embedded in the repository.
 
-   The script refuses **existing** Orqelith databases and does not overwrite private settings. For a named local instance use `-SqlServer ".\SQLEXPRESS"`.
-4. With Auth stopped, create the first global administrator (prompts for private credentials):
+For manual setup, SQL-auth configurations, and troubleshooting, see [Setup](docs/SETUP.md).
 
-   ```powershell
-   powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\CREAR_ADMIN_GLOBAL_LOCAL.ps1
-   ```
+## Postman demo
 
-5. Launch the three APIs:
+The repository includes `postman/Orqelith.postman_collection.json` (**115 requests in folders 00–14**) and a **secret-free** environment sample. The runbook covers login → create organization → select context → customers → charges/payments, followed by negative security and tenant isolation cases. Session revocation and password reset are **disruptive**; read [Postman](docs/POSTMAN.md) first.
 
-   ```powershell
-   powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\INICIAR_LOCAL.ps1
-   ```
+Developer-reported manual tests covered folders 06–08 and seven of the nine account-security calls; two email-token confirmation calls remain pending until mail delivery is verified. These reports do not constitute an independently executed test of this archive.
 
-6. Open Swagger: [Auth](http://localhost:5101/swagger), [Customers](http://localhost:5102/swagger), [Charges](http://localhost:5103/swagger). Import the [84-request Postman collection](postman/Orqelith.postman_collection.json) and [secret-free environment example](postman/Orqelith.postman_environment.example.json), then follow the [reviewer demo](docs/DEMO.md).
+## Documentation ES / EN
 
-**Important:** never re-run first-time setup over your existing databases without reviewing [the detailed setup guide](docs/SETUP.md). Docker configuration is optional and is not claimed to provide a fully automated first-run setup.
+[Documentation index](docs/INDEX.md) · [Architecture](docs/ARCHITECTURE.md) · [Setup](docs/SETUP.md) · [Postman](docs/POSTMAN.md) · [Security](docs/SECURITY.md) · [Data model](docs/DATA-MODEL.md) · [API](docs/API.md) · [Testing](docs/TESTING.md) · [Mail](docs/MAIL.md) · [Roadmap](docs/ROADMAP.md) · [Publication checklist](docs/PUBLISH.md) · [Portfolio overview](docs/PORTFOLIO.md)
 
-## Testing and realtime demo
+## Status and transparency
 
-- **REST:** Postman contains **84 main requests** and a separate **17-scenario POST security regression** collection. [Step-by-step guide](docs/POSTMAN.md).
-- **WebSockets:** open `tools/Orqelith_SignalR_Prueba_Visual.html` locally, choose Customers or Charges, paste tenant-context JWT values, then verify events and session revocation using **Consultar sesión**. [SignalR guide](docs/SIGNALR.md).
-- **Automated:** `dotnet test Orqelith.sln --filter "Category!=SqlServer"`. SQL integration tests must use an isolated local database. Previous test results reported by the author are not presented as reruns on this export.
+This is an evolving backend; inventory, sales, invoicing and reports are **planned**. Angular administration is implemented and locally accepted. Never commit private connection strings, keys or test users' secrets. `scripts/COMPROBAR_PUBLICACION.ps1` provides preliminary checks, not a security audit or proof of source ownership. No live customer databases are distributed.
 
-## Documentation
+## Based on the latest uploaded local source
 
-[Index](docs/INDEX.md) · [Architecture](docs/ARCHITECTURE.md) · [Current features](docs/FEATURES.md) · [Setup](docs/SETUP.md) · [Postman](docs/POSTMAN.md) · [SignalR](docs/SIGNALR.md) · [Security](docs/SECURITY.md) · [Data model](docs/DATA-MODEL.md) · [API](docs/API.md) · [Testing](docs/TESTING.md) · [Roadmap](docs/ROADMAP.md) · [Reviewer demo](docs/DEMO.md) · [Publish checklist](docs/PUBLISH.md) · [Future Angular UI](docs/FRONTEND.md).
+Local validation release accepted on 2026-11-25: 173/173 xUnit and 52/52 Vitest tests. Publication and exact-commit CI require separate verification.
 
-**Do not publish** local development config, `.env`, credentials, real Postman environments, JWTs, SQL databases, or logs. Review the [publishing checklist](docs/PUBLISH.md) and independently validate installation, dependencies and security before claiming production readiness.
-<!-- ORQELITH-VALIDATION-20261122 -->
-## Verified portfolio build â€” November 22, 2026
+## Engineering review
 
-On the exported `Orqelith_GitHub` copy, the author confirmed a successful .NET 10 Release build, **81/81 non-SQL automated tests**, **8/8 isolated SQL Server integration tests** (89/89 in total), and a NuGet vulnerability audit that reported no known vulnerable packages in the configured sources. The GitHub Actions **Backend CI** `verify` job succeeded for commit `9a7f5ef`; CI does **not** execute SQL integration tests. These are results for the verified environment and commit, not a production-readiness certification.
+[Audit status](docs/AUDIT-STATUS.md) · [Indexes and isolated SQL tests](docs/DATABASE-VALIDATION.md) · [Real-time roadmap](docs/REALTIME-PLAN.md). The local run included isolated SQL tests and audit verification; it is not production security certification.
+
+## Upgrade: pagination, indexing and SignalR
+
+Personas, Empresas, customer charges, Organizations and Audit now expose paging (`pagina=1`, `tamanoPagina=20`, max 100). Successful creates/updates and payments trigger lightweight SignalR invalidations through `/hubs/tenant` on Clientes/Cobros. JWT, tenant context and permissions are required, and each recipient is revalidated before delivery. Angular includes organization administration; commercial UI modules remain planned. [Pagination and realtime guide](docs/PAGINATION_AND_REALTIME.md).
+
+This release adds EF migrations for sorted tenant indexes, SQL/dependency readiness, HTTPS protection and non-enumerating password recovery SMTP errors. Local .NET compilation and isolated SQL tests passed on November 25; verify the exact publication candidate separately.
+
+
+## Secure session transport and acceptance
+See [hardening and acceptance](docs/HARDENING.md). JSON refresh is Development-only for non-browser clients; Angular uses an HttpOnly cookie.
+
+## Administration frontend and results
+
+Angular 22.3, Angular Material, Signals and Vitest. Login, MFA, organizations, users, roles, permissions, memberships, batch operations, sessions, profile, audit and the shared State selector. From `frontend`, use a Node version compatible with `package.json`, `npm.cmd ci` for a fresh installation and `npm.cmd start`; open `http://localhost:4200`. Start the APIs and configure the local proxy. Do not reinstall dependencies unnecessarily in an already validated copy.
+
+**225/225 automated tests passed**, 173 backend and 52 frontend, zero failed/skipped. Targeted acceptance collection of 113 cases and SQL audit: 6 actual-change events, zero unexpected events for the checked reasons. The general Postman collection is separate. See [evidence and limitations](docs/ACCEPTANCE-2026-11-25.md).
+
+For existing installations, see the [MFA data upgrade](docs/SECURITY-HARDENING.md) and [idempotent refresh recovery](frontend/docs/REFRESH_RELOAD.md).

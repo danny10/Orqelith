@@ -1,15 +1,28 @@
-# Orqelith roadmap
+> **Current status (2026-11-25):** [Technical acceptance and production checklist](ACCEPTANCE-2026-11-25.md). 225/225 automated tests passed, none failed or skipped; prior NuGet/npm audits found no vulnerabilities (before the refresh fix). This cutoff supersedes conflicting historical counts and open items.
 
-[Español](ROADMAP.es.md)
+# Orqelith roadmap — planned evolution
 
-**Current implemented backend:** Identity/JWT, rotating refresh tokens, TOTP MFA, revocable sessions, organizations/permissions, individual/business customers, charges/payments/partial installments/balances, POST+JSON pagination and tenant-scoped SignalR with session revocation.
+[Español](ROADMAP.es.md) · [Main README](../README.md) · [Technical specification](TECHNICAL-SPECIFICATION.md)
 
-**GitHub readiness (ongoing):** final POST listing 401/403/tenant-isolation regression, CORS/TLS/secrets/log review, direct/transitive NuGet advisories, clean clone setup and the complete GitHub package verification. Repository publication is **not** production certification.
+This roadmap describes **planned work**, not shipping commitments or functionality that is already available. Its purpose is to evolve the current backend into a broader business platform with web clients.
 
-**Next:** publish well-documented backend, demonstrate architecture to portfolio reviewers/Alignerr, and continue via small pull requests.
+| Stage | Status | Scope |
+| --- | --- | --- |
+| **Backend foundation** | **Implemented in reviewed source** | Auth, users/roles, persons, companies, charges, partial/full payments, balances, history, baseline security, Swagger, Postman and xUnit. |
+| **Public repository preparation** | **Local validation passed; repository update pending** | Bilingual README files, technical documentation, database-independent CI, optional Docker setup and secret review. |
+| **Commercial operations** | **Planned** | Products/services, suppliers, quotations, sales, purchases and inventory. |
+| **Financial administration** | **Planned** | Expenses, payables, receivables, reporting, dashboards and Colombian electronic invoicing with fiscal requirements to be specified. |
+| **Organizational scaling** | **Foundation implemented and validated** | Organizations, memberships, granular permissions, audit trails and tenant isolation; branches remain planned. |
+| **Interfaces and integrations** | **Partially implemented** | Angular administration accepted; commercial UI, notifications and reminders remain planned. |
+| **Optional extensions** | **Ideas to evaluate** | CRM, customer portal, payment gateways, automation and AI. |
 
-**Angular frontend after GitHub:** responsive Angular SPA (previously Angular 22 considered; pin the then-supported version at implementation), reusable components/services, JWT/refresh + MFA, tenant selection, role and permission-based navigation, customer management, charges/payments/installments/balances/history, protected routes, centralized HTTP/error handling, **POST+JSON** filters/order/pagination, SignalR reconnect and REST refresh. [Frontend plan](FRONTEND.md).
+## Dependencies for future releases
 
-**Later modules, not implemented yet:** products, inventory, purchasing/sales, quotes, invoicing, financial and business reporting, email/notifications, medical scheduling and histories (subject to healthcare data/security regulatory design), hybrid mobile app, Docker/cloud delivery, reliable outbox/events, load testing and improved observability.
+1. Preserve the current backend; evolve through incremental modules and migrations.
+2. **Design company/tenant data isolation and fine-grained permissions before any actual multi-organization deployment.** Tenant isolation and scoped roles are implemented and locally tested; production reconciliation and deployment validation remain required.
+3. For sales and inventory, define stock, returns, concurrency and audit rules before linking financial movements.
+4. Specify DIAN/legal requirements and integrations before implementing or claiming Colombian electronic-invoicing compliance.
+5. Build the Angular frontend against documented API contracts and appropriate authentication/authorization, without exposing backend signing keys or SQL secrets.
+6. Add new tests for each implemented rule and keep opt-in SQL tests isolated.
 
-The backend can be published and evaluated **before** these roadmap items are built.
+Features listed as planned **must not be presented on GitHub as implemented**. The main README contains a short roadmap; this document expands its organization and dependencies without promising release dates.

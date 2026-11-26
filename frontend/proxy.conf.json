@@ -1,0 +1,1 @@
+{"/auth-api":{"target":"http://localhost:5101","secure":false,"changeOrigin":true,"pathRewrite":{"^/auth-api":""}},"/clientes-api":{"target":"http://localhost:5102","secure":false,"changeOrigin":true,"pathRewrite":{"^/clientes-api":""}},"/cobros-api":{"target":"http://localhost:5103","secure":false,"changeOrigin":true,"pathRewrite":{"^/cobros-api":""}}}

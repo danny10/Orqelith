@@ -2,13 +2,25 @@ name: Orqelith / Backend CI
 on:
   push:
   pull_request:
+  workflow_dispatch:
+    inputs:
+      sql_tests:
+        description: Run isolated SQL Server integration tests
+        required: false
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ORQELITH_ENABLE_SQL_TESTS: '0'
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
@@ -16,7 +28,84 @@ jobs:
         run: dotnet restore Orqelith.sln
       - name: Build Release
         run: dotnet build Orqelith.sln -c Release --no-restore
-      - name: Tests without SQL integration (SQL run on controlled local instance)
-        run: dotnet test Orqelith.sln -c Release --no-build --filter 'Category!=SqlServer'
+      - name: Tests without SQL integration
+        shell: bash
+        run: |
+          set -euo pipefail
+          for project in tests/*/*.csproj; do
+            name=$(basename "$project" .csproj)
+            dotnet test "$project" -c Release --no-build --filter 'Category!=SqlServer' --logger trx --results-directory "$GITHUB_WORKSPACE/TestResults/$name"
+          done
       - name: NuGet vulnerability audit (including transitive)
-        run: dotnet list Orqelith.sln package --vulnerable --include-transitive
+        run: |
+          dotnet list Orqelith.sln package --vulnerable --include-transitive --format json > vulnerabilities.json
+          python - <<'PYTHON'
+          import json
+          report=json.load(open('vulnerabilities.json'))
+          if not isinstance(report.get('projects'), list) or not report['projects']:
+              raise SystemExit('Invalid vulnerability report')
+          def walk(value):
+              if isinstance(value,dict):
+                  if str(value.get('severity','')).lower() in ('high','critical'):
+                      raise SystemExit('High or critical vulnerability detected')
+                  for v in value.values(): walk(v)
+              elif isinstance(value,list):
+                  for v in value: walk(v)
+          walk(report)
+          PYTHON
+      - name: Evidence summary
+        if: always()
+        run: python scripts/summarize-trx.py TestResults >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: backend-verification-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            TestResults/**/*.trx
+            vulnerabilities.json
+          if-no-files-found: warn
+          retention-days: 14
+  sql-integration:
+    if: github.event_name == 'workflow_dispatch' && inputs.sql_tests == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build and run isolated SQL tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          password="$(openssl rand -hex 24)Aa9!"
+          echo "::add-mask::$password"
+          export MSSQL_SA_PASSWORD="$password"
+          export ORQELITH_TEST_SQL_CONNECTION="Server=localhost;User ID=sa;Password=$password;Encrypt=True;TrustServerCertificate=True;Connect Timeout=30"
+          echo "::add-mask::$ORQELITH_TEST_SQL_CONNECTION"
+          export ORQELITH_ENABLE_SQL_TESTS=1
+          trap 'docker rm -f orq-sql-ci >/dev/null 2>&1 || true' EXIT
+          docker run -d --name orq-sql-ci -e ACCEPT_EULA=Y -e MSSQL_PID=Developer -e MSSQL_SA_PASSWORD -p 127.0.0.1:1433:1433 mcr.microsoft.com/mssql/server:2022-latest
+          ready=0
+          for i in $(seq 1 60); do
+            if docker exec -e SQLCMDPASSWORD="$password" orq-sql-ci /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -Q 'SELECT 1' >/dev/null 2>&1; then ready=1; break; fi
+            sleep 3
+          done
+          test "$ready" = 1
+          dotnet build Orqelith.sln -c Release
+          for project in tests/*/*.csproj; do
+            name=$(basename "$project" .csproj)
+            dotnet test "$project" -c Release --no-build --filter 'Category=SqlServer' --logger trx --results-directory "$GITHUB_WORKSPACE/TestResults/$name"
+          done
+      - name: Evidence summary
+        if: always()
+        run: python scripts/summarize-trx.py TestResults --require-sql >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: sql-verification-${{ github.run_id }}-${{ github.run_attempt }}
+          path: TestResults/**/*.trx
+          if-no-files-found: warn
+          retention-days: 14

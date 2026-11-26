@@ -35,6 +35,9 @@ internal static class AuthIdentityModel
             entity.Property(x => x.LockoutEnabled).HasColumnName("LOCKOUT_ENABLED");
             entity.Property(x => x.AccessFailedCount).HasColumnName("ACCESS_FAILED_COUNT");
             entity.Property(x => x.NombreCompleto).HasMaxLength(180).IsRequired();
+            entity.HasIndex(x => new { x.PaisDocumento, x.TipoDocumento, x.NumeroDocumento }).IsUnique()
+                .HasDatabaseName("IX_Usuario_Documento")
+                .HasFilter("[PAIS_DOCUMENTO] IS NOT NULL AND [TIPO_DOCUMENTO] IS NOT NULL AND [NUMERO_DOCUMENTO] IS NOT NULL");
             entity.Property(x => x.Activo).IsRequired();
             entity.Property(x => x.FechaCreacionUtc).IsRequired();
         });

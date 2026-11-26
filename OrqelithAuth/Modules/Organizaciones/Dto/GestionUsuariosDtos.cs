@@ -1,0 +1,29 @@
+using System;
+using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
+using OrqelithCommon.Dto;
+using OrqelithAuth.Modules.Users.Dto;
+namespace OrqelithAuth.Modules.Organizaciones.Dto;
+public sealed class GestionUsuariosListDto : ListRequestDto
+{
+    public Guid? OrganizacionId { get; set; }
+    public bool AgruparUsuarios { get; set; }
+    public string? Busqueda { get; set; }
+    public string? Rol { get; set; }
+    public bool? Activa { get; set; }
+    public bool? UsuarioActivo { get; set; }
+}
+public sealed record GestionUsuarioItem(Guid UsuarioId, Guid OrganizacionId, string Organizacion, string NombreCompleto, string? Email, string Rol, string Permisos, bool Activa, bool UsuarioActivo, bool EmailConfirmado, string? Telefono, string? Version, DatosPersonalesDto? DatosPersonales = null, bool ActivacionAdministrativa = false, bool CambioContrasenaPendiente = false, bool OrganizacionActiva = true, GestionUsuarioItem[]? Membresias = null, Guid? OrganizacionOrigenId = null, bool SuspendidoPorOrganizacion = false);
+public sealed record ResultadoLoteUsuariosDto(int Procesados, int Omitidos);
+public sealed record MembresiaSeleccionDto(Guid OrganizacionId, Guid UsuarioId);
+[JsonUnmappedMemberHandlingAttribute(JsonUnmappedMemberHandling.Disallow)]
+public sealed record LoteMembresiasDto([param: Required, MinLength(1), MaxLength(100)] MembresiaSeleccionDto[] Seleccion, Guid? DestinoId, bool? Activa, [param: Required, StringLength(500)] string Motivo);
+[JsonUnmappedMemberHandlingAttribute(JsonUnmappedMemberHandling.Disallow)]
+public sealed record EditarCuentaDto([param: Required, StringLength(180)] string NombreCompleto, [param: StringLength(30)] string? Telefono, [param: Required] string Version, DatosPersonalesDto? DatosPersonales = null);
+[JsonUnmappedMemberHandlingAttribute(JsonUnmappedMemberHandling.Disallow)]
+public sealed record EstadoCuentasDto([param: Required, MinLength(1), MaxLength(100)] Guid[] Usuarios, bool Activo, [param: Required, StringLength(500)] string Motivo);
+public sealed class DestinosListDto : ListRequestDto { public string? Nombre { get; set; } public bool SoloActivas { get; set; } = true; }
+public sealed record DestinoItem(Guid Id, string Nombre);
+
+[JsonUnmappedMemberHandlingAttribute(JsonUnmappedMemberHandling.Disallow)]
+public sealed record EditarAccesoDto([param: Required] CambiarMiembroDto Cambios, [param: Required] string RolAnterior, [param: Required(AllowEmptyStrings=true)] string PermisosAnteriores, bool ActivaAnterior);

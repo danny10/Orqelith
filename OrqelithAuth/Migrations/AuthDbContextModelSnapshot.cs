@@ -227,6 +227,8 @@ namespace OrqelithAuth.Migrations
                         .HasColumnType("datetimeoffset")
                         .HasColumnName("FECHA_CREACION_UTC");
 
+                    b.Property<Guid?>("ContextoId").HasColumnType("uniqueidentifier").HasColumnName("CONTEXTO_ID");
+
                     b.Property<DateTimeOffset?>("InicioSesionUtc")
                         .HasColumnType("datetimeoffset")
                         .HasColumnName("INICIO_SESION_UTC");
@@ -278,8 +280,31 @@ namespace OrqelithAuth.Migrations
                     b.Property<bool>("Activa").HasColumnType("bit").HasColumnName("ACTIVA");
                     b.Property<DateTimeOffset>("CreadaUtc").HasColumnType("datetimeoffset").HasColumnName("CREADA_UTC");
                     b.Property<string>("Nombre").IsRequired().HasMaxLength(180).HasColumnType("nvarchar(180)").HasColumnName("NOMBRE");
+                    b.Property<string>("RazonSocial").HasMaxLength(250).HasColumnType("nvarchar(250)").HasColumnName("RAZON_SOCIAL");
+                    b.Property<string>("NombreComercial").HasMaxLength(180).HasColumnType("nvarchar(180)").HasColumnName("NOMBRE_COMERCIAL");
+                    b.Property<string>("TipoIdentificacion").HasMaxLength(20).HasColumnType("nvarchar(20)").HasColumnName("TIPO_IDENTIFICACION");
+                    b.Property<string>("NumeroIdentificacion").HasMaxLength(50).HasColumnType("nvarchar(50)").HasColumnName("NUMERO_IDENTIFICACION");
+                    b.Property<string>("CorreoCorporativo").HasMaxLength(256).HasColumnType("nvarchar(256)").HasColumnName("CORREO_CORPORATIVO");
+                    b.Property<string>("Telefono").HasMaxLength(30).HasColumnType("nvarchar(30)").HasColumnName("TELEFONO");
+                    b.Property<string>("SitioWeb").HasMaxLength(500).HasColumnType("nvarchar(500)").HasColumnName("SITIO_WEB");
+                    b.Property<string>("Pais").HasMaxLength(2).HasColumnType("nvarchar(2)").HasColumnName("PAIS");
+                    b.Property<string>("Departamento").HasMaxLength(100).HasColumnType("nvarchar(100)").HasColumnName("DEPARTAMENTO");
+                    b.Property<string>("Ciudad").HasMaxLength(100).HasColumnType("nvarchar(100)").HasColumnName("CIUDAD");
+                    b.Property<string>("Direccion").HasMaxLength(250).HasColumnType("nvarchar(250)").HasColumnName("DIRECCION");
+                    b.Property<string>("CodigoPostal").HasMaxLength(20).HasColumnType("nvarchar(20)").HasColumnName("CODIGO_POSTAL");
+                    b.Property<string>("RepresentanteLegal").HasMaxLength(180).HasColumnType("nvarchar(180)").HasColumnName("REPRESENTANTE_LEGAL");
+                    b.Property<string>("LogotipoUrl").HasMaxLength(500).HasColumnType("nvarchar(500)").HasColumnName("LOGOTIPO_URL");
+                    b.Property<string>("Moneda").HasMaxLength(3).HasColumnType("nvarchar(3)").HasColumnName("MONEDA");
+                    b.Property<string>("ZonaHoraria").HasMaxLength(100).HasColumnType("nvarchar(100)").HasColumnName("ZONA_HORARIA");
+                    b.Property<string>("Idioma").HasMaxLength(10).HasColumnType("nvarchar(10)").HasColumnName("IDIOMA");
+                    b.Property<DateTimeOffset?>("ActualizadaUtc").HasColumnType("datetimeoffset").HasColumnName("ACTUALIZADA_UTC");
+                    b.Property<DateTimeOffset?>("DesactivadaUtc").HasColumnType("datetimeoffset").HasColumnName("DESACTIVADA_UTC");
+                    b.Property<Guid?>("DesactivadaPor").HasColumnType("uniqueidentifier").HasColumnName("DESACTIVADA_POR");
+                    b.Property<string>("MotivoDesactivacion").HasMaxLength(500).HasColumnType("nvarchar(500)").HasColumnName("MOTIVO_DESACTIVACION");
+                    b.Property<byte[]>("RowVersion").IsConcurrencyToken().IsRequired().ValueGeneratedOnAddOrUpdate().HasColumnType("rowversion").HasColumnName("ROW_VERSION");
                     b.HasKey("Id");
                     b.HasIndex("Nombre", "Id").HasDatabaseName("IX_Organizacion_NOMBRE_ID");
+                    b.HasIndex("Pais", "TipoIdentificacion", "NumeroIdentificacion").IsUnique().HasDatabaseName("UX_Organizacion_IDENTIFICACION").HasFilter("[PAIS] IS NOT NULL AND [TIPO_IDENTIFICACION] IS NOT NULL AND [NUMERO_IDENTIFICACION] IS NOT NULL");
                     b.ToTable("Organizacion");
                 });
             modelBuilder.Entity("OrqelithAuth.Modules.Organizaciones.Entities.Membresia", b =>
@@ -301,6 +326,13 @@ namespace OrqelithAuth.Migrations
                     b.Property<DateTimeOffset>("CreadaUtc").HasColumnType("datetimeoffset").HasColumnName("CREADA_UTC");
                     b.Property<Guid?>("OrganizacionId").HasColumnType("uniqueidentifier").HasColumnName("ORGANIZACION_ID");
                     b.Property<string>("Referencia").HasMaxLength(100).HasColumnType("nvarchar(100)").HasColumnName("REFERENCIA");
+                    b.Property<string>("Entidad").HasMaxLength(60).HasColumnType("nvarchar(60)").HasColumnName("ENTIDAD");
+                    b.Property<string>("EntidadId").HasMaxLength(100).HasColumnType("nvarchar(100)").HasColumnName("ENTIDAD_ID");
+                    b.Property<string>("ValoresAnteriores").HasColumnType("nvarchar(max)").HasColumnName("VALORES_ANTERIORES");
+                    b.Property<string>("ValoresNuevos").HasColumnType("nvarchar(max)").HasColumnName("VALORES_NUEVOS");
+                    b.Property<string>("CamposModificados").HasMaxLength(1000).HasColumnType("nvarchar(1000)").HasColumnName("CAMPOS_MODIFICADOS");
+                    b.Property<string>("Motivo").HasMaxLength(500).HasColumnType("nvarchar(500)").HasColumnName("MOTIVO");
+                    b.Property<string>("TransactionId").HasMaxLength(100).HasColumnType("nvarchar(100)").HasColumnName("TRANSACTION_ID");
                     b.HasKey("Id");
                     b.HasIndex("OrganizacionId", "CreadaUtc", "Id").HasDatabaseName("IX_AuditoriaAuth_ORG_FECHA_ID");
                     b.ToTable("AuditoriaAuth");
@@ -316,9 +348,21 @@ namespace OrqelithAuth.Migrations
                         .HasColumnType("int")
                         .HasColumnName("ACCESS_FAILED_COUNT");
 
+                    b.Property<bool>("ActivacionAdministrativa")
+                        .HasColumnType("bit")
+                        .HasColumnName("ACTIVACION_ADMINISTRATIVA");
+
+                    b.Property<bool>("CambioContrasenaPendiente")
+                        .HasColumnType("bit")
+                        .HasColumnName("CAMBIO_CONTRASENA_PENDIENTE");
+
                     b.Property<bool>("Activo")
                         .HasColumnType("bit")
                         .HasColumnName("ACTIVO");
+
+                    b.Property<bool>("SuspendidoPorOrganizacion")
+                        .HasColumnType("bit")
+                        .HasColumnName("SUSPENDIDO_POR_ORGANIZACION");
 
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
@@ -387,7 +431,22 @@ namespace OrqelithAuth.Migrations
                         .HasColumnType("nvarchar(256)")
                         .HasColumnName("USER_NAME");
 
+                    b.Property<string>("PrimerNombre").HasMaxLength(60).HasColumnType("nvarchar(60)").HasColumnName("PRIMER_NOMBRE");
+                    b.Property<string>("SegundoNombre").HasMaxLength(60).HasColumnType("nvarchar(60)").HasColumnName("SEGUNDO_NOMBRE");
+                    b.Property<string>("PrimerApellido").HasMaxLength(60).HasColumnType("nvarchar(60)").HasColumnName("PRIMER_APELLIDO");
+                    b.Property<string>("SegundoApellido").HasMaxLength(60).HasColumnType("nvarchar(60)").HasColumnName("SEGUNDO_APELLIDO");
+                    b.Property<string>("PaisDocumento").HasMaxLength(2).HasColumnType("nvarchar(2)").HasColumnName("PAIS_DOCUMENTO");
+                    b.Property<string>("TipoDocumento").HasMaxLength(20).HasColumnType("nvarchar(20)").HasColumnName("TIPO_DOCUMENTO");
+                    b.Property<string>("NumeroDocumento").HasMaxLength(50).HasColumnType("nvarchar(50)").HasColumnName("NUMERO_DOCUMENTO");
+                    b.Property<string>("Sexo").HasMaxLength(20).HasColumnType("nvarchar(20)").HasColumnName("SEXO");
+                    b.Property<DateOnly?>("FechaNacimiento").HasColumnType("date").HasColumnName("FECHA_NACIMIENTO");
+                    b.Property<string>("PaisResidencia").HasMaxLength(2).HasColumnType("nvarchar(2)").HasColumnName("PAIS_RESIDENCIA");
+                    b.Property<string>("Departamento").HasMaxLength(100).HasColumnType("nvarchar(100)").HasColumnName("DEPARTAMENTO");
+                    b.Property<string>("Ciudad").HasMaxLength(100).HasColumnType("nvarchar(100)").HasColumnName("CIUDAD");
+                    b.Property<string>("Direccion").HasMaxLength(250).HasColumnType("nvarchar(250)").HasColumnName("DIRECCION");
+
                     b.HasKey("Id");
+                    b.HasIndex("PaisDocumento", "TipoDocumento", "NumeroDocumento").IsUnique().HasDatabaseName("IX_Usuario_Documento").HasFilter("[PAIS_DOCUMENTO] IS NOT NULL AND [TIPO_DOCUMENTO] IS NOT NULL AND [NUMERO_DOCUMENTO] IS NOT NULL");
 
                     b.HasIndex("NormalizedEmail")
                         .HasDatabaseName("EmailIndex");

@@ -1,27 +1,93 @@
-# Referencia funcional de las APIs
+> **Actualización de seguridad vigente:** [Guía de seguridad y aceptación](SECURITY-HARDENING.es.md). Incluye rate limit general, CSP, recuperación de 30 min, confirmación de correo de 24 h, migración de secretos MFA, Gitleaks, CodeQL y evidencia CI. Las instrucciones anteriores que contradigan esta guía quedan sustituidas.
 
-[English](API.md)
+# Referencia de la API HTTP
 
-Los contratos, DTO y ejemplos ejecutables se mantienen en Swagger cuando cada servicio está iniciado y en [la colección Postman de 84 peticiones](../postman/Orqelith.postman_collection.json). Este documento es una guía de navegación, **no** sustituye OpenAPI.
+> **Actualización vigente:** [Administración de organizaciones](ORGANIZACIONES_ADMIN.es.md). Esta especificación prevalece sobre flujos históricos de registro público, MFA temporal, contratos Postman y acceso global sin contexto.
 
-| Servicio | Puerto local | Rutas representativas |
-| --- | --- | --- |
-| Auth | `5101` | `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/contexto/{organizacionId}`, `POST /api/auth/sessions`, `DELETE /api/auth/sessions/{sesionId}`, `POST /api/organizaciones/listar` |
-| Clientes | `5102` | `POST /api/personas`, `GET/PUT /api/personas/{id}`, `POST /api/personas/listar`, `POST /api/empresas/listar` |
-| Cobros | `5103` | `POST /api/cobros`, `GET/PUT /api/cobros/{id}`, `POST /api/cobros/listar`, `POST /api/cobros/{id}/abonos`, `POST /api/cobros/{id}/pagos`, `GET /api/cobros/{id}/saldo`, `POST /api/cobros/{id}/movimientos` |
-| Clientes/Cobros | `5102/5103` | SignalR `/hubs/tenant`: evento `entity.changed`, método de Hub `GetMySessionId()` |
-| Los tres | según API | `GET /health`, `GET /health/ready` |
 
-**Autorización:** endpoints protegidos requieren JWT vigente; operación organizacional requiere contexto de organización y permiso. No se debe usar el token sin contexto para modificar cobros. Los endpoints de listados admiten JSON y paginación. `GetMySessionId()` **no** se invoca por GET/POST HTTP; requiere una conexión SignalR autenticada.
+> **Cambio de contrato de listados:** los listados ahora se consultan con `POST` y cuerpo JSON; no se envían filtros ni parámetros de paginación por URL. Los `GET` por identificador, las operaciones de escritura y SignalR siguen sin modificaciones. [Contratos de filtros y ordenamiento](PAGINACION_Y_REALTIME.es.md).
+## Convenciones
 
-## Contratos compartidos para el frontend Angular
+Puertos del perfil local (`launchSettings.json`): Auth `http://localhost:5101`, Clientes `http://localhost:5102`, Cobros `http://localhost:5103`. Swagger en `/swagger` **solo en Development**. Cada API ofrece `GET /health` (liveness) y `GET /health/ready` (disponibilidad de dependencias).
 
-La respuesta de éxito común (`OrqelithCommon/Dto/ApiResponseDto.cs`) utiliza propiedades C# `Success`, `Message` y `Data`; comprueba la forma JSON serializada en Swagger/Postman antes de fijar tipos TypeScript. Los listados devuelven `ApiResponseDto<PagedResponseDto<T>>`; su estructura de paginación C# es `Pagina`, `TamanoPagina`, `TotalRegistros`, `TotalPaginas` y `Registros` (`PagedResponseDto.cs`). **No asumir que todas las operaciones devuelven JSON:** por ejemplo, las revocaciones de sesión responden `204 No Content`.
+Salvo indicación **Público**, enviar `Authorization: Bearer <ACCESS_TOKEN>`. Los roles actuales son `AdministradorGlobal`, `AdministradorEmpresa` y `Operador`, sujetos además a permisos específicos y contexto de organización válido. El registro público está cerrado (403). Toda cuenta no global se crea o vincula mediante una organización autorizada.
 
-La solicitud base `ListRequestDto` tiene `Pagina` (por defecto **1**), `TamanoPagina` (por defecto **20**, máximo **100**), `OrdenCampo` y `OrdenDireccion` (`asc` / `desc`; por defecto `desc`). Cada listado añade sus propios filtros/campos permitidos; consulta su DTO y Swagger, no inventes nombres de filtros. El filtrado del contexto de organización se ejecuta en servidor antes de contar/paginar; **no enviar un identificador arbitrario de tenant como filtro de confianza**.
+### Auth (`:5101`)
+| Método | Ruta | Acceso | Uso |
+| --- | --- | --- | --- |
+| POST | `/api/auth/register` | Público | Registro público cerrado; 403 |
+| POST | `/api/auth/login` | Público | Login con email y contraseña |
+| POST | `/api/auth/refresh` | Público | Rotación refresh token |
+| GET | `/api/auth/session/validate` | Autenticado | Comprobación de sesión vigente (204 o 401) |
+| POST | `/api/auth/sessions` | Autenticado | Listar sesiones del usuario |
+| POST | `/api/auth/logout` | Autenticado | Revocar la sesión actual; 204 |
+| POST | `/api/auth/logout-all` | Autenticado | Revocar todas las sesiones propias; 204 |
+| DELETE | `/api/auth/sessions/{sid}` | Autenticado | Revocar una sesión propia; 204 |
+| GET | `/api/usuarios/me` | Autenticado | Perfil del usuario actual |
+| POST | `/api/roles` | Administrador | Listar roles |
 
-**Errores HTTP:** distinguir `400` (validación), `401` (sin autenticación/sesión inválida o bloqueo de login según flujo), `403` (permiso insuficiente), `404` (recurso inexistente o fuera del alcance permitido), `409` (conflictos según endpoint) y `429` (rate limiting de rutas Auth protegidas). No interpretar automáticamente un `404` como prueba de inexistencia global. El contrato exacto de errores debe comprobarse en el middleware `OrqelithCommon` y en respuestas de Swagger antes de codificar un interceptor genérico.
+### Clientes (`:5102`)
+| Método | Ruta | Acceso | Uso |
+| --- | --- | --- | --- |
+| POST | `/api/personas` | Admin / Operador | Crear persona natural o jurídica; 201 |
+| POST | `/api/personas/listar` | Autenticado | Listar con búsqueda/filtros y paginación en JSON (por ejemplo, `tipo: 1` o `tipo: 2`) |
+| GET | `/api/personas/{id}` | Autenticado | Consultar persona |
+| PUT | `/api/personas/{id}` | Admin / Operador | Actualizar persona |
+| POST | `/api/empresas` | Admin / Operador | Crear persona jurídica y detalle empresarial; 201 |
+| POST | `/api/empresas/listar` | Autenticado | Listar empresas |
+| GET | `/api/empresas/{id}` | Autenticado | Consultar por `Persona.Id` |
+| PUT | `/api/empresas/{id}` | Admin / Operador | Actualizar información; no cambia documento/NIT |
 
-**SignalR:** conectarse mediante el cliente SignalR al Hub `/hubs/tenant` del servicio apropiado; suscribirse al nombre de evento de transporte **`entity.changed`**. El objeto contiene `Tipo` (ej. `cobro.changed`), `Id`, `Accion` y `FechaUtc` según `TenantChangeMessage`, con serialización JSON a verificar. Al recibirlo, reconsultar REST. `GetMySessionId()` se invoca en la conexión, no es endpoint HTTP.
+### Cobros (`:5103`)
+| Método | Ruta | Acceso | Uso |
+| --- | --- | --- | --- |
+| POST | `/api/cobros` | Admin / Operador | Crear cobro con `Idempotency-Key` obligatorio; 201 |
+| GET | `/api/cobros/{id}` | Autenticado | Consultar únicamente cobro propio (incluido admin) |
+| POST | `/api/cobros/listar` | Autenticado | Listado paginado y filtrado; `personaId` opcional en JSON, siempre restringido a los permisos de la organización |
+| PUT | `/api/cobros/{id}` | Admin / Operador | Editar descripción/vencimiento en estado pendiente |
+| POST | `/api/cobros/{cobroId}/abonos` | Admin / Operador | Registrar abono parcial con clave de idempotencia |
+| POST | `/api/cobros/{cobroId}/pagos` | Admin / Operador | Liquidar saldo con clave de idempotencia |
+| GET | `/api/cobros/{cobroId}/saldo` | Autenticado | Total, pagado y pendiente |
+| POST | `/api/cobros/{cobroId}/movimientos` | Autenticado | Historial filtrable y paginado en JSON (predeterminado 20; máximo 100) |
 
-**Fuente de verdad:** controladores y DTOs compilados + Swagger del servicio concreto. Esta página no declara rutas nuevas ni contratos pendientes como si ya existieran.
+## Contratos y reglas
+
+- `RegisterDto`: `nombreCompleto`, `email`, `password`. Identity exige mínimo 12 caracteres y mayúscula, minúscula, número y carácter especial.
+- `CreatePersonaDto`: `tipoPersona` (1 natural; 2 jurídica), `tipoDocumento`, `numeroDocumento`, `email`; para natural `nombres` + `apellidos`; para jurídica `razonSocial`. Contacto adicional opcional.
+- `CrearEmpresaDto`: `tipoDocumento` (predeterminado `NIT`), `numeroDocumento`, `razonSocial`, `email`; opcionales `nombreComercial`, `representanteLegal`, `actividadEconomicaCiiu`, `matriculaMercantil`, `digitoVerificacion`.
+- `CreateCobroDto`: `personaId`, `tipoCobro` (1 individual; 2 empresarial), `descripcion`, `valorTotal`, `moneda` (solo `COP`) y `fechaVencimiento` (formato `YYYY-MM-DD`). Valor positivo con máximo dos decimales.
+- `RegistrarPagoDto`: `monto`, `metodoPago`, `referencia` y `observacion` opcionales. El abono es **menor** que el saldo; un pago total coincide exactamente con el saldo.
+- `Idempotency-Key`: UUID nuevo por operación distinta. Repetir la misma solicitud devuelve el resultado registrado; cambiar el contenido con la misma clave produce `409`.
+- Los enumerados se serializan como **números** con la configuración JSON actual y los nombres de propiedades usan camelCase.
+
+### Ejemplos ilustrativos
+
+```http
+POST /api/cobros HTTP/1.1
+Authorization: Bearer <ACCESS_TOKEN>
+Idempotency-Key: 11111111-1111-4111-8111-111111111111
+Content-Type: application/json
+
+{"personaId":"22222222-2222-4222-8222-222222222222","tipoCobro":1,"descripcion":"Servicio de ejemplo","valorTotal":100000.00,"moneda":"COP","fechaVencimiento":"2026-12-31"}
+```
+
+```http
+POST /api/cobros/<COBRO_UUID>/abonos HTTP/1.1
+Authorization: Bearer <ACCESS_TOKEN>
+Idempotency-Key: 33333333-3333-4333-8333-333333333333
+Content-Type: application/json
+
+{"monto":25000.00,"metodoPago":"TRANSFERENCIA","referencia":"EJEMPLO"}
+```
+
+## Respuestas y errores
+
+Las respuestas exitosas de controladores usan `{ "success": true, "message": "...", "data": ... }`. Estados habituales: 200 consulta/actualización/pago; 201 creación; 400 validación/negocio; 401 autenticación; 403 rol insuficiente; 404 inexistente o cobro ajeno; 409 conflicto; 429 límite de solicitudes públicas de autenticación; 502 dependencia Clientes; 500 error inesperado. El framework puede devolver su propio formato para errores de modelo o autenticación.
+
+Las excepciones de aplicación se representan como `application/problem+json` con `status`, `title`, `detail`, `instance`, `traceId`. Se adjunta `X-Trace-Id` en la cabecera de respuesta. Las excepciones internas no revelan la traza completa al cliente.
+
+Ver [Seguridad](SECURITY.es.md) y [Modelo de datos](DATA-MODEL.es.md).
+
+
+## Transporte seguro de sesión y validación
+Consulta [seguridad y criterios de aceptación](HARDENING.es.md). El refresh JSON solo está disponible para clientes de desarrollo sin contexto de navegador; Angular usa cookie HttpOnly.

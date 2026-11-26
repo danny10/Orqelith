@@ -25,6 +25,12 @@ public sealed class AuthDbContext : IdentityDbContext<Usuario, IdentityRole<Guid
         base.OnModelCreating(modelBuilder);
         // Identity requiere conservar sus mapeos y la semilla de roles.
         AuthIdentityModel.Apply(modelBuilder);
+        modelBuilder.Entity<Organizacion>(e =>
+        {
+            e.HasIndex(x => new { x.Pais, x.TipoIdentificacion, x.NumeroIdentificacion })
+                .IsUnique().HasDatabaseName("UX_Organizacion_IDENTIFICACION")
+                .HasFilter("[PAIS] IS NOT NULL AND [TIPO_IDENTIFICACION] IS NOT NULL AND [NUMERO_IDENTIFICACION] IS NOT NULL");
+        });
         modelBuilder.Entity<Membresia>(e =>
         {
             e.HasKey(x => new { x.OrganizacionId, x.UsuarioId });

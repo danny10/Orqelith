@@ -75,6 +75,7 @@ builder.Services.AddCors(options => options.AddPolicy("orqelith-angular", policy
     if (origins.Length > 0)
         policy.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod().AllowCredentials();
 }));
+builder.Services.AddOrqelithApiRateLimit(builder.Configuration, 300);
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
@@ -92,6 +93,7 @@ app.UseSerilogRequestLogging(options =>
 app.UseOrqelithErrors();
 app.UseRouting();
 app.UseCors("orqelith-angular");
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();

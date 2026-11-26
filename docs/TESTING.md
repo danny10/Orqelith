@@ -1,16 +1,44 @@
-# Testing and quality
+> **Current status (2026-11-25):** [Technical acceptance and production checklist](ACCEPTANCE-2026-11-25.md). 225/225 automated tests passed, none failed or skipped; prior NuGet/npm audits found no vulnerabilities (before the refresh fix). This cutoff supersedes conflicting historical counts and open items.
 
-[Español](TESTING.es.md)
+> **Current security update:** [Security and acceptance guide](SECURITY-HARDENING.md). Includes general rate limiting, CSP, 30-minute recovery, 24-hour email confirmation, MFA data protection, Gitleaks, CodeQL and CI evidence. Conflicting historical instructions are superseded.
 
-Three xUnit projects are under `tests/`, covering Auth, Customers and Charges. The repo also includes an **84-request** Postman suite, a separate **17-case POST security regression** collection and a local HTML SignalR demonstration. GitHub CI is defined at `.github/workflows/ci.yml`.
+# Automated testing
+
+## Projects and coverage
+
+Three xUnit test projects are present in the solution:
+
+- `tests/OrqelithAuth.Tests`: Auth service, JWT validation/claims, role authorization and isolated refresh-token concurrency checks.
+- `tests/OrqelithClientes.Tests`: person/company business rules, DTO validation and authorization attributes.
+- `tests/OrqelithCobros.Tests`: charge/payment services, authorization, Clientes HTTP client behavior, balance operations and isolated SQL concurrency cases.
+
+
+## Quick suite (non-SQL)
+
+From solution root:
 
 ```powershell
-dotnet restore Orqelith.sln
-dotnet build Orqelith.sln -c Release
-dotnet test Orqelith.sln -c Release --filter "Category!=SqlServer"
-dotnet list Orqelith.sln package --vulnerable --include-transitive
+dotnet test Orqelith.sln --filter "Category!=SqlServer"
 ```
 
-SQL integration tests should only run with a **dedicated isolated local SQL database** using provided scripts; never use customer or unrelated SQL databases. Previously confirmed on the clean local copy: **81/81 non-SQL tests** and **8/8 isolated SQL Server integration tests** (**89/89** total). These runs were in the previously verified local environment, **not rerun for this documentation audit**. GitHub Actions `Backend CI` succeeded after commit `579975d`; CI runs non-SQL tests **only**. These results do not certify production readiness.
+The committed `.github/workflows/ci.yml` restores, builds Release and runs non-SQL xUnit tests via `Category!=SqlServer`. SQL tests remain manual and opt-in.
 
-Before publishing, validate clean install, 401/403/404 and A/B tenant isolation regressions, NuGet advisories, secret scanning, and the SignalR HTML with the current backend. Email delivery end-to-end has not been verified.
+## SQL integration tests: explicit opt-in only
+
+SQL-tagged tests are decorated with `[Trait("Category", "SqlServer")]`, and their custom fact attributes skip execution until `ORQELITH_ENABLE_SQL_TESTS=1`. They also require `ORQELITH_TEST_SQL_CONNECTION` for a **local SQL Server instance**. Tests replace the database/catalog name with a freshly generated `OrqelithAuthTests_*` or `OrqelithCobrosTests_*` database and delete that temporary database in cleanup.
+
+**Warning:** running these tests creates and deletes SQL databases by design. Use only an isolated local instance you control, with a suitable account. Never run them against existing Orqelith working databases, client data, production or remote servers. Read the relevant test class before opting in.
+
+Illustrative execution command **only after independent verification of the test connection**:
+
+```powershell
+$env:ORQELITH_ENABLE_SQL_TESTS = '1'
+# Supply ORQELITH_TEST_SQL_CONNECTION privately for a safe local test instance.
+dotnet test Orqelith.sln --filter "Category=SqlServer"
+```
+
+Unset the test variables afterward. Do not include credentials in documentation, command history or screenshots. Record executed command, date, environment and summary if you want to claim a fresh pass in a README or interview.
+
+## Latest full run
+
+173 xUnit and 52 Vitest tests passed (225/225), including isolated SQL with no skips. See [exact results and scope](ACCEPTANCE-2026-11-25.md). The November 25 delivery script `VALIDAR_CAMBIOS.ps1` produces three TRX files in TestResults; it is not a permanent repository script unless subsequently added. For Angular: `npm.cmd run lint`, `npm.cmd run build`, `npm.cmd test`. Review audits with `dotnet list Orqelith.sln package --vulnerable --include-transitive` and `npm.cmd audit` from frontend.

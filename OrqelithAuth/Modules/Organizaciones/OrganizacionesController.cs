@@ -4,33 +4,29 @@ using System.ComponentModel.DataAnnotations;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using OrqelithAuth.Core;
-using OrqelithAuth.Modules.Auditoria.Entities;
-using OrqelithAuth.Modules.Organizaciones.Entities;
 using OrqelithAuth.Modules.Organizaciones.Dto;
+using OrqelithAuth.Modules.Organizaciones.Services;
+using System.Threading;
 using OrqelithAuth.Modules.Auditoria.Dto;
-using OrqelithAuth.Modules.Users.Entities;
 using OrqelithCommon.Constants;
 using OrqelithCommon.Security;
 using OrqelithCommon.Exceptions;
 using OrqelithCommon.Dto;
 namespace OrqelithAuth.Modules.Organizaciones.Controllers;
-public sealed record CrearOrganizacionDto([param: Required, MaxLength(180)] string Nombre);
 public sealed record AsignarMembresiaDto([param: Required, EmailAddress] string Email,
     [param: Required] string Rol, string[]? Permisos);
-public sealed record OrganizacionItem(Guid Id, string Nombre, bool Activa);
 [ApiController]
 [Route("api/organizaciones")]
 [Authorize]
 public sealed class OrganizacionesController : ControllerBase
 {
     private readonly AuthDbContext _db;
-    private readonly UserManager<Usuario> _users;
-    public OrganizacionesController(AuthDbContext db, UserManager<Usuario> users)
-    { _db = db; _users = users; }
+    private readonly OrganizacionesService _service;
+    public OrganizacionesController(AuthDbContext db, OrganizacionesService service)
+    { _db = db; _service = service; }
     [HttpPost("mias")]
     public async Task<IActionResult> Mias([FromBody] MisOrganizacionesListRequestDto request)
     {
@@ -56,104 +52,102 @@ public sealed class OrganizacionesController : ControllerBase
     }
     [HttpPost("listar")]
     [Authorize(Policy = Permissions.OrganizacionesManage)]
-    public async Task<IActionResult> Todas([FromBody] OrganizacionesListRequestDto request)
-    {
-        var (campo, asc) = ListRules.Validate(request, "nombre", "nombre", "creadaUtc", "activa");
-        var nombre = ListRules.Text(request.Nombre, 180);
-        var query = _db.Organizaciones.AsNoTracking().AsQueryable();
-        if (nombre is not null) query = query.Where(o => o.Nombre.Contains(nombre));
-        if (request.Activa.HasValue) query = query.Where(o => o.Activa == request.Activa.Value);
-        var total = await query.CountAsync();
-        var ordered = campo switch
-        {
-            "creadautc" => asc ? query.OrderBy(o => o.CreadaUtc) : query.OrderByDescending(o => o.CreadaUtc),
-            "activa" => asc ? query.OrderBy(o => o.Activa) : query.OrderByDescending(o => o.Activa),
-            _ => asc ? query.OrderBy(o => o.Nombre) : query.OrderByDescending(o => o.Nombre)
-        };
-        var items = await ordered.ThenBy(o => o.Id)
-            .Skip((request.Pagina - 1) * request.TamanoPagina).Take(request.TamanoPagina)
-            .Select(o => new OrganizacionItem(o.Id, o.Nombre, o.Activa)).ToListAsync();
-        return Ok(PagedResponseDto<OrganizacionItem>.Create(request.Pagina, request.TamanoPagina, total, items));
-    }
+    public async Task<IActionResult> Todas([FromBody] OrganizacionesListRequestDto request, CancellationToken ct) =>
+        Ok(await _service.List(request, User, ct));
+
     [HttpPost]
     [Authorize(Policy = Permissions.OrganizacionesManage)]
-    public async Task<IActionResult> Crear(CrearOrganizacionDto dto)
-    {
-        if (string.IsNullOrWhiteSpace(dto.Nombre)) throw new BusinessException("Nombre obligatorio.");
-        var entity = new Organizacion { Nombre = dto.Nombre.Trim() };
-        _db.Organizaciones.Add(entity);
-        _db.EventosAuditoria.Add(new AuditEvent { ActorId = User.RequiredUserId(), OrganizacionId = entity.Id,
-            Accion = "ORGANIZACION_CREADA", Referencia = entity.Id.ToString() });
-        await _db.SaveChangesAsync();
-        return CreatedAtAction(nameof(Todas), new { id = entity.Id }, new { entity.Id, entity.Nombre });
-    }
+    public async Task<IActionResult> Crear(AltaOrganizacionDto dto, CancellationToken ct) =>
+        StatusCode(201, await _service.Create(dto, User, HttpContext.TraceIdentifier, ct));
+
+    [HttpGet("{orgId:guid}")]
+    public async Task<IActionResult> Detail(Guid orgId, CancellationToken ct) => Ok(await _service.Detail(orgId, User, ct));
+
+    [HttpGet("actual")]
+    public async Task<IActionResult> Actual(CancellationToken ct) =>
+        Guid.TryParse(User.FindFirst("org_id")?.Value, out var org) ? Ok(await _service.Detail(org, User, ct)) : BadRequest(new { detail = "Selecciona una organización." });
+
+    [HttpPut("{orgId:guid}")]
+    public async Task<IActionResult> Update(Guid orgId, ActualizarOrganizacionDto dto, CancellationToken ct) =>
+        Ok(await _service.Update(orgId, dto, User, HttpContext.TraceIdentifier, ct));
+
+    [HttpPatch("{orgId:guid}/estado")]
+    [Authorize(Policy = Permissions.OrganizacionesManage)]
+    public async Task<IActionResult> State(Guid orgId, EstadoOrganizacionDto dto, CancellationToken ct) =>
+        Ok(await _service.State(orgId, dto, User, HttpContext.TraceIdentifier, ct));
+
+    [HttpPost("estado/impacto")]
+    [Authorize(Policy = Permissions.OrganizacionesManage)]
+    public async Task<IActionResult> StateImpact(LoteOrganizacionesDto dto, CancellationToken ct) => Ok(await _service.PreviewState(dto, User, ct));
+
+    [HttpPost("estado/lote")]
+    [Authorize(Policy = Permissions.OrganizacionesManage)]
+    public async Task<IActionResult> StateBatch(LoteOrganizacionesDto dto, CancellationToken ct) => Ok(await _service.BatchState(dto, User, HttpContext.TraceIdentifier, ct));
+
+    [HttpPost("{orgId:guid}/usuarios/listar")]
+    [Authorize(Policy = Permissions.UsuariosManage)]
+    public async Task<IActionResult> Members(Guid orgId, MiembrosListRequestDto dto, CancellationToken ct) =>
+        Ok(await _service.Members(orgId, dto, User, ct));
+
+    [HttpPost("{orgId:guid}/usuarios")]
+    [Authorize(Policy = Permissions.UsuariosManage)]
+    public async Task<IActionResult> AddMember(Guid orgId, AltaMiembroDto dto, CancellationToken ct) =>
+        StatusCode(201, await _service.AddMember(orgId, dto, User, HttpContext.TraceIdentifier, ct));
+
+    [HttpPut("{orgId:guid}/usuarios/{usuarioId:guid}")]
+    [Authorize(Policy = Permissions.UsuariosManage)]
+    public async Task<IActionResult> ChangeMember(Guid orgId, Guid usuarioId, CambiarMiembroDto dto, CancellationToken ct)
+    { await _service.ChangeMember(orgId, usuarioId, dto, User, HttpContext.TraceIdentifier, ct); return NoContent(); }
+
+    [HttpPost("{orgId:guid}/usuarios/{usuarioId:guid}/invitacion")]
+    [Authorize(Policy = Permissions.UsuariosManage)]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("auth-public")]
+    public async Task<IActionResult> Resend(Guid orgId, Guid usuarioId, CancellationToken ct) =>
+        Ok(await _service.ResendInvite(orgId, usuarioId, User, HttpContext.TraceIdentifier, ct));
+
+    // Compatibilidad de ruta: la asignación antigua no puede eludir las reglas del nuevo servicio.
     [HttpPut("{orgId:guid}/miembros")]
     [Authorize(Policy = Permissions.UsuariosManage)]
-    public async Task<IActionResult> Asignar(Guid orgId, AsignarMembresiaDto dto)
+    public async Task<IActionResult> Asignar(Guid orgId, AsignarMembresiaDto dto, CancellationToken ct)
     {
-        if (orgId == Guid.Empty || !await _db.Organizaciones.AnyAsync(o => o.Id == orgId && o.Activa))
-            throw new NotFoundException("Organización no encontrada.");
-        bool global = User.IsInRole(global::OrqelithCommon.Constants.Roles.AdministradorGlobal);
-        bool enterprise = User.IsInRole(global::OrqelithCommon.Constants.Roles.AdministradorEmpresa) &&
-            Guid.TryParse(User.FindFirst("org_id")?.Value, out var loggedOrg) && loggedOrg == orgId;
-        if (!global && !enterprise) throw new UnauthorizedAppException("Sin permiso para esta organización.");
-        if (dto.Rol != global::OrqelithCommon.Constants.Roles.Operador && dto.Rol != global::OrqelithCommon.Constants.Roles.AdministradorEmpresa)
-            throw new BusinessException("Rol no permitido.");
-        if (dto.Rol == global::OrqelithCommon.Constants.Roles.AdministradorEmpresa && !global)
-            throw new UnauthorizedAppException("Solo el Administrador Global puede designar administradores de empresa.");
-        var allowed = Permissions.OperatorAllowlist;
-        var requested = dto.Permisos ?? Array.Empty<string>();
-        if (dto.Rol == global::OrqelithCommon.Constants.Roles.Operador && requested.Any(p => !allowed.Contains(p, StringComparer.Ordinal)))
-            throw new BusinessException("Permiso de operador no autorizado.");
-        if (dto.Rol != global::OrqelithCommon.Constants.Roles.Operador && requested.Length > 0)
-            throw new BusinessException("Los permisos del administrador de empresa se derivan de su rol.");
-        var user = await _users.FindByEmailAsync(dto.Email.Trim())
-            ?? throw new NotFoundException("El usuario debe registrarse antes de recibir membresía.");
-        if (!user.Activo || !user.EmailConfirmed)
-            throw new BusinessException("El usuario debe estar activo y confirmar su correo antes de ingresar a una organización.");
-        await using var transaction = await _db.Database.BeginTransactionAsync();
-        var membership = await _db.Membresias.SingleOrDefaultAsync(m => m.OrganizacionId == orgId && m.UsuarioId == user.Id);
-        var permissionString = string.Join(',', requested.Distinct(StringComparer.Ordinal).OrderBy(x => x, StringComparer.Ordinal));
-        if (membership is null)
-        {
-            membership = new Membresia { OrganizacionId = orgId, UsuarioId = user.Id };
-            _db.Membresias.Add(membership);
-        }
-        membership.Rol = dto.Rol;
-        membership.Permisos = dto.Rol == global::OrqelithCommon.Constants.Roles.Operador ? permissionString : string.Empty;
-        membership.Activa = true;
-        _db.EventosAuditoria.Add(new AuditEvent { ActorId = User.RequiredUserId(), OrganizacionId = orgId,
-            Accion = "MEMBRESIA_ACTUALIZADA", Referencia = user.Id.ToString() });
-        await _db.SaveChangesAsync();
-        // Revocación inmediata: los tokens antiguos dejan de tener rol/permisos vigentes.
-        await _db.RefreshTokens.Where(t => t.UsuarioId == user.Id && t.RevocadoUtc == null)
-            .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevocadoUtc, (DateTimeOffset?)DateTimeOffset.UtcNow));
-        await transaction.CommitAsync();
+        await _service.AssignExisting(orgId, dto.Email, dto.Rol, dto.Permisos, User, HttpContext.TraceIdentifier, ct);
         return NoContent();
     }
     [HttpPost("{orgId:guid}/auditoria")]
-    [Authorize(Policy = Permissions.AuditoriaRead)]
-    public async Task<IActionResult> Auditoria(Guid orgId, [FromBody] AuditoriaListRequestDto request)
+    [Authorize(Policy = Permissions.AuditoriaRead, Roles = global::OrqelithCommon.Constants.Roles.AdministradorGlobal)]
+    public async Task<IActionResult> Auditoria(Guid orgId, [FromBody] AuditoriaListRequestDto request, CancellationToken ct)
     {
-        if (!User.IsInRole(global::OrqelithCommon.Constants.Roles.AdministradorGlobal) &&
-            !(User.IsInRole(global::OrqelithCommon.Constants.Roles.AdministradorEmpresa) &&
-              Guid.TryParse(User.FindFirst("org_id")?.Value, out var selected) && selected == orgId))
-            throw new UnauthorizedAppException("Sin permiso para esta organización.");
+        await _service.AuthorizeAudit(orgId, User, ct);
+        return await AuditList(orgId, request, ct);
+    }
+    [HttpPost("auditoria/listar")]
+    [Authorize(Policy = Permissions.AuditoriaRead, Roles = global::OrqelithCommon.Constants.Roles.AdministradorGlobal)]
+    public Task<IActionResult> AuditoriaGlobal([FromBody] AuditoriaListRequestDto request, CancellationToken ct) => AuditList(null, request, ct);
+
+    private async Task<IActionResult> AuditList(Guid? orgId, AuditoriaListRequestDto request, CancellationToken ct)
+    {
         var (campo, asc) = ListRules.Validate(request, "creadautc", "creadaUtc", "accion");
         ListRules.Dates(request.DesdeUtc, request.HastaUtc);
         var accion = ListRules.Text(request.Accion, 90);
+        var entidad = ListRules.Text(request.Entidad, 60);
         var query = _db.EventosAuditoria.AsNoTracking().Where(a =>
-            a.OrganizacionId == orgId &&
+            (!orgId.HasValue || a.OrganizacionId == orgId.Value) &&
             (!request.ActorId.HasValue || a.ActorId == request.ActorId.Value) &&
             (!request.DesdeUtc.HasValue || a.CreadaUtc >= request.DesdeUtc.Value) &&
             (!request.HastaUtc.HasValue || a.CreadaUtc <= request.HastaUtc.Value));
+        var actorName = ListRules.Text(request.ActorNombre, 180);
+        if (actorName != null) query = query.Where(a => _db.Users.Any(u => u.Id == a.ActorId && (u.NombreCompleto.Contains(actorName) || (u.Email != null && u.Email.Contains(actorName)))));
         if (accion is not null) query = query.Where(a => a.Accion.Contains(accion));
-        var total = await query.CountAsync();
+        if (entidad is not null) query = query.Where(a => a.Entidad == entidad);
+        var total = await query.CountAsync(ct);
         var ordered = campo == "accion"
             ? (asc ? query.OrderBy(a => a.Accion) : query.OrderByDescending(a => a.Accion))
             : (asc ? query.OrderBy(a => a.CreadaUtc) : query.OrderByDescending(a => a.CreadaUtc));
         var registros = await (asc ? ordered.ThenBy(a => a.Id) : ordered.ThenByDescending(a => a.Id))
-            .Skip((request.Pagina - 1) * request.TamanoPagina).Take(request.TamanoPagina).ToListAsync();
-        return Ok(PagedResponseDto<AuditEvent>.Create(request.Pagina, request.TamanoPagina, total, registros));
+            .Skip((request.Pagina - 1) * request.TamanoPagina).Take(request.TamanoPagina)
+            .Select(a => new { a.Id, a.ActorId, a.OrganizacionId, a.Accion, a.Referencia, a.CreadaUtc, a.Entidad, a.EntidadId, a.ValoresAnteriores, a.ValoresNuevos, a.CamposModificados, a.Motivo, a.TransactionId,
+                ActorNombre = _db.Users.Where(u => u.Id == a.ActorId).Select(u => u.NombreCompleto).FirstOrDefault(),
+                OrganizacionNombre = _db.Organizaciones.Where(o => o.Id == a.OrganizacionId).Select(o => o.Nombre).FirstOrDefault() }).ToListAsync(ct);
+        return Ok(new { pagina=request.Pagina, tamanoPagina=request.TamanoPagina, totalRegistros=total, totalPaginas=total==0?0:(total-1)/request.TamanoPagina+1, registros });
     }
 }
