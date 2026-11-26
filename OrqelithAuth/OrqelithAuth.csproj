@@ -9,7 +9,7 @@
     <EmbeddedResource Include="Data/Geography.json" LogicalName="Orqelith.Geography.json" />
     <PackageReference Include="Microsoft.Data.SqlClient" Version="6.1.8" />
     <ProjectReference Include="..\OrqelithCommon\OrqelithCommon.csproj" />
-    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.12" />
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.15" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.12" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.12" PrivateAssets="all" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="10.0.12" PrivateAssets="all" />
