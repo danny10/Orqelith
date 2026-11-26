@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "26e41dd4-52b4-4257-a2f6-787747ea4da3",
     "name": "Orqelith | API profesional — Multiempresa, Seguridad y Finanzas",
-    "description": "# Orqelith · Colección Postman profesional (2026-11-21)\n\nBasada en el código real instalado del parche multiempresa (Auth, Clientes, Cobros). Las 35 solicitudes originales están representadas junto con los nuevos endpoints de MFA, contexto, organizaciones, membresías, correo y sesiones.\n\n**Inicio rápido**: importar la colección y el entorno `Orqelith Local` → seleccionar ese entorno → definir allí `adminEmail`, `adminPassword` y `adminCodigoMfa` (código TOTP vigente) → ejecutar `00` → `01/01 Login Global` → `03/01 Crear organización` → `03/03 Cambiar contexto` → `04 Clientes` → `05 Finanzas`.\n\nNo incluye contraseña ni JWT reales. Los tokens/IDs que genere Postman se guardan en tu entorno local. NO publiques el entorno exportado después de utilizarlo ni compartas logs con tokens.\n\n**Permisos**: el Administrador Global debe seleccionar organización para usar Clientes/Cobros. AdministradorEmpresa debe activar MFA para acciones privilegiadas. Un Operador no puede crear empresas cliente ni gestionar membresías.\n\n**Limitaciones**: no hay endpoint público para crear el primer Administrador Global. Nuevos miembros deben confirmar el correo mediante SMTP o el script de desarrollo local. MFA requiere código manual vigente, nunca se guarda el secreto TOTP. Flujos disruptivos y negativos están separados; no ejecutes toda la colección a ciegas.\n\nDocumentación: `LEEME_POSTMAN.es.md` del paquete.\n\nActualización: respuestas paginadas y /health/ready; SignalR requiere cliente compatible.\nGitHub clean edition: demo variables are placeholders; no actual users, JWTs or private SQL settings.",
+    "description": "Orqelith: colección acumulativa para desarrollo local. Ejecución manual por carpetas; no ejecutar operaciones de suspensión, revocación o recuperación sobre datos reales. MFA en login; cambiar contexto rota tokens e invalida contexto anterior. Leer docs/ORGANIZACIONES_ADMIN.es.md.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -35,6 +35,46 @@
     {
       "key": "fechaVencimiento",
       "value": "2027-12-31",
+      "type": "string"
+    },
+    {
+      "key": "adminEmpresaDocumento",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "adminEmpresaBDocumento",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "demoUserDocumento",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "organizacionNIT",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "organizacionBNIT",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "estadoOrgVersionA",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "estadoOrgIdB",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "estadoOrgVersionB",
+      "value": "",
       "type": "string"
     }
   ],
@@ -452,16 +492,9 @@
       "description": "Flujo: login global con MFA reciente -> crear organización -> guardar organizacionId automáticamente -> cambiar contexto (código MFA actual) -> probar Personas/Cobros con accessToken del contexto. El Global NO debe usar Clientes/Cobros sin seleccionar organización.",
       "item": [
         {
-          "name": "01 · Crear organización demo",
+          "name": "01 · Crear organización y administradores",
           "request": {
             "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json",
-                "type": "text"
-              }
-            ],
             "url": "{{authUrl}}/api/organizaciones",
             "auth": {
               "type": "bearer",
@@ -473,16 +506,22 @@
                 }
               ]
             },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Alta transaccional con una colección de 1 a 50 administradores nuevos. Las cuentas existentes se asignan desde Usuarios. Los ejemplos negativos conservan sus campos incompatibles.\nConfigura identificaciones ficticias únicas en las variables antes de ejecutar. La confirmación debe coincidir y no se persiste.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nombre\": \"{{organizacionNombre}}\"\n}",
+              "raw": "{\n  \"datos\": {\n    \"nombre\": \"{{organizacionNombre}}\",\n    \"pais\": \"CO\",\n    \"moneda\": \"COP\",\n    \"zonaHoraria\": \"America/Bogota\",\n    \"idioma\": \"es-CO\",\n    \"razonSocial\": \"Organización de prueba SAS\",\n    \"tipoIdentificacion\": \"NIT\",\n    \"numeroIdentificacion\": \"{{organizacionNIT}}\"\n  },\n  \"activa\": true,\n  \"administradores\": [\n    {\n      \"email\": \"{{adminEmpresaEmail}}\",\n      \"nombreCompleto\": \"Usuario Prueba\",\n      \"password\": \"{{adminEmpresaPassword}}\",\n      \"enviarInvitacion\": true,\n      \"vincularExistente\": false,\n      \"datosPersonales\": {\n        \"primerNombre\": \"Usuario\",\n        \"primerApellido\": \"Prueba\",\n        \"paisDocumento\": \"CO\",\n        \"tipoDocumento\": \"CC\",\n        \"numeroDocumento\": \"{{adminEmpresaDocumento}}\",\n        \"fechaNacimiento\": \"1990-01-01\",\n        \"sexo\": \"NO_INDICA\"\n      },\n      \"confirmarPassword\": \"{{adminEmpresaPassword}}\"\n    }\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
-            },
-            "description": "Sólo Administrador Global con MFA reciente. Guarda organizacionId al crearla; usa una organización de prueba, no datos reales."
+            }
           },
           "event": [
             {
@@ -490,8 +529,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
-                  "if (pm.response.code === 201) {const d=pm.response.json(); pm.environment.set('organizacionId',d.id); }"
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "if(pm.response.code===201){const d=pm.response.json();pm.environment.set('organizacionId',d.id);pm.environment.set('adminEmpresaUserId',d.administradores[0].usuarioId);}"
                 ]
               }
             }
@@ -519,7 +558,7 @@
                 }
               ]
             },
-            "description": "Solo global; MFA reciente.",
+            "description": "Solo global; MFA verificado al inicio de la sesión.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"pagina\": 1,\n  \"tamanoPagina\": 20,\n  \"ordenDireccion\": \"asc\"\n}",
@@ -543,16 +582,9 @@
           ]
         },
         {
-          "name": "03 · Cambiar contexto global a organización",
+          "name": "03 · Ingresar como Global (rota contexto)",
           "request": {
             "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json",
-                "type": "text"
-              }
-            ],
             "url": "{{authUrl}}/api/auth/contexto/{{organizacionId}}",
             "auth": {
               "type": "bearer",
@@ -564,16 +596,22 @@
                 }
               ]
             },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"codigoMfa\": \"{{adminCodigoMfa}}\"\n}",
+              "raw": "{}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
-            },
-            "description": "Genera nuevo JWT ligado a organizacionId. Si MFA está activo necesita codigoMfa válido. Guarda accessToken y refreshToken del contexto."
+            }
           },
           "event": [
             {
@@ -581,15 +619,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
                   "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
-                  "if (pm.response.code === 200) {",
-                  " const d=pm.response.json().data;",
-                  " pm.expect(d.accessToken).to.be.a('string').and.not.empty;",
-                  " pm.environment.set('accessToken',d.accessToken);",
-                  " pm.environment.set('refreshToken',d.refreshToken);",
-                  " pm.environment.set('orgContextToken',d.accessToken);",
-                  "}"
+                  "if(pm.response.code===200){const d=pm.response.json().data;pm.environment.set('globalAccessToken',d.accessToken);pm.environment.set('globalRefreshToken',d.refreshToken);pm.environment.set('accessToken',d.accessToken);pm.environment.set('refreshToken',d.refreshToken);pm.environment.set('orgContextToken',d.accessToken);}"
                 ]
               }
             }
@@ -657,12 +688,12 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{accessToken}}",
+                  "value": "{{globalAccessToken}}",
                   "type": "string"
                 }
               ]
             },
-            "description": "Acceso global o administrador de la misma organización con permiso de auditoría y MFA reciente.",
+            "description": "Consulta exclusiva del Administrador Global con MFA; otros roles reciben 403.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"pagina\": 1,\n  \"tamanoPagina\": 20\n}",
@@ -2128,116 +2159,10 @@
       "description": "Estos dos usuarios de prueba se registran con rol provisional sin membresía. Antes de asignarles una organización deben confirmar su correo por SMTP o mediante script local 05_CONFIRMAR_EMAIL_SOLO_DEV.ps1 (¡nunca producción!). Se generan credenciales DEMO únicamente en tu entorno actual. No ejecutes los registros repetidamente sin limpiar variables.",
       "item": [
         {
-          "name": "01 · Registrar nuevo Administrador de Empresa (cuenta sin privilegios)",
+          "name": "01 · Crear Operador asociado a organización",
           "request": {
             "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json",
-                "type": "text"
-              }
-            ],
-            "url": "{{authUrl}}/api/auth/register",
-            "auth": {
-              "type": "noauth"
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"nombreCompleto\": \"Demo Administrador Empresa\",\n  \"email\": \"{{adminEmpresaEmail}}\",\n  \"password\": \"{{adminEmpresaPassword}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "description": "El registro público nunca crea un administrador. Después debes confirmar correo y asignar membresía con Global."
-          },
-          "event": [
-            {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "const key=pm.variables.replaceIn('{{$guid}}').replace(/-/g,'').slice(0,16);",
-                  "if (!pm.environment.get('adminEmpresaEmail')) pm.environment.set('adminEmpresaEmail','demo.adminempresa.'+key+'@example.test');",
-                  "if (!pm.environment.get('adminEmpresaPassword')) pm.environment.set('adminEmpresaPassword','DemoA1!'+key);"
-                ]
-              }
-            },
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "02 · Registrar nuevo Operador (cuenta sin privilegios)",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json",
-                "type": "text"
-              }
-            ],
-            "url": "{{authUrl}}/api/auth/register",
-            "auth": {
-              "type": "noauth"
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"nombreCompleto\": \"Demo Operador\",\n  \"email\": \"{{demoUserEmail}}\",\n  \"password\": \"{{demoUserPassword}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "description": "El rol de registro por defecto no concede acceso a los datos de una organización. Confirma correo y asigna membresía."
-          },
-          "event": [
-            {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "// Solo datos DEMO. Se generan localmente, no se exportan como credenciales.",
-                  "const key=pm.variables.replaceIn('{{$guid}}').replace(/-/g,'').slice(0,16);",
-                  "if (!pm.environment.get('demoUserEmail')) pm.environment.set('demoUserEmail','demo.operador.'+key+'@example.test');",
-                  "if (!pm.environment.get('demoUserPassword')) pm.environment.set('demoUserPassword','DemoA1!'+key);"
-                ]
-              }
-            },
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "03 · Asignar Admin Empresa a organización (Global)",
-          "request": {
-            "method": "PUT",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json",
-                "type": "text"
-              }
-            ],
-            "url": "{{authUrl}}/api/organizaciones/{{organizacionId}}/miembros",
+            "url": "{{authUrl}}/api/organizaciones/{{organizacionId}}/usuarios",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -2248,61 +2173,22 @@
                 }
               ]
             },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"email\": \"{{adminEmpresaEmail}}\",\n  \"rol\": \"AdministradorEmpresa\",\n  \"permisos\": []\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "description": "Requiere Administrador Global con MFA reciente y correo del usuario confirmado. El script NO puede confirmar cuentas por ti."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 204\", function () { pm.response.to.have.status(204); });"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "04 · Asignar Operador con permisos limitados",
-          "request": {
-            "method": "PUT",
             "header": [
               {
                 "key": "Content-Type",
-                "value": "application/json",
-                "type": "text"
+                "value": "application/json"
               }
             ],
-            "url": "{{authUrl}}/api/organizaciones/{{organizacionId}}/miembros",
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{globalAccessToken}}",
-                  "type": "string"
-                }
-              ]
-            },
+            "description": "El administrador de empresa inicial ya se creó en carpeta 03. Antes del login, confirma el correo de cada usuario con los códigos enviados.\nConfigura identificaciones ficticias únicas en las variables antes de ejecutar. La confirmación debe coincidir y no se persiste.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"{{demoUserEmail}}\",\n  \"rol\": \"Operador\",\n  \"permisos\": [\n    \"clientes.read\",\n    \"cobros.read\",\n    \"cobros.write\",\n    \"pagos.read\",\n    \"pagos.write\"\n  ]\n}",
+              "raw": "{\n  \"usuario\": {\n    \"email\": \"{{demoUserEmail}}\",\n    \"nombreCompleto\": \"Usuario Prueba\",\n    \"password\": \"{{demoUserPassword}}\",\n    \"enviarInvitacion\": true,\n    \"datosPersonales\": {\n      \"primerNombre\": \"Usuario\",\n      \"primerApellido\": \"Prueba\",\n      \"paisDocumento\": \"CO\",\n      \"tipoDocumento\": \"CC\",\n      \"numeroDocumento\": \"{{demoUserDocumento}}\",\n      \"fechaNacimiento\": \"1990-01-01\",\n      \"sexo\": \"NO_INDICA\"\n    },\n    \"confirmarPassword\": \"{{demoUserPassword}}\"\n  },\n  \"rol\": \"Operador\",\n  \"permisos\": [\n    \"clientes.read\",\n    \"cobros.read\",\n    \"cobros.write\",\n    \"pagos.read\",\n    \"pagos.write\"\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
-            },
-            "description": "Sólo permisos de operación de prueba; NO puede crear/modificar Personas/Empresas cliente. Requiere correo confirmado y MFA reciente global."
+            }
           },
           "event": [
             {
@@ -2310,7 +2196,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"HTTP 204\", function () { pm.response.to.have.status(204); });"
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "if(pm.response.code===201)pm.environment.set('demoUserId',pm.response.json().usuarioId);"
                 ]
               }
             }
@@ -2340,7 +2227,7 @@
                 }
               }
             },
-            "description": "Una vez tenga membresía y confirme correo. Si MFA está activo, usa su código actual. Sin MFA podría iniciar sesión, pero las políticas administrativas exigen MFA reciente para gestionar datos."
+            "description": "Una vez tenga membresía y confirme correo. Si MFA está activo, usa su código actual. Sin MFA podría iniciar sesión, pero las políticas administrativas exigen MFA verificado al inicio de la sesión para gestionar datos."
           },
           "event": [
             {
@@ -2518,7 +2405,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"codigoMfa\": \"{{adminEmpresaCodigoMfa}}\"\n}",
+              "raw": "{}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2613,7 +2500,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"codigoMfa\": null\n}",
+              "raw": "{}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2794,13 +2681,14 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nombre\": \"NO DEBE CREARSE\"\n}",
+              "raw": "{\n  \"datos\": {\n    \"nombre\": \"No debe crearse\",\n    \"razonSocial\": \"Organización de prueba SAS\",\n    \"pais\": \"CO\",\n    \"tipoIdentificacion\": \"NIT\",\n    \"numeroIdentificacion\": \"{{organizacionNIT}}\"\n  },\n  \"activa\": true,\n  \"administradores\": [\n    {\n      \"email\": \"{{adminEmpresaEmail}}\",\n      \"nombreCompleto\": \"Usuario Prueba\",\n      \"password\": \"{{adminEmpresaPassword}}\",\n      \"enviarInvitacion\": true,\n      \"vincularExistente\": false,\n      \"datosPersonales\": {\n        \"primerNombre\": \"Usuario\",\n        \"primerApellido\": \"Prueba\",\n        \"paisDocumento\": \"CO\",\n        \"tipoDocumento\": \"CC\",\n        \"numeroDocumento\": \"{{adminEmpresaDocumento}}\",\n        \"fechaNacimiento\": \"1990-01-01\",\n        \"sexo\": \"NO_INDICA\"\n      },\n      \"confirmarPassword\": \"{{adminEmpresaPassword}}\"\n    }\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
-            }
+            },
+            "description": "Alta transaccional con una colección de 1 a 50 administradores nuevos. Las cuentas existentes se asignan desde Usuarios. Los ejemplos negativos conservan sus campos incompatibles.\nConfigura identificaciones ficticias únicas en las variables antes de ejecutar. La confirmación debe coincidir y no se persiste."
           },
           "event": [
             {
@@ -2956,14 +2844,14 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nombre\": \"NO-DEBE-CREARSE\"\n}",
+              "raw": "{\n  \"datos\": {\n    \"nombre\": \"No debe crearse\",\n    \"razonSocial\": \"Organización de prueba SAS\",\n    \"pais\": \"CO\",\n    \"tipoIdentificacion\": \"NIT\",\n    \"numeroIdentificacion\": \"{{organizacionNIT}}\"\n  },\n  \"activa\": true,\n  \"administradores\": [\n    {\n      \"email\": \"{{adminEmpresaEmail}}\",\n      \"nombreCompleto\": \"Usuario Prueba\",\n      \"password\": \"{{adminEmpresaPassword}}\",\n      \"enviarInvitacion\": true,\n      \"vincularExistente\": false,\n      \"datosPersonales\": {\n        \"primerNombre\": \"Usuario\",\n        \"primerApellido\": \"Prueba\",\n        \"paisDocumento\": \"CO\",\n        \"tipoDocumento\": \"CC\",\n        \"numeroDocumento\": \"{{adminEmpresaDocumento}}\",\n        \"fechaNacimiento\": \"1990-01-01\",\n        \"sexo\": \"NO_INDICA\"\n      },\n      \"confirmarPassword\": \"{{adminEmpresaPassword}}\"\n    }\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
             },
-            "description": "Requiere admin empresa con contexto de organización."
+            "description": "Alta transaccional con una colección de 1 a 50 administradores nuevos. Las cuentas existentes se asignan desde Usuarios. Los ejemplos negativos conservan sus campos incompatibles.\nConfigura identificaciones ficticias únicas en las variables antes de ejecutar. La confirmación debe coincidir y no se persiste."
           },
           "event": [
             {
@@ -3021,16 +2909,9 @@
       "description": "Prueba de aislamiento real: crear organización B, cambiar contexto global SOLO para el token B, crear persona B, y consultar esa persona desde una cuenta limitada a organización A. No se modifica accessToken de la organización A.",
       "item": [
         {
-          "name": "01 · Global crea organización B",
+          "name": "01 · Crear organización B con administrador",
           "request": {
             "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json",
-                "type": "text"
-              }
-            ],
             "url": "{{authUrl}}/api/organizaciones",
             "auth": {
               "type": "bearer",
@@ -3042,16 +2923,22 @@
                 }
               ]
             },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Alta transaccional con una colección de 1 a 50 administradores nuevos. Las cuentas existentes se asignan desde Usuarios. Los ejemplos negativos conservan sus campos incompatibles.\nConfigura identificaciones ficticias únicas en las variables antes de ejecutar. La confirmación debe coincidir y no se persiste.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nombre\": \"Empresa Demo Orqelith B\"\n}",
+              "raw": "{\n  \"datos\": {\n    \"nombre\": \"Empresa Demo Orqelith B\",\n    \"razonSocial\": \"Organización de prueba SAS\",\n    \"pais\": \"CO\",\n    \"tipoIdentificacion\": \"NIT\",\n    \"numeroIdentificacion\": \"{{organizacionBNIT}}\"\n  },\n  \"activa\": true,\n  \"administradores\": [\n    {\n      \"email\": \"{{adminEmpresaBEmail}}\",\n      \"nombreCompleto\": \"Usuario Prueba\",\n      \"password\": \"{{adminEmpresaBPassword}}\",\n      \"enviarInvitacion\": true,\n      \"vincularExistente\": false,\n      \"datosPersonales\": {\n        \"primerNombre\": \"Usuario\",\n        \"primerApellido\": \"Prueba\",\n        \"paisDocumento\": \"CO\",\n        \"tipoDocumento\": \"CC\",\n        \"numeroDocumento\": \"{{adminEmpresaBDocumento}}\",\n        \"fechaNacimiento\": \"1990-01-01\",\n        \"sexo\": \"NO_INDICA\"\n      },\n      \"confirmarPassword\": \"{{adminEmpresaBPassword}}\"\n    }\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
-            },
-            "description": "Necesita MFA global reciente; deja intacta organizacionId de organización A."
+            }
           },
           "event": [
             {
@@ -3059,24 +2946,17 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
-                  "if (pm.response.code===201) pm.environment.set('organizacionBId',pm.response.json().id);"
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "if(pm.response.code===201)pm.environment.set('organizacionBId',pm.response.json().id);"
                 ]
               }
             }
           ]
         },
         {
-          "name": "02 · Global obtiene token de contexto B",
+          "name": "02 · Global ingresa a B (invalida contexto anterior)",
           "request": {
             "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json",
-                "type": "text"
-              }
-            ],
             "url": "{{authUrl}}/api/auth/contexto/{{organizacionBId}}",
             "auth": {
               "type": "bearer",
@@ -3088,16 +2968,22 @@
                 }
               ]
             },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"codigoMfa\": \"{{adminCodigoMfa}}\"\n}",
+              "raw": "{}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
-            },
-            "description": "Guarda orgBToken sin reemplazar accessToken ni globalAccessToken."
+            }
           },
           "event": [
             {
@@ -3105,8 +2991,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
-                  "if (pm.response.code===200) {const d=pm.response.json().data; pm.environment.set('orgBToken',d.accessToken);}"
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){const d=pm.response.json().data;pm.environment.set('globalAccessToken',d.accessToken);pm.environment.set('globalRefreshToken',d.refreshToken);pm.environment.set('accessToken',d.accessToken);pm.environment.set('refreshToken',d.refreshToken);pm.environment.set('orgBToken',d.accessToken);}"
                 ]
               }
             }
@@ -3208,7 +3094,7 @@
                 }
               ]
             },
-            "description": "Valida aislamiento tenant. Precondición: administrador empresa de organización A tiene MFA reciente."
+            "description": "Valida aislamiento tenant. Precondición: administrador empresa de organización A tiene MFA verificado al inicio de la sesión."
           },
           "event": [
             {
@@ -3326,7 +3212,7 @@
                 }
               }
             },
-            "description": "Reemplaza refreshToken por el nuevo token devuelto; el anterior queda invalidado. Para permisos MFA de 10 minutos puede ser necesario re-login."
+            "description": "Rotación; conserva sid, contexto y vencimiento absoluto. Si el usuario es Global, sustituye también globalAccessToken/globalRefreshToken."
           },
           "event": [
             {
@@ -3336,7 +3222,8 @@
                 "exec": [
                   "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
                   "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
-                  "if (pm.response.code===200){const d=pm.response.json().data;pm.environment.set('accessToken',d.accessToken);pm.environment.set('refreshToken',d.refreshToken);pm.environment.set('orgContextToken',d.accessToken);}"
+                  "if (pm.response.code===200){const d=pm.response.json().data;pm.environment.set('accessToken',d.accessToken);pm.environment.set('refreshToken',d.refreshToken);pm.environment.set('orgContextToken',d.accessToken);}",
+                  "if(pm.response.code===200){const d=pm.response.json().data;if(d.roles.includes('AdministradorGlobal')){pm.environment.set('globalAccessToken',d.accessToken);pm.environment.set('globalRefreshToken',d.refreshToken);}}"
                 ]
               }
             }
@@ -3599,7 +3486,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{adminEmpresaToken}}",
+                  "value": "{{accessToken}}",
                   "type": "string"
                 }
               ]
@@ -3644,7 +3531,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{adminEmpresaToken}}",
+                  "value": "{{accessToken}}",
                   "type": "string"
                 }
               ]
@@ -3689,7 +3576,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{adminEmpresaToken}}",
+                  "value": "{{accessToken}}",
                   "type": "string"
                 }
               ]
@@ -3734,7 +3621,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{adminEmpresaToken}}",
+                  "value": "{{accessToken}}",
                   "type": "string"
                 }
               ]
@@ -3779,7 +3666,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{adminEmpresaToken}}",
+                  "value": "{{accessToken}}",
                   "type": "string"
                 }
               ]
@@ -3850,6 +3737,2371 @@
             "method": "GET",
             "header": [],
             "url": "{{cobrosUrl}}/health/ready"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "11 · Organizaciones: administración y seguridad (MANUAL)",
+      "item": [
+        {
+          "name": "01 · Detalle administrativo / captura RowVersion",
+          "request": {
+            "method": "GET",
+            "url": "{{authUrl}}/api/organizaciones/{{organizacionId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){const d=pm.response.json().datos;pm.environment.set('rowVersion',d.rowVersion);pm.environment.set('orgData',JSON.stringify(d));}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02 · Actualizar ficha (concurrencia optimista)",
+          "request": {
+            "method": "PUT",
+            "url": "{{authUrl}}/api/organizaciones/{{organizacionId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"datos\": {\n    \"nombre\": \"{{organizacionNombre}}\",\n    \"pais\": \"CO\",\n    \"moneda\": \"COP\",\n    \"zonaHoraria\": \"America/Bogota\",\n    \"idioma\": \"es-CO\"\n  },\n  \"rowVersion\": \"{{rowVersion}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if(pm.response.code===200)pm.environment.set('rowVersion',pm.response.json().datos.rowVersion);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03 · Listar usuarios",
+          "request": {
+            "method": "POST",
+            "url": "{{authUrl}}/api/organizaciones/{{organizacionId}}/usuarios/listar",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pagina\": 1,\n  \"tamanoPagina\": 20,\n  \"ordenCampo\": \"nombre\",\n  \"ordenDireccion\": \"asc\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04 · Actualizar membresía operador",
+          "request": {
+            "method": "PUT",
+            "url": "{{authUrl}}/api/organizaciones/{{organizacionId}}/usuarios/{{demoUserId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rol\": \"Operador\",\n  \"permisos\": [\n    \"clientes.read\"\n  ],\n  \"activa\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05 · Reenviar invitación pendiente",
+          "request": {
+            "method": "POST",
+            "url": "{{authUrl}}/api/organizaciones/{{organizacionId}}/usuarios/{{demoUserId}}/invitacion",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Solo usuario activo con correo no confirmado.",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06 · Auditoría filtrada",
+          "request": {
+            "method": "POST",
+            "url": "{{authUrl}}/api/organizaciones/{{organizacionId}}/auditoria",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Consulta exclusiva del Administrador Global con MFA; otros roles reciben 403.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pagina\": 1,\n  \"tamanoPagina\": 20,\n  \"ordenCampo\": \"creadaUtc\",\n  \"ordenDireccion\": \"desc\",\n  \"entidad\": \"Organizacion\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "07 · Salir de organización (guardar JWT anterior para prueba)",
+          "request": {
+            "method": "POST",
+            "url": "{{authUrl}}/api/auth/contexto/salir",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "No cierra sesión. Antes de enviar conserva orgContextToken del ingreso anterior.",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){const d=pm.response.json().data;pm.environment.set('globalAccessToken',d.accessToken);pm.environment.set('globalRefreshToken',d.refreshToken);pm.environment.set('accessToken',d.accessToken);pm.environment.set('refreshToken',d.refreshToken);}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08 · Clientes sin organización: 403",
+          "request": {
+            "method": "POST",
+            "url": "{{clientesUrl}}/api/personas/listar",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pagina\": 1,\n  \"tamanoPagina\": 20\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "09 · Reingresar a organización",
+          "request": {
+            "method": "POST",
+            "url": "{{authUrl}}/api/auth/contexto/{{organizacionId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){const d=pm.response.json().data;pm.environment.set('globalAccessToken',d.accessToken);pm.environment.set('globalRefreshToken',d.refreshToken);pm.environment.set('accessToken',d.accessToken);pm.environment.set('refreshToken',d.refreshToken);}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "10 · JWT de contexto antiguo: 401",
+          "request": {
+            "method": "GET",
+            "url": "{{authUrl}}/api/auth/session/validate",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{orgContextToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11 · Operador consulta su organización",
+          "request": {
+            "method": "GET",
+            "url": "{{authUrl}}/api/organizaciones/actual",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operadorToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){const d=pm.response.json();pm.expect(d.puedeEditar).to.eql(false);pm.expect(d.datos).not.to.have.property('numeroIdentificacion');}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12 · Operador intenta editar: 403",
+          "request": {
+            "method": "PUT",
+            "url": "{{authUrl}}/api/organizaciones/{{organizacionId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operadorToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"datos\": {\n    \"nombre\": \"{{organizacionNombre}}\",\n    \"pais\": \"CO\",\n    \"moneda\": \"COP\",\n    \"zonaHoraria\": \"America/Bogota\",\n    \"idioma\": \"es-CO\"\n  },\n  \"rowVersion\": \"{{rowVersion}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "13 · Operador intenta consultar otra empresa: 404",
+          "request": {
+            "method": "GET",
+            "url": "{{authUrl}}/api/organizaciones/{{organizacionBId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operadorToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "14 · Registro público cerrado: 403",
+          "request": {
+            "method": "POST",
+            "url": "{{authUrl}}/api/auth/register",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombreCompleto\": \"No crear\",\n  \"email\": \"{{demoUserEmail}}\",\n  \"password\": \"{{demoUserPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Ejecutar individualmente en una base de pruebas. Requiere tokens frescos, IDs y RowVersion del entorno."
+    },
+    {
+      "name": "12 · Suspensión y reactivación (MANUAL, disruptivo)",
+      "item": [
+        {
+          "name": "01 · Suspender organización de prueba",
+          "request": {
+            "method": "PATCH",
+            "url": "{{authUrl}}/api/organizaciones/{{organizacionId}}/estado",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Ejecutar desde contexto global sin seleccionar organización; revoca las sesiones afectadas.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"activa\": false,\n  \"motivo\": \"Prueba controlada de suspensión\",\n  \"rowVersion\": \"{{rowVersion}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if(pm.response.code===200)pm.environment.set('rowVersion',pm.response.json().datos.rowVersion);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02 · Validar sesión operador revocada",
+          "request": {
+            "method": "GET",
+            "url": "{{authUrl}}/api/auth/session/validate",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operadorToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03 · Reactivar organización",
+          "request": {
+            "method": "PATCH",
+            "url": "{{authUrl}}/api/organizaciones/{{organizacionId}}/estado",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"activa\": true,\n  \"motivo\": \"Fin de prueba controlada\",\n  \"rowVersion\": \"{{rowVersion}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if(pm.response.code===200)pm.environment.set('rowVersion',pm.response.json().datos.rowVersion);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04 · RowVersion anterior: 409",
+          "request": {
+            "method": "PUT",
+            "url": "{{authUrl}}/api/organizaciones/{{organizacionId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Copia RowVersion previo a una edición exitosa en oldRowVersion antes de probar.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"datos\": {\n    \"nombre\": \"{{organizacionNombre}}\",\n    \"pais\": \"CO\",\n    \"moneda\": \"COP\",\n    \"zonaHoraria\": \"America/Bogota\",\n    \"idioma\": \"es-CO\"\n  },\n  \"rowVersion\": \"{{oldRowVersion}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "13 · Browser cookie transport (MANUAL, same origin / local Development)",
+      "description": "Run sequentially with cookie jar enabled. Set organization variable to an active organization. Direct legacy requests work only in Development. Do not export filled credentials.",
+      "item": [
+        {
+          "name": "Browser login — cookie jar enabled",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Orqelith-Session",
+                "value": "{{browserHandle}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{authUrl}}/api/auth/login",
+              "host": [
+                "{{authUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"{{adminEmail}}\", \"password\": \"{{adminPassword}}\", \"codigoMfa\": \"{{adminCodigoMfa}}\"}"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set(\"browserHandle\",pm.variables.replaceIn(\"{{$guid}}\").replace(/-/g,\"\"));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\",()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){ const d=pm.response.json().data; pm.expect(d.refreshToken).to.equal(\"\"); pm.environment.set(\"browserAccessToken\",d.accessToken); const cookie=pm.response.headers.get(\"Set-Cookie\")||\"\"; pm.expect(cookie).to.match(/httponly/i); pm.expect(cookie).to.match(/samesite=strict/i); if(pm.variables.get(\"authUrl\").startsWith(\"https:\")) pm.expect(cookie).to.match(/secure/i); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Browser refresh — no body credential",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Orqelith-Session",
+                "value": "{{browserHandle}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{authUrl}}/api/auth/refresh",
+              "host": [
+                "{{authUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "refresh"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\",()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){ const d=pm.response.json().data; pm.expect(d.refreshToken).to.equal(\"\"); pm.environment.set(\"browserAccessToken\",d.accessToken); const cookie=pm.response.headers.get(\"Set-Cookie\")||\"\"; pm.expect(cookie).to.match(/httponly/i); pm.expect(cookie).to.match(/samesite=strict/i); if(pm.variables.get(\"authUrl\").startsWith(\"https:\")) pm.expect(cookie).to.match(/secure/i); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Browser enter organization",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Orqelith-Session",
+                "value": "{{browserHandle}}"
+              }
+            ],
+            "url": {
+              "raw": "{{authUrl}}/api/auth/contexto/{{organizacionId}}",
+              "host": [
+                "{{authUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "contexto",
+                "{{organizacionId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{browserAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\",()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){ const d=pm.response.json().data; pm.expect(d.refreshToken).to.equal(\"\"); pm.environment.set(\"browserAccessToken\",d.accessToken); const cookie=pm.response.headers.get(\"Set-Cookie\")||\"\"; pm.expect(cookie).to.match(/httponly/i); pm.expect(cookie).to.match(/samesite=strict/i); if(pm.variables.get(\"authUrl\").startsWith(\"https:\")) pm.expect(cookie).to.match(/secure/i); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Browser exit organization",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Orqelith-Session",
+                "value": "{{browserHandle}}"
+              }
+            ],
+            "url": {
+              "raw": "{{authUrl}}/api/auth/contexto/salir",
+              "host": [
+                "{{authUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "contexto",
+                "salir"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{browserAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\",()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){ const d=pm.response.json().data; pm.expect(d.refreshToken).to.equal(\"\"); pm.environment.set(\"browserAccessToken\",d.accessToken); const cookie=pm.response.headers.get(\"Set-Cookie\")||\"\"; pm.expect(cookie).to.match(/httponly/i); pm.expect(cookie).to.match(/samesite=strict/i); if(pm.variables.get(\"authUrl\").startsWith(\"https:\")) pm.expect(cookie).to.match(/secure/i); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject foreign origin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Orqelith-Session",
+                "value": "{{browserHandle}}"
+              },
+              {
+                "key": "Origin",
+                "value": "https://untrusted.example.test"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{authUrl}}/api/auth/refresh",
+              "host": [
+                "{{authUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "refresh"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\",()=>pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Browser logout",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Orqelith-Session",
+                "value": "{{browserHandle}}"
+              }
+            ],
+            "url": {
+              "raw": "{{authUrl}}/api/auth/logout",
+              "host": [
+                "{{authUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "logout"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{browserAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\",()=>pm.response.to.have.status(204));",
+                  "pm.environment.unset(\"browserAccessToken\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject refresh after logout",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Orqelith-Session",
+                "value": "{{browserHandle}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{authUrl}}/api/auth/refresh",
+              "host": [
+                "{{authUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "refresh"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\",()=>pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "14 · Seguridad reforzada (MANUAL, solo local)",
+      "description": "Pruebas negativas y controladas. Preparar dos organizaciones y cuentas de demostración. No usar estas operaciones contra datos reales.",
+      "item": [
+        {
+          "name": "Rate limit auth: sondeo local (200/429)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{authUrl}}/health",
+            "description": "MANUAL: en instancia aislada configurar RateLimit__GeneralPermitLimit=2 y RateLimit__GeneralWindowSeconds=60; reiniciar y enviar 3 veces seguidas. Verificar que finalmente devuelve 429. No ejecutar carga contra servicios reales.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Estado esperado [200, 429]\", function () { pm.expect(pm.response.code).to.be.oneOf([200, 429]); });",
+                  "if (pm.response.code === 429) { pm.test(\"Retry-After\", () => pm.expect(Number(pm.response.headers.get(\"Retry-After\"))).to.be.greaterThan(0)); pm.test(\"ProblemDetails\", () => pm.expect(pm.response.json().status).to.eql(429)); }"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Rate limit clientes: sondeo local (200/429)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{clientesUrl}}/health",
+            "description": "MANUAL: en instancia aislada configurar RateLimit__GeneralPermitLimit=2 y RateLimit__GeneralWindowSeconds=60; reiniciar y enviar 3 veces seguidas. Verificar que finalmente devuelve 429. No ejecutar carga contra servicios reales.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Estado esperado [200, 429]\", function () { pm.expect(pm.response.code).to.be.oneOf([200, 429]); });",
+                  "if (pm.response.code === 429) { pm.test(\"Retry-After\", () => pm.expect(Number(pm.response.headers.get(\"Retry-After\"))).to.be.greaterThan(0)); pm.test(\"ProblemDetails\", () => pm.expect(pm.response.json().status).to.eql(429)); }"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Rate limit cobros: sondeo local (200/429)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{cobrosUrl}}/health",
+            "description": "MANUAL: en instancia aislada configurar RateLimit__GeneralPermitLimit=2 y RateLimit__GeneralWindowSeconds=60; reiniciar y enviar 3 veces seguidas. Verificar que finalmente devuelve 429. No ejecutar carga contra servicios reales.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Estado esperado [200, 429]\", function () { pm.expect(pm.response.code).to.be.oneOf([200, 429]); });",
+                  "if (pm.response.code === 429) { pm.test(\"Retry-After\", () => pm.expect(Number(pm.response.headers.get(\"Retry-After\"))).to.be.greaterThan(0)); pm.test(\"ProblemDetails\", () => pm.expect(pm.response.json().status).to.eql(429)); }"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Admin A no modifica persona B",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{clientesUrl}}/api/personas/{{personaBId}}",
+            "description": "Crear la persona en B antes; usar JWT de Admin Empresa A con permisos de edición. 404 confirma aislamiento, no un simple rechazo de rol.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminEmpresaToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombres\": \"Prueba\",\n  \"apellidos\": \"Intruso\",\n  \"email\": \"prueba@example.test\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Estado esperado [404]\", function () { pm.expect(pm.response.code).to.be.oneOf([404]); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Admin A no consulta empresa cliente B",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{clientesUrl}}/api/empresas/{{empresaBId}}",
+            "description": "Obtener empresaBId de una empresa cliente creada en B, no ID de organización.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminEmpresaToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Estado esperado [404]\", function () { pm.expect(pm.response.code).to.be.oneOf([404]); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Admin A no consulta cobro B",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{cobrosUrl}}/api/cobros/{{cobroBId}}",
+            "description": "Crear un cobro en B con sesión autorizada. Guardar cobroBId. Admin A debe tener permisos de lectura en A.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminEmpresaToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Estado esperado [404]\", function () { pm.expect(pm.response.code).to.be.oneOf([404]); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Admin A no abona cobro B",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{cobrosUrl}}/api/cobros/{{cobroBId}}/abonos",
+            "description": "Usar exclusivamente un cobro de pruebas de B y una cuenta de A con permiso de abonos. Confirmar que el saldo B no cambió.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminEmpresaToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"monto\": 1,\n  \"metodoPago\": \"Transferencia\",\n  \"referencia\": \"PRUEBA-AISLAMIENTO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Estado esperado [404]\", function () { pm.expect(pm.response.code).to.be.oneOf([404]); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Admin A no consulta auditoría de B",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{authUrl}}/api/organizaciones/{{organizacionBId}}/auditoria",
+            "description": "Consulta exclusiva del Administrador Global con MFA; otros roles reciben 403.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminEmpresaToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pagina\": 1,\n  \"tamanoPagina\": 10\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Estado esperado [403, 404]\", function () { pm.expect(pm.response.code).to.be.oneOf([403, 404]); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Recuperación expirada o de proveedor antiguo",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{authUrl}}/api/auth/email/recuperacion/confirmar",
+            "description": "MANUAL: usar token de recuperación de cuenta de prueba emitido hace más de 30 min o con el proveedor anterior. No usar token vigente.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"usuarioId\": \"{{recoveryUserId}}\",\n  \"token\": \"{{recoveryExpiredToken}}\",\n  \"nuevaContrasena\": \"{{recoveryNewPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Estado esperado [401]\", function () { pm.expect(pm.response.code).to.be.oneOf([401]); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "15 · Regresión de seguridad (MANUAL, no ejecutar como runner)",
+      "item": [
+        {
+          "name": "Vinculación rechaza nombreCompleto",
+          "request": {
+            "method": "POST",
+            "url": "{{authUrl}}/api/organizaciones",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"datos\": {\n    \"nombre\": \"Regresion negativa - no crear\",\n    \"pais\": \"CO\",\n    \"moneda\": \"COP\",\n    \"zonaHoraria\": \"America/Bogota\",\n    \"idioma\": \"es-CO\",\n    \"razonSocial\": \"Organización de prueba SAS\",\n    \"tipoIdentificacion\": \"NIT\",\n    \"numeroIdentificacion\": \"{{organizacionNIT}}\"\n  },\n  \"activa\": true,\n  \"administradores\": [\n    {\n      \"email\": \"{{adminEmpresaEmail}}\",\n      \"vincularExistente\": true,\n      \"nombreCompleto\": \"Manipulado\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Alta transaccional con una colección de 1 a 50 administradores nuevos. Las cuentas existentes se asignan desde Usuarios. Los ejemplos negativos conservan sus campos incompatibles.\nConfigura identificaciones ficticias únicas en las variables antes de ejecutar. La confirmación debe coincidir y no se persiste."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Vinculación rechaza password",
+          "request": {
+            "method": "POST",
+            "url": "{{authUrl}}/api/organizaciones",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"datos\": {\n    \"nombre\": \"Regresion negativa - no crear\",\n    \"pais\": \"CO\",\n    \"moneda\": \"COP\",\n    \"zonaHoraria\": \"America/Bogota\",\n    \"idioma\": \"es-CO\",\n    \"razonSocial\": \"Organización de prueba SAS\",\n    \"tipoIdentificacion\": \"NIT\",\n    \"numeroIdentificacion\": \"{{organizacionNIT}}\"\n  },\n  \"activa\": true,\n  \"administradores\": [\n    {\n      \"email\": \"{{adminEmpresaEmail}}\",\n      \"vincularExistente\": true,\n      \"password\": \"NoEsUnaClaveReal123!\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Alta transaccional con una colección de 1 a 50 administradores nuevos. Las cuentas existentes se asignan desde Usuarios. Los ejemplos negativos conservan sus campos incompatibles.\nConfigura identificaciones ficticias únicas en las variables antes de ejecutar. La confirmación debe coincidir y no se persiste."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Vinculación rechaza enviarInvitacion",
+          "request": {
+            "method": "POST",
+            "url": "{{authUrl}}/api/organizaciones",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"datos\": {\n    \"nombre\": \"Regresion negativa - no crear\",\n    \"pais\": \"CO\",\n    \"moneda\": \"COP\",\n    \"zonaHoraria\": \"America/Bogota\",\n    \"idioma\": \"es-CO\",\n    \"razonSocial\": \"Organización de prueba SAS\",\n    \"tipoIdentificacion\": \"NIT\",\n    \"numeroIdentificacion\": \"{{organizacionNIT}}\"\n  },\n  \"activa\": true,\n  \"administradores\": [\n    {\n      \"email\": \"{{adminEmpresaEmail}}\",\n      \"vincularExistente\": true,\n      \"enviarInvitacion\": true\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Alta transaccional con una colección de 1 a 50 administradores nuevos. Las cuentas existentes se asignan desde Usuarios. Los ejemplos negativos conservan sus campos incompatibles.\nConfigura identificaciones ficticias únicas en las variables antes de ejecutar. La confirmación debe coincidir y no se persiste."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Vinculación rechaza twoFactorEnabled",
+          "request": {
+            "method": "POST",
+            "url": "{{authUrl}}/api/organizaciones",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"datos\": {\n    \"nombre\": \"Regresion negativa - no crear\",\n    \"pais\": \"CO\",\n    \"moneda\": \"COP\",\n    \"zonaHoraria\": \"America/Bogota\",\n    \"idioma\": \"es-CO\",\n    \"razonSocial\": \"Organización de prueba SAS\",\n    \"tipoIdentificacion\": \"NIT\",\n    \"numeroIdentificacion\": \"{{organizacionNIT}}\"\n  },\n  \"activa\": true,\n  \"administradores\": [\n    {\n      \"email\": \"{{adminEmpresaEmail}}\",\n      \"vincularExistente\": true,\n      \"twoFactorEnabled\": false\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Alta transaccional con una colección de 1 a 50 administradores nuevos. Las cuentas existentes se asignan desde Usuarios. Los ejemplos negativos conservan sus campos incompatibles.\nConfigura identificaciones ficticias únicas en las variables antes de ejecutar. La confirmación debe coincidir y no se persiste."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Global no puede desactivar MFA",
+          "request": {
+            "method": "POST",
+            "url": "{{authUrl}}/api/auth/mfa/disable",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"password\": \"{{demoUserPassword}}\",\n  \"codigo\": \"{{adminCodigoMfa}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Manual. Usar JWT Global vigente y valores privados de prueba."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin Empresa desactiva MFA",
+          "request": {
+            "method": "POST",
+            "url": "{{authUrl}}/api/auth/mfa/disable",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminEmpresaToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"password\": \"{{adminEmpresaPassword}}\",\n  \"codigo\": \"{{adminEmpresaCodigoMfa}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "DISRUPTIVO: solo cuenta de prueba con MFA activo; revoca todas sus sesiones. Nuevo login y reactivar después si se desea."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Gestión empresarial nueva — ejecutar manualmente en validación",
+      "description": "Requiere variables existentes y credenciales Global; las peticiones mutan datos de prueba. No ejecutar la carpeta automáticamente en producción.",
+      "item": [
+        {
+          "name": "Listar usuarios por membresía",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{authUrl}}/api/usuarios/gestion/listar",
+            "description": "Selecciona una fila y guarda sus identificadores de organización y usuario en variables de entorno manualmente.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pagina\": 1,\n  \"tamanoPagina\": 20,\n  \"ordenCampo\": \"nombre\",\n  \"ordenDireccion\": \"asc\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function() {pm.response.to.have.status(200);});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Buscar destinos autorizados",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{authUrl}}/api/usuarios/gestion/destinos",
+            "description": "Solo organizaciones activas que se pueden administrar.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"\",\n  \"pagina\": 1,\n  \"tamanoPagina\": 20,\n  \"ordenCampo\": \"nombre\",\n  \"ordenDireccion\": \"asc\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function() {pm.response.to.have.status(200);});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Asignar membresía (selección explícita)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{authUrl}}/api/usuarios/gestion/membresias/lote",
+            "description": "Ejecutar sobre usuario activo confirmado y destino sin membresía. Conserva el rol y los permisos de origen.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"seleccion\": [\n    {\n      \"organizacionId\": \"{{organizacionId}}\",\n      \"usuarioId\": \"{{demoUserId}}\"\n    }\n  ],\n  \"destinoId\": \"{{organizacionBId}}\",\n  \"activa\": null,\n  \"motivo\": \"Prueba aislada\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 con resumen\", function() {pm.response.to.have.status(200); const r=pm.response.json(); pm.expect(r.procesados+r.omitidos).to.eql(1); pm.expect(r.procesados).to.be.at.least(0); pm.expect(r.omitidos).to.be.at.least(0);});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Desactivar membresía",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{authUrl}}/api/usuarios/gestion/membresias/lote",
+            "description": "No desactiva la cuenta ni sus otras membresías.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"seleccion\": [\n    {\n      \"organizacionId\": \"{{organizacionBId}}\",\n      \"usuarioId\": \"{{demoUserId}}\"\n    }\n  ],\n  \"destinoId\": null,\n  \"activa\": false,\n  \"motivo\": \"Prueba aislada\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 con resumen\", function() {pm.response.to.have.status(200); const r=pm.response.json(); pm.expect(r.procesados+r.omitidos).to.eql(1); pm.expect(r.procesados).to.be.at.least(0); pm.expect(r.omitidos).to.be.at.least(0);});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Editar datos de cuenta",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{authUrl}}/api/usuarios/gestion/{{organizacionId}}/{{demoUserId}}",
+            "description": "Obtener usuarioVersion del listado; Global o admin de la única empresa de un operador.\nConfigura identificaciones ficticias únicas en las variables antes de ejecutar. La confirmación debe coincidir y no se persiste.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombreCompleto\": \"Operador actualizado\",\n  \"telefono\": \"\",\n  \"version\": \"{{usuarioVersion}}\",\n  \"datosPersonales\": {\n    \"primerNombre\": \"Operador\",\n    \"primerApellido\": \"actualizado\",\n    \"paisDocumento\": \"CO\",\n    \"tipoDocumento\": \"CC\",\n    \"numeroDocumento\": \"{{demoUserDocumento}}\",\n    \"telefono\": null\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", function() {pm.response.to.have.status(204);});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Desactivar cuenta completa (Global)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{authUrl}}/api/usuarios/gestion/cuentas/estado",
+            "description": "Revoca sesiones en todas las empresas. No usar con un administrador único.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"usuarios\": [\n    \"{{demoUserId}}\"\n  ],\n  \"activo\": false,\n  \"motivo\": \"Prueba aislada\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 con resumen\", function() {pm.response.to.have.status(200); const r=pm.response.json(); pm.expect(r.procesados+r.omitidos).to.eql(1); pm.expect(r.procesados).to.be.at.least(0); pm.expect(r.omitidos).to.be.at.least(0);});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reactivar cuenta completa (Global)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{authUrl}}/api/usuarios/gestion/cuentas/estado",
+            "description": "No reactiva membresías previamente desactivadas.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"usuarios\": [\n    \"{{demoUserId}}\"\n  ],\n  \"activo\": true,\n  \"motivo\": \"Prueba aislada\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 con resumen\", function() {pm.response.to.have.status(200); const r=pm.response.json(); pm.expect(r.procesados+r.omitidos).to.eql(1); pm.expect(r.procesados).to.be.at.least(0); pm.expect(r.omitidos).to.be.at.least(0);});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Auditoría global",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{authUrl}}/api/organizaciones/auditoria/listar",
+            "description": "Solo Administrador Global.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pagina\": 1,\n  \"tamanoPagina\": 20,\n  \"ordenCampo\": \"creadaUtc\",\n  \"ordenDireccion\": \"desc\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function() {pm.response.to.have.status(200);});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Editar acceso con verificación de versión lógica",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{authUrl}}/api/usuarios/gestion/{{organizacionId}}/{{demoUserId}}/membresia",
+            "description": "Copiar rolAnterior, permisosAnteriores (CSV exacto), activaAnterior del listado. Cambios utiliza el rol y permisos nuevos. 409 si cambió la membresía.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cambios\": {\n    \"rol\": \"Operador\",\n    \"permisos\": [\n      \"clientes.read\"\n    ],\n    \"activa\": true\n  },\n  \"rolAnterior\": \"Operador\",\n  \"permisosAnteriores\": \"{{permisosAnteriores}}\",\n  \"activaAnterior\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin Empresa no consulta auditoría propia",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminEmpresaToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{authUrl}}/api/organizaciones/{{organizacionId}}/auditoria",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"pagina\":1,\"tamanoPagina\":20}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Activación administrativa y contraseña",
+      "item": [
+        {
+          "name": "Cambiar contraseña propia (requiere JWT actual)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"contrasenaActual\": \"{{passwordActual}}\",\n  \"nuevaContrasena\": \"{{passwordNueva}}\",\n  \"confirmarContrasena\": \"{{passwordNueva}}\"\n}"
+            },
+            "url": "{{authUrl}}/api/auth/password/change",
+            "description": "204 y revocación de todas las sesiones. Login nuevo obligatorio. No guarde claves reales en la colección."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Contraseña actualizada\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Catálogo geográfico por país",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{authUrl}}/api/catalogos/geografia/CO",
+            "description": "JWT normal requerido; devuelve departamentos y ciudades."
+          }
+        },
+        {
+          "name": "Recuperación deshabilitada (403)",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"demo@example.test\"}"
+            },
+            "url": "{{authUrl}}/api/auth/email/recuperacion/solicitar"
+          }
+        }
+      ]
+    },
+    {
+      "name": "16 · Estado empresarial individual y masivo (MANUAL, solo validación)",
+      "description": "Usar desde contexto global con MFA, sin organización seleccionada. Obtener IDs y RowVersion vigentes de /api/organizaciones/listar antes de cada operación. El impacto es una consulta, el lote es transaccional. No ejecutar como runner global.",
+      "item": [
+        {
+          "name": "01 · Consultar impacto de desactivación",
+          "request": {
+            "method": "POST",
+            "url": "{{authUrl}}/api/organizaciones/estado/impacto",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Reemplaza IDs y versiones con datos de validación. Reconsulta RowVersion después de cada cambio.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"seleccion\": [\n    {\n      \"id\": \"{{organizacionId}}\",\n      \"rowVersion\": \"{{estadoOrgVersionA}}\"\n    },\n    {\n      \"id\": \"{{estadoOrgIdB}}\",\n      \"rowVersion\": \"{{estadoOrgVersionB}}\"\n    }\n  ],\n  \"activa\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02 · Desactivar lote confirmado",
+          "request": {
+            "method": "POST",
+            "url": "{{authUrl}}/api/organizaciones/estado/lote",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Reemplaza IDs y versiones con datos de validación. Reconsulta RowVersion después de cada cambio.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"seleccion\": [\n    {\n      \"id\": \"{{organizacionId}}\",\n      \"rowVersion\": \"{{estadoOrgVersionA}}\"\n    },\n    {\n      \"id\": \"{{estadoOrgIdB}}\",\n      \"rowVersion\": \"{{estadoOrgVersionB}}\"\n    }\n  ],\n  \"activa\": false,\n  \"motivo\": \"Prueba controlada de suspensión múltiple\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03 · Consultar impacto de reactivación",
+          "request": {
+            "method": "POST",
+            "url": "{{authUrl}}/api/organizaciones/estado/impacto",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Reemplaza IDs y versiones con datos de validación. Reconsulta RowVersion después de cada cambio.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"seleccion\": [\n    {\n      \"id\": \"{{organizacionId}}\",\n      \"rowVersion\": \"{{estadoOrgVersionA}}\"\n    },\n    {\n      \"id\": \"{{estadoOrgIdB}}\",\n      \"rowVersion\": \"{{estadoOrgVersionB}}\"\n    }\n  ],\n  \"activa\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04 · Reactivar lote confirmado",
+          "request": {
+            "method": "POST",
+            "url": "{{authUrl}}/api/organizaciones/estado/lote",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Reemplaza IDs y versiones con datos de validación. Reconsulta RowVersion después de cada cambio.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"seleccion\": [\n    {\n      \"id\": \"{{organizacionId}}\",\n      \"rowVersion\": \"{{estadoOrgVersionA}}\"\n    },\n    {\n      \"id\": \"{{estadoOrgIdB}}\",\n      \"rowVersion\": \"{{estadoOrgVersionB}}\"\n    }\n  ],\n  \"activa\": true,\n  \"motivo\": \"Prueba controlada de reactivación múltiple\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
           },
           "event": [
             {

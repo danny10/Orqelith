@@ -12,4 +12,20 @@ public sealed class AuditEvent
     [Required, MaxLength(90), Column("ACCION")] public string Accion { get; set; } = "";
     [MaxLength(100), Column("REFERENCIA")] public string? Referencia { get; set; }
     [Column("CREADA_UTC")] public DateTimeOffset CreadaUtc { get; set; } = DateTimeOffset.UtcNow;
+
+    // Datos adicionales; los registros anteriores conservan sus valores.
+    [MaxLength(60), Column("ENTIDAD")]
+    public string? Entidad { get; set; }
+    [MaxLength(100), Column("ENTIDAD_ID")]
+    public string? EntidadId { get; set; }
+    [Column("VALORES_ANTERIORES")]
+    public string? ValoresAnteriores { get; set; }
+    [Column("VALORES_NUEVOS")]
+    public string? ValoresNuevos { get; set; }
+    [MaxLength(1000), Column("CAMPOS_MODIFICADOS")]
+    public string? CamposModificados { get; set; }
+    [MaxLength(500), Column("MOTIVO")]
+    public string? Motivo { get; set; }
+    [MaxLength(100), Column("TRANSACTION_ID")]
+    public string? TransactionId { get; set; }
 }

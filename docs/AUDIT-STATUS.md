@@ -1,0 +1,28 @@
+> **Current status (2026-11-25):** [Technical acceptance and production checklist](ACCEPTANCE-2026-11-25.md). 225/225 automated tests passed, none failed or skipped; prior NuGet/npm audits found no vulnerabilities (before the refresh fix). This cutoff supersedes conflicting historical counts and open items.
+
+# Audit status — Orqelith
+
+> **Current update:** [Organization administration](ORGANIZACIONES_ADMIN.md). This specification supersedes historical public registration, recent-MFA, Postman and unscoped global-access workflows.
+
+[Español](AUDIT-STATUS.es.md) · [Index](INDEX.md)
+
+Cumulative organization administration candidate. Build and test before publication.
+
+## Static review and packaging
+- Reviewed JWT/MFA/session controls, tenant filters, transactions, indexes, migrations, scripts, and repository layout.
+- Excluded local Development settings, IDE files, binaries and backup folders.
+- Replaced a stale Postman collection with the **76-request** multi-tenant collection.
+- Updated `scripts/02_VerificarDatos.sql` to use actual `UPPER_SNAKE_CASE` database column names.
+- CI now builds and runs non-SQL tests; isolated SQL tests are opt-in.
+
+## Important verification boundary
+The package creation environment could not execute .NET or SQL Server. This means a fresh Windows installation, database migrations, full integration tests, NuGet vulnerability checks and runtime behavior still require independent verification. `/health` reports liveness; `/health/ready` adds dependency readiness checks. Production verification remains required.
+
+## Engineering follow-ups
+- Enforce inbound TLS / trusted reverse proxy behavior in production.
+- Prevent account-existence inference under SMTP failure during password reset initiation.
+- Profile tenant-filtered listings and audit table queries before adding indexes.
+- Exercise migrations separately: SQL tests using `EnsureCreated` do not test migration application.
+- Verify package advisories and introduce database / Auth readiness checks.
+
+**Scope:** work-in-progress backend portfolio, **not** a production security certification.

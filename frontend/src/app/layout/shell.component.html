@@ -1,0 +1,54 @@
+<div class="shell">
+  <aside id="orqelith-main-sidebar" class="sidebar" [class.sidebar-open]="menuOpen()">
+    <a routerLink="/organizaciones" class="brand"><span class="brand-logo"><app-icon name="brand"/></span><span>Orqelith<span class="brand-subtitle">ADMIN · EMERALD</span></span></a>
+    <span class="nav-heading">MENÚ PRINCIPAL</span>
+    <nav aria-label="Navegación principal">
+      @if(isGlobal() || !auth.session.organizationId()){<a routerLink="/organizaciones" routerLinkActive="active" (click)="menuOpen.set(false)"><app-icon name="building"/>Organizaciones</a>}
+      @if(isGlobal()){<a routerLink="/usuarios" routerLinkActive="active" (click)="menuOpen.set(false)"><app-icon name="users"/>Gestión de usuarios</a><a routerLink="/auditoria" routerLinkActive="active" (click)="menuOpen.set(false)"><app-icon name="info"/>Historial de cambios</a>}
+      @if(auth.session.organizationId() && !auth.session.contextChanging()){
+        <a routerLink="/dashboard" routerLinkActive="active" (click)="menuOpen.set(false)"><app-icon name="dashboard"/>Panel principal</a>
+        @if(isAdmin()&&!isGlobal()){<a [routerLink]="['/organizaciones',auth.session.organizationId(),'usuarios']" routerLinkActive="active" (click)="menuOpen.set(false)"><app-icon name="users"/>Usuarios</a>}
+      }@else{
+        <span class="locked-nav" aria-disabled="true" title="Selecciona una organización para acceder"><app-icon name="dashboard"/>Panel principal<app-icon class="lock" name="lock"/></span>
+        @if(isAdmin()&&!isGlobal()){<span class="locked-nav" aria-disabled="true" title="Selecciona una organización para acceder"><app-icon name="users"/>Usuarios<app-icon class="lock" name="lock"/></span>}
+      }
+    </nav>
+    <div class="sidebar-note">Gestión empresarial · Emerald</div>
+  </aside>
+  <div class="main-area" (keydown.escape)="menuOpen.set(false)">
+    <header class="topbar">
+      <div class="topbar-title"><button mat-icon-button type="button" class="menu-toggle" [attr.aria-label]="menuOpen() ? 'Cerrar menú' : 'Abrir menú'" [attr.aria-expanded]="menuOpen()" aria-controls="orqelith-main-sidebar" (click)="menuOpen.update(v=>!v)"><app-icon name="menu"/></button><strong>Orqelith Admin</strong></div>
+      <div class="toolbar">
+        @if(isGlobal() && !auth.session.organizationId()){<span class="org-chip">Administración global</span>}
+        @if(auth.session.organizationName()){<span class="org-chip"><app-icon name="building"/>{{auth.session.organizationName()}}</span>}
+        <button class="account-trigger" type="button" [matMenuTriggerFor]="accountMenu" aria-label="Menú de usuario">
+          <span class="account-avatar"><svg class="account-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg></span><svg class="account-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <mat-menu #accountMenu="matMenu" xPosition="before" class="orq-account-menu">
+          <div class="account-header" role="presentation">
+            <div class="account-header-row">
+              <span class="account-avatar"><svg class="account-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg></span>
+              <div class="account-identity">
+                <span class="account-role">{{roleLabel()}}</span>
+                <span class="account-email">{{auth.session.email()}}</span>
+              </div>
+            </div>
+            <span class="account-context"><app-icon name="building"/>{{auth.session.organizationName() || 'Sin organización seleccionada'}}</span>
+          </div>
+          <a mat-menu-item routerLink="/mi-perfil" (click)="menuOpen.set(false)"><span class="account-menu-row"><svg class="account-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg>Mi perfil</span></a>
+          <a mat-menu-item routerLink="/seguridad"><span class="account-menu-row"><svg class="account-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 22 7-5V5l-7-3-7 3v12z"/><path d="m9 12 2 2 4-4"/></svg>Seguridad de mi cuenta</span></a>
+          <a mat-menu-item routerLink="/cambiar-contrasena" (click)="menuOpen.set(false)"><span class="account-menu-row"><app-icon name="key"/>Cambiar contraseña</span></a>
+          <a mat-menu-item routerLink="/sesiones" (click)="menuOpen.set(false)"><span class="account-menu-row"><svg class="account-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></svg>Mis sesiones</span></a>
+          <hr class="account-divider" aria-hidden="true">
+          <button mat-menu-item type="button" (click)="theme.toggle()" [attr.aria-label]="theme.dark() ? 'Activar modo claro' : 'Activar modo oscuro'"><span class="account-menu-row"><svg class="account-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 15a9 9 0 0 1-11-11 9 9 0 1 0 11 11Z"/></svg>Modo oscuro<span class="account-switch" [class.on]="theme.dark()" aria-hidden="true"></span></span></button>
+          <hr class="account-divider" aria-hidden="true">
+          @if(!isGlobal() && auth.session.organizationId() && organizationCount()>1){<a mat-menu-item routerLink="/seleccionar-organizacion">Cambiar organización</a>}
+          @if(isGlobal() && auth.session.organizationId()){<button mat-menu-item type="button" [disabled]="auth.session.contextChanging()" (click)="leave()"><span class="account-menu-row"><app-icon name="exit"/>Salir de organización</span></button>}
+          <button mat-menu-item type="button" [disabled]="auth.session.contextChanging()" class="account-logout" (click)="logout()"><span class="account-menu-row"><svg class="account-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3m12-9h5v18h-5"/></svg>Cerrar sesión</span></button>
+        </mat-menu>
+      </div>
+    </header>
+    @if(contextError()){<p class="form-error context-error" role="alert">{{contextError()}}</p>}
+    <router-outlet />
+  </div>
+</div>

@@ -1,0 +1,19 @@
+[
+  {
+    "Name": "Orqelith - Todas las APIs (F5)",
+    "Projects": [
+      {
+        "Path": "OrqelithAuth\\OrqelithAuth.csproj",
+        "Action": "Start"
+      },
+      {
+        "Path": "OrqelithClientes\\OrqelithClientes.csproj",
+        "Action": "Start"
+      },
+      {
+        "Path": "OrqelithCobros\\OrqelithCobros.csproj",
+        "Action": "Start"
+      }
+    ]
+  }
+]

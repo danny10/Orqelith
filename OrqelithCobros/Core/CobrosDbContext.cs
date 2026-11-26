@@ -19,7 +19,6 @@ public sealed class CobrosDbContext : DbContext
         => _tenant = tenant ?? new DenyTenantScope();
     public Guid? TenantId => _tenant.OrganizationId;
     public Guid? ActorId => _tenant.ActorId;
-    public bool GlobalUnscoped => _tenant.IsGlobal && _tenant.OrganizationId is null;
 
     public DbSet<Cobro> Cobros => Set<Cobro>();
     public DbSet<IdempotencyRecord> IdempotencyRecords => Set<IdempotencyRecord>();
@@ -33,12 +32,9 @@ public sealed class CobrosDbContext : DbContext
         // Conservar las conversiones explícitas de la migración inicial.
         modelBuilder.Entity<Cobro>().Property(x => x.TipoCobro).HasConversion<int>();
         modelBuilder.Entity<Cobro>().Property(x => x.Estado).HasConversion<int>();
-        modelBuilder.Entity<Cobro>().HasQueryFilter(x => x.OrganizacionId != null && (GlobalUnscoped ||
-            (TenantId != null && x.OrganizacionId == TenantId)));
-        modelBuilder.Entity<Pago>().HasQueryFilter(x => x.OrganizacionId != null && (GlobalUnscoped ||
-            (TenantId != null && x.OrganizacionId == TenantId)));
-        modelBuilder.Entity<IdempotencyRecord>().HasQueryFilter(x => x.OrganizacionId != null && (GlobalUnscoped ||
-            (TenantId != null && x.OrganizacionId == TenantId)));
+        modelBuilder.Entity<Cobro>().HasQueryFilter(x => TenantId != null && x.OrganizacionId == TenantId);
+        modelBuilder.Entity<Pago>().HasQueryFilter(x => TenantId != null && x.OrganizacionId == TenantId);
+        modelBuilder.Entity<IdempotencyRecord>().HasQueryFilter(x => TenantId != null && x.OrganizacionId == TenantId);
         // Restrict evita borrar registros de idempotencia en cascada.
         modelBuilder.Entity<IdempotencyRecord>().HasOne(x => x.Cobro).WithMany()
             .HasForeignKey(x => x.CobroId)

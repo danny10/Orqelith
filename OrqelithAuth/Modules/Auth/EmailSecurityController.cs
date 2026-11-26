@@ -15,6 +15,7 @@ using OrqelithCommon.Security;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Configuration;
 namespace OrqelithAuth.Modules.Auth.Controllers;
 public sealed record EmailVerifyDto(Guid UsuarioId, [param: Required] string Token);
 public sealed record ResetRequestDto([param: Required, EmailAddress] string Email);
@@ -28,6 +29,8 @@ public sealed class EmailSecurityController : ControllerBase
     private readonly UserManager<Usuario> _users;
     private readonly AuthDbContext _db;
     private readonly ISecurityEmailDelivery _mail;
+    private bool MailEnabled => HttpContext.RequestServices.GetRequiredService<IConfiguration>().GetValue("Mail:SecurityFlowsEnabled", false);
+    private void RequireMail() { if (!MailEnabled) throw new ForbiddenAppException("El servicio de correo todavía no está disponible."); }
     public EmailSecurityController(UserManager<Usuario> users, AuthDbContext db, ISecurityEmailDelivery mail)
     { _users = users; _db = db; _mail = mail; }
 
@@ -35,13 +38,14 @@ public sealed class EmailSecurityController : ControllerBase
     [HttpPost("enviar-confirmacion")]
     public async Task<IActionResult> SendConfirmation()
     {
+        RequireMail();
         var user = await _users.FindByIdAsync(User.RequiredUserId().ToString())
             ?? throw new UnauthorizedAppException("Usuario no encontrado.");
         if (user.EmailConfirmed) return NoContent();
         var token = await _users.GenerateEmailConfirmationTokenAsync(user);
         await _mail.SendAsync(user.Email!, "Verifica tu cuenta Orqelith",
             "UsuarioId: " + user.Id + "\nToken de verificación: " + token +
-            "\nIntroduce estos datos en POST api/auth/email/confirmar. No compartas el token.");
+            "\nIntroduce estos datos en POST api/auth/email/confirmar. No compartas el token. Vence en 24 horas.");
         return Accepted();
     }
     [AllowAnonymous]
@@ -60,6 +64,7 @@ public sealed class EmailSecurityController : ControllerBase
     [HttpPost("recuperacion/solicitar")]
     public async Task<IActionResult> RequestReset(ResetRequestDto dto)
     {
+        RequireMail();
         var user = await _users.FindByEmailAsync(dto.Email.Trim());
         if (user?.EmailConfirmed == true && user.Activo)
         {
@@ -68,7 +73,7 @@ public sealed class EmailSecurityController : ControllerBase
             {
                 await _mail.SendAsync(user.Email!, "Recuperación de acceso Orqelith",
                     "UsuarioId: " + user.Id + "\nToken de recuperación: " + token +
-                    "\nUsa POST api/auth/email/recuperacion/confirmar. No compartas el token.");
+                    "\nUsa POST api/auth/email/recuperacion/confirmar. No compartas el token. Vence en 30 minutos.");
             }
             catch (Exception)
             {
@@ -84,11 +89,14 @@ public sealed class EmailSecurityController : ControllerBase
     [HttpPost("recuperacion/confirmar")]
     public async Task<IActionResult> Reset(ResetConfirmDto dto)
     {
+        RequireMail();
         var user = await _users.FindByIdAsync(dto.UsuarioId.ToString());
-        if (user is null) throw new UnauthorizedAppException("Datos de recuperación inválidos.");
+        if (user is null || !user.Activo || !user.EmailConfirmed) throw new UnauthorizedAppException("Datos de recuperación inválidos.");
         await using var transaction = await _db.Database.BeginTransactionAsync();
         var result = await _users.ResetPasswordAsync(user, dto.Token, dto.NuevaContrasena);
         if (!result.Succeeded) throw new UnauthorizedAppException("Datos de recuperación inválidos.");
+        user.CambioContrasenaPendiente = false;
+        if (!(await _users.UpdateAsync(user)).Succeeded) throw new ConflictException("La cuenta cambió.");
         await _db.RefreshTokens.Where(r => r.UsuarioId == user.Id && r.RevocadoUtc == null)
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.RevocadoUtc, (DateTimeOffset?)DateTimeOffset.UtcNow));
         _db.EventosAuditoria.Add(new AuditEvent { ActorId = user.Id, Accion = "CONTRASENA_RESTABLECIDA" });

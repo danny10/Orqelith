@@ -1,67 +1,73 @@
-# Postman — usage and testing guide
+> **Current security update:** [Security and acceptance guide](SECURITY-HARDENING.md). Includes general rate limiting, CSP, 30-minute recovery, 24-hour email confirmation, MFA data protection, Gitleaks, CodeQL and CI evidence. Conflicting historical instructions are superseded.
 
-[Español](POSTMAN.es.md)
+# Full Postman guide — 115 requests
 
-## Import
+> **Current update:** [Organization administration](ORGANIZACIONES_ADMIN.md). This specification supersedes historical public registration, recent-MFA, Postman and unscoped global-access workflows.
 
-- `postman/Orqelith.postman_collection.json`: **84 actual REST requests**, folders **00–10**, including variable-saving test scripts.
-- `postman/Orqelith.postman_environment.example.json`: **secret-free** starter environment. Duplicate privately in Postman, fill credentials/tokens locally, and select that environment.
-- `postman/Orqelith_Regresion_POST_Seguridad.postman_collection.json`: **17 separate POST security regression scenarios**, not extra endpoints.
+[Español](POSTMAN.es.md) · [Index](INDEX.md)
 
-**Do not upload** your filled Postman environment or access/refresh tokens. In the HTML tester use JWT **values**, never variable strings such as `{{operadorToken}}`.
+Files: `postman/Orqelith.postman_collection.json` and `postman/Orqelith.postman_environment.example.json` (a **secret-free** environment). No need to construct requests manually. **Never commit an exported environment after testing**; Postman stores session JWT/refresh values during the demo.
 
-## Folder workflow
+**Filtered lists:** existing list requests now use JSON-body POST instead of GET; no duplicate list operations were added. The collection grew from 76 to 99 requests due to the pagination/readiness folder. Re-import the collection **without overwriting your private environment**. See [Pagination and SignalR](PAGINATION_AND_REALTIME.md) for filtering/sorting examples.
 
-| Folder | What to run / prerequisites |
-| --- | --- |
-| `00` | API health endpoints |
-| `01` | Global admin login, self, roles, session validation/listing |
-| `02` | First-time TOTP MFA enrollment only |
-| `03` | Create tenant A, list/switch context, memberships and audit |
-| `04` | Create/list/get/update individual and business customers |
-| `05` | COP 500,000 charge → COP 200,000 installment → COP 300,000 balance → final payment → zero balance; idempotent retries, 409 rejection, company charge for SignalR |
-| `06` | Company Admin/Operator registration, membership and tenant-context tokens |
-| `07` | Negative authorization cases (401/403) |
-| `08` | Tenant B creation and data isolation demonstration |
-| `09` | Sessions, refresh, revocation, logout, email flows; `09-04` and `09-06` need actual email tokens and remain unverified |
-| `10` | POST+JSON paginated listings and readiness |
+## 1. Import and connect
 
-**Create the first Global admin** with the local bootstrap script. Folders 06, 08 and 09 depend on previous setup and some requests change or revoke data; inspect them before running the entire collection.
+1. Start the APIs (`:5101`, `:5102`, `:5103`) and verify `/health`.
+2. Click **Import** in Postman and select both JSON files.
+3. Select the imported environment (you may rename it locally).
+4. Set `adminEmail` and `adminPassword` for your **own locally bootstrapped Global** user. Update `adminCodigoMfa` with a fresh six-digit code as needed; this is *not* the TOTP secret.
+5. Adjust collection variables `authUrl`, `clientesUrl`, `cobrosUrl` only if you changed the default ports.
 
-## Important variables
+## 2. Suggested sequence
 
-`authUrl` / `clientesUrl` / `cobrosUrl`: `http://localhost:5101` / `5102` / `5103`.
-`adminEmail` / `adminPassword`: your locally bootstrapped Global credentials.
-`globalAccessToken`: Global JWT. `adminCodigoMfa`: current Global TOTP.
-`organizacionId` / `organizacionBId`: created tenant IDs.
-`adminEmpresaToken`: **tenant A** company admin JWT from `06 → 09`.
-`operadorToken`: **tenant A** operator JWT from `06 → 11`.
-`orgBToken`: tenant B context token from `08 → 02`.
-`personaId` / `empresaId` / `cobroId` / `cobroEmpresaId`: previously created resource IDs.
-`sesionId`: operator session ID shown by `GetMySessionId()` in the HTML tool.
+| Folder | Requests | Expectations / instructions |
+|---|---:|---|
+| **00 — Health** | 3 | Three `200` responses. |
+| **01 — Global admin** | 5 | Login, user, roles and sessions; saves `globalAccessToken`. |
+| **02 — MFA** | 2 | **One-time for a new Global**. Setup returns a secret; register in an authenticator app, then enable with current TOTP. Skip if already enabled. |
+| **03 — Tenant context** | 5 | Create tenant A, list, select context, audit. `accessToken` needs tenant context. |
+| **04 — Customers** | 8 | Create/update natural and corporate customers in current tenant. |
+| **05 — Charges/payments** | 18 | COP 500,000 → installment 200,000 → 300,000 due → payment 300,000 → balance zero; expected `409` conflicts and idempotency checks. |
+| **06 — Onboarding** | 12 | Add Company Admin and Operator; **confirm email before membership assignment**; Company Admin needs their own MFA. |
+| **07 — Negative security** | 8 | `401` no token, `403` denied permissions, `200` permitted reads. |
+| **08 — Tenant A/B isolation** | 6 | Global creates tenant B/person B; Operator A and Admin A receive `404`; Global in B receives `200`. |
+| **09 — Sessions/account** | 9 | Refresh, email, reset, revoke and logout. **Manual and disruptive**, not for bulk Runner. |
+| **10 — Paging and readiness** | 8 | Filtered JSON POST listings, page boundaries and `/health/ready`. |
 
-## POST listing example
+Do **not** run the whole collection blindly: MFA enrollment and session revocation mutate state. Negative HTTP results `401`, `403`, `404` and `409` are often *expected*; inspect Postman's **Test Results**.
 
-```http
-POST http://localhost:5102/api/personas/listar
-Authorization: Bearer <TENANT_CONTEXT_JWT>
-Content-Type: application/json
-```
+## 3. Key variables
 
-```json
-{"pagina":1,"tamanoPagina":20}
-```
+| Variable | Populated by |
+|---|---|
+| `globalAccessToken` | Global login (01-01) |
+| `organizacionId` | Create tenant (03-01) |
+| `accessToken` | Switch tenant context (03-03) |
+| `personaId`, `empresaId` | Create customers (04) |
+| `cobroId` and idempotency keys | Financial flow (05) |
+| `adminEmpresaToken`, `operadorToken` | Login/context (06) |
+| `organizacionBId`, `orgBToken`, `personaBId` | Tenant isolation (08) |
+| `emailConfirmUserId`, `emailConfirmToken` | Confirmation email through Mailpit/SMTP (09-04) |
+| `recoveryUserId`, `recoveryToken`, `recoveryNewPassword` | Reset email and test-only new password (09-06) |
+| `sesionId` | POST sessions 09-01; select a real session belonging to the user (09-07) |
 
-Charges list: `POST /api/cobros/listar` with e.g. `{"pagina":1,"tamanoPagina":20,"personaId":"<CUSTOMER_GUID>"}`. The DTO for each module defines permitted filters and sort fields. Single-item fetch endpoints remain `GET /resource/{id}`.
+## 4. MFA and HTTP codes
 
-## SignalR session revocation demonstration
+- Each account has its **own** TOTP secret; do not use the Global authenticator entry for Company Admin.
+- A `401` on an Operator permissions check might be an expired session: rerun 06-10 and 06-11, then retry. A properly authenticated denied action should return the **expected 403**.
+- The author's current local recent-admin-MFA authorization window is **60 minutes**, while an access JWT can expire after 30 minutes. Verify this change is included when exporting live local source.
+- A `403` while attempting to read tenant B's person from tenant A can be caused by the recent-MFA rule, not actual record isolation. Test 08-05 expects **404** using a freshly authenticated tenant-A administrator.
 
-Connect **three distinct tenant-context JWTs** to the local HTML tool (Charges port 5103): Company Admin A, Operator A, B. Use main collection `05 → 16` to create a company charge. A users receive `cobro.changed`; B receives nothing. In Operator panel click **Consultar sesión**, copy the returned `sid`, run `09 → 07` using `{{operadorToken}}` to revoke it (204), and verify automatic socket closure. Then run `05 → 17` with `{{adminEmpresaToken}}`: A receives `updated`, revoked Operator does not, B does not. See [SignalR details](SIGNALR.md).
+## 5. Email-token cases still pending
 
-## Negative security tests
+- **09-04** requires a real Identity email-confirmation `UsuarioId` (GUID) and a **delivered confirmation token** (not stored as plaintext in SQL Server).
+- **09-06** requires a real reset `UsuarioId` and token plus a new **test account** password; may revoke sessions.
+- Local Mailpit **has not yet been installed**. The integration exists, but these two Postman requests **must not be marked as passed**. See [Mail](MAIL.md).
 
-The separate 17-case collection expects 401 without/malformed JWT, 403 on missing permission, 200 tenant-filtered listings, 404 for out-of-tenant IDs and 400 for invalid page size/sorting. Expected statuses are **test objectives, not newly certified results**.
+## 6. Fresh-clone note
 
-## MFA/email
+Reviewers should provision a Global and tenant before testing; later folders depend on values created earlier. No reusable JWT, account password or actual TOTP secret is committed. A quick functional demo can stop after folders 00–05.
 
-TOTP comes from the user-linked authenticator app, not a Postman-generated code. `09-04` (email confirmation) and `09-06` (password reset confirmation) require email-delivered tokens and are not marked end-to-end verified.
+
+## Secure session transport and acceptance
+See [hardening and acceptance](HARDENING.md). JSON refresh is Development-only for non-browser clients; Angular uses an HttpOnly cookie.

@@ -52,8 +52,10 @@ public static class JwtConfigurationExtensions
             foreach (var permission in Permissions.GlobalPermissions)
                 policy.AddPolicy(permission, builder => builder.RequireAuthenticatedUser()
                     .RequireAssertion(context => context.User.HasPermission(permission) &&
-                        (!(context.User.IsInRole(OrqelithCommon.Constants.Roles.AdministradorGlobal) ||
-                           context.User.IsInRole(OrqelithCommon.Constants.Roles.AdministradorEmpresa)) ||
+                        (permission != Permissions.AuditoriaRead || context.User.IsInRole(OrqelithCommon.Constants.Roles.AdministradorGlobal)) &&
+                        (!(permission.StartsWith("clientes.", StringComparison.Ordinal) || permission.StartsWith("cobros.", StringComparison.Ordinal) || permission.StartsWith("pagos.", StringComparison.Ordinal)) ||
+                         (Guid.TryParse(context.User.FindFirst("org_id")?.Value, out var tenantId) && tenantId != Guid.Empty)) &&
+                        (!context.User.IsInRole(OrqelithCommon.Constants.Roles.AdministradorGlobal) ||
                           HasSessionMfa(context.User))));
             // La MFA de la cuenta privilegiada se valida al emitir el JWT y al revisar sesión en Auth.
             policy.AddPolicy("admin-mfa", builder => builder.RequireAuthenticatedUser()

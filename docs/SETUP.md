@@ -1,40 +1,71 @@
-# Local setup and configuration — Windows
+# Fresh local setup — Windows without Docker
 
-[Español](SETUP.es.md)
+[Español](SETUP.es.md) · [Index](INDEX.md)
 
-## Requirements
+## Prerequisites
 
-.NET 10 SDK; local SQL Server 2022 Developer/Express or compatible with **Windows Authentication** and `CREATE DATABASE` permissions; PowerShell 5.1+; browser and Postman. SSMS, Git and Visual Studio are recommended but optional. Keep any existing third-party SQL/SSMS connection untouched; configure a **separate local Orqelith connection**.
+- Windows 10/11, PowerShell 5.1 or 7, Git, **.NET 10 SDK**, Postman.
+- A running **local SQL Server** Developer/Express-compatible instance; Windows authentication and database-creation permission. SSMS is optional.
+- WSL 2, Docker, Mailpit and Visual Studio are **not required** to start the three APIs.
 
-## First-time setup only
+> **Safety:** use new, empty project databases. The script refuses existing Orqelith databases unless explicitly overridden. It never edits saved SSMS connections or unrelated project databases.
 
-1. Choose a local SQL instance without existing `OrqelithAuthDb`, `OrqelithClientesDb`, `OrqelithCobrosDb`.
-2. From the solution root:
+## Recommended setup (fresh clone)
 
-   ```powershell
-   dotnet --info
-   powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\SETUP_WINDOWS.ps1 -SqlServer "localhost"
-   ```
+```powershell
+dotnet --version
+powershell -ExecutionPolicy Bypass -File .\scripts\SETUP_WINDOWS.ps1
+```
 
-   Use `-SqlServer ".\SQLEXPRESS"` for named local instances. The script refuses an existing database unless you deliberately authorize migrations with `-AllowExisting`, and never overwrites existing private settings. It generates one shared private JWT signing key and applies each context's EF migrations.
-3. With Auth stopped, bootstrap the first administrator (private prompt; never hardcode secrets):
+The setup verifies .NET/SQL, restricts the SQL host to local instances, checks the three project database names are unused, generates one **random private signing key** shared across the services, writes ignored `appsettings.Development.json` files, restores local `dotnet-ef`, and applies the **already committed** migrations. No migrations are generated, and no other database is targeted.
 
-   ```powershell
-   powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\CREAR_ADMIN_GLOBAL_LOCAL.ps1
-   ```
+For local SQL Express:
 
-4. Launch the APIs:
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\SETUP_WINDOWS.ps1 -SqlServer '.\SQLEXPRESS'
+```
 
-   ```powershell
-   powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\INICIAR_LOCAL.ps1
-   ```
+Integrated Security is used; no SQL passwords are stored. Do not run this fresh-start workflow on your existing Orqelith databases without explicitly reviewing the consequences.
 
-5. Swagger: `http://localhost:5101/swagger` Auth, `:5102/swagger` Customers, `:5103/swagger` Charges. Health: `/health`; dependency readiness: `/health/ready`.
-6. Import the main Postman collection plus `postman/Orqelith.postman_environment.example.json`. Duplicate and fill your **private local** environment, activate MFA where required and follow the [Postman walkthrough](POSTMAN.md).
+## Run the three APIs
 
-## Manual setup
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\INICIAR_LOCAL.ps1
+```
 
-Each service needs an **untracked** `appsettings.Development.json` created from `appsettings.Development.example.json`, containing its own SQL connection and the **same** JWT signing key/issuer/audience across all three APIs. Supported environment variables include `AUTH_DB_CONNECTION_STRING`, `CLIENTES_DB_CONNECTION_STRING`, `COBROS_DB_CONNECTION_STRING` and `Jwt__Key`.
+This opens three terminals. Alternatively run in separate terminals:
+
+```powershell
+dotnet run --project OrqelithAuth --launch-profile http
+dotnet run --project OrqelithClientes --launch-profile http
+dotnet run --project OrqelithCobros --launch-profile http
+```
+
+| Service | Swagger | Health |
+|---|---|---|
+| Auth | http://localhost:5101/swagger | http://localhost:5101/health |
+| Clientes | http://localhost:5102/swagger | http://localhost:5102/health |
+| Cobros | http://localhost:5103/swagger | http://localhost:5103/health |
+
+## First global administrator
+
+There are no hard-coded credentials or default admin. In a fresh database:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\CREAR_ADMIN_GLOBAL_LOCAL.ps1
+```
+
+This invokes offline `--bootstrap-global`, prompts for a new email and a strong password (12+ characters, mixed case, digit, symbol, multiple unique chars). Stop the Auth process first if its binaries are in use. The bootstrap refuses to create a second global admin once one exists.
+
+Start Auth, log in with Postman folder **01**; enroll MFA using folder **02** (`mfa/setup` returns the TOTP setup secret, `mfa/enable` validates a code), then login again and use folder **03** to select a tenant organization.
+
+To demonstrate multi-tenancy in folders 06–08, register two demo users and verify their email using Mailpit/SMTP or a documented development-only offline mechanism; see [Mail](MAIL.md). Use separate credentials for every account.
+
+## Manual setup / SQL authentication
+
+Where integrated authentication is unsuitable, provide private per-service `ConnectionStrings:DefaultConnection` values through ignored `appsettings.Development.json` or `AUTH_DB_CONNECTION_STRING`, `CLIENTES_DB_CONNECTION_STRING`, `COBROS_DB_CONNECTION_STRING`. Set the *same* `Jwt:Key` (at least 32 bytes) in all three APIs, with `Jwt:Issuer=OrqelithAuth`, `Jwt:Audience=OrqelithApis`. For Cobros, set `Services:ClientesBaseUrl=http://localhost:5102/`. Never commit these settings.
+
+Review the target instance, then explicitly apply existing migrations:
 
 ```powershell
 dotnet tool restore
@@ -43,6 +74,13 @@ dotnet ef database update --project OrqelithClientes --startup-project OrqelithC
 dotnet ef database update --project OrqelithCobros --startup-project OrqelithCobros --context CobrosDbContext
 ```
 
-**Troubleshooting:** A `401` may mean no tenant context or a revoked session; select your tenant or log in again. An out-of-tenant `404` is expected. The `http` launch profiles are retained under each service's `Properties/launchSettings.json`. Avoid the initial setup script when databases already exist. Email confirmation/password recovery need a functioning Mailpit/SMTP setup to be verified end to end.
+Do **not** create a new InitialCreate migration when migrations are already checked in.
 
-**Docker:** optional infrastructure configuration, not a fully automated first-run workflow; migrations and bootstrap still require manual preparation.
+## Tests
+
+```powershell
+dotnet restore Orqelith.sln
+dotnet test Orqelith.sln --filter 'Category!=SqlServer'
+```
+
+SQL integration tests need separate, consciously configured test databases: see [Testing](TESTING.md). Then use the [Postman guide](POSTMAN.md).

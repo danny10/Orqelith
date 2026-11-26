@@ -1,17 +1,55 @@
 # Modelo de datos y migraciones
 
-[English](DATA-MODEL.md)
+## Bases y propietarios
 
-Orqelith no utiliza una única base compartida: mantiene **tres contextos EF Core separados**, con migraciones versionadas por microservicio.
+Orqelith utiliza tres bases SQL Server independientes, cada una con EF Core 10 y `DbContext` propio. Se conservan los nombres de tablas definidos en el mapeo y las columnas usan `UPPER_SNAKE_CASE`, incluidos los campos heredados de Identity configurados por `AuthIdentityModel`. Los campos de auditoría se manejan en UTC; los montos usan `decimal(18,2)`.
 
-| Base SQL | DbContext | Entidades o áreas principales |
+| Base | DbContext | Tablas principales |
 | --- | --- | --- |
-| `OrqelithAuthDb` | `AuthDbContext` | Identity/usuarios, roles, refresh tokens/sesiones, organizaciones, membresías, eventos de auditoría |
-| `OrqelithClientesDb` | `ClientesDbContext` | Personas y empresas cliente, propietario/contexto de organización |
-| `OrqelithCobrosDb` | `CobrosDbContext` | Cobros, pagos/movimientos e idempotencia; relación lógica con clientes del servicio Clientes |
+| `OrqelithAuthDb` | `AuthDbContext` | `Usuario`, `Rol`, `UsuarioRol`, `UsuarioClaim`, `UsuarioLogin`, `UsuarioToken`, `RolClaim`, `RefreshToken` |
+| `OrqelithClientesDb` | `ClientesDbContext` | `Persona`, `Empresa` |
+| `OrqelithCobrosDb` | `CobrosDbContext` | `Cobro`, `IdempotencyRecord`, `Pago` |
 
-**Decisiones:** nombres de columnas en SQL en formato mayúsculas separadas por guion bajo cuando corresponde; claves GUID, índices de acceso/listados, transacciones financieras, contexto organizacional proveniente del JWT. Un vínculo entre servicios no implica una foreign key SQL cruzando bases.
+```mermaid
+flowchart TD
+    U[Auth: Usuario] --> UR[UsuarioRol / Rol]
+    U --> RT[RefreshToken]
+    P[Clientes: Persona] -->|1 a 0..1; PK compartida PersonaId| E[Empresa]
+    C[Cobros: Cobro] --> PA[Pago]
+    C --> ID[IdempotencyRecord]
+    C -. PersonaId lógico .-> P
+    C -. UsuarioId lógico .-> U
+```
 
-**Instalación:** aplicar migraciones existentes desde la guía [SETUP](SETUP.es.md), contra una instancia dedicada. **No** ejecutar actualizaciones sobre bases ajenas a Orqelith ni regenerar `InitialCreate` de una base ya migrada.
+| Tabla | Campos/reglas representativos |
+| --- | --- |
+| `Usuario` | GUID, email, hash de contraseña, nombre y estado activo; Identity |
+| `RefreshToken` | `REFRESH_TOKEN_ID`, `USUARIO_ID`, `TOKEN_HASH` único, expiración y revocación UTC |
+| `Persona` | `PERSONA_ID`, tipo y número documento (índice único compuesto), nombres/razón social, contacto, activo |
+| `Empresa` | `PERSONA_ID` como PK/FK a `Persona`; nombre comercial, representante legal, CIIU, matrícula y dígito |
+| `Cobro` | `COBRO_ID`, `PERSONA_ID`, `USUARIO_ID`, monto total, saldo, estado, moneda y vencimiento |
+| `IdempotencyRecord` | Usuario, clave, hash de solicitud y cobro; índice único por `(UsuarioId, Clave)` |
+| `Pago` | Cobro, usuario, clave de idempotencia única por usuario, tipo, monto, saldos antes/después y referencia |
 
-**Referencia autoritativa:** `OrqelithAuth/Core/AuthDbContext.cs`, `OrqelithClientes/Core/ClientesDbContext.cs`, `OrqelithCobros/Core/CobrosDbContext.cs` y sus carpetas `Migrations/`. Esta guía no reemplaza las definiciones de entidades y restricciones del código.
+**Enumerados numéricos:** `TipoPersona` Natural=1, Juridica=2; `TipoCobro` Individual=1, Empresarial=2; `EstadoCobro` Pendiente=1, Parcial=2, Pagado=3, Anulado=4; `TipoMovimientoPago` Abono=1, PagoTotal=2.
+
+`Empresa` complementa opcionalmente a `Persona` jurídica con relación 1:1. Los movimientos y registros de idempotencia referencian `Cobro` dentro de su base con eliminación restringida. `PersonaId` y `UsuarioId` no tienen FK entre bases independientes.
+
+## Migraciones presentes
+
+| Servicio | Orden registrado |
+| --- | --- |
+| Auth | `InitialCreate` → `NormalizarColumnasAuth` |
+| Clientes | `InitialCreate` → `NormalizarColumnasYAgregarEmpresa` |
+| Cobros | `InitialCreate` → `NormalizarColumnasCobros` → `AgregarPagosAbonos` |
+
+Se ejecutan **manualmente**. `Program.cs` no aplica migraciones por sí mismo. Tras comprobar servidor, base y configuración privada:
+
+```powershell
+dotnet tool restore
+dotnet ef database update --project ./OrqelithAuth --startup-project ./OrqelithAuth --context AuthDbContext
+dotnet ef database update --project ./OrqelithClientes --startup-project ./OrqelithClientes --context ClientesDbContext
+dotnet ef database update --project ./OrqelithCobros --startup-project ./OrqelithCobros --context CobrosDbContext
+```
+
+**Precaución:** nunca ejecutar contra una instancia desconocida ni modificar conexiones guardadas de otros proyectos. No editar snapshots de EF a mano. El script `scripts/01_PrepararBases.ps1` **sí** puede modificar configuración local y aplicar migraciones; no es una verificación inocua.

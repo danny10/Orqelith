@@ -1,52 +1,72 @@
-# Instalación y configuración local — Windows
+# Instalación local desde cero — Windows sin Docker
 
-[English](SETUP.md) · [README](../README.es.md)
+[English](SETUP.md) · [Índice](INDEX.es.md)
 
-## Herramientas
+## Requisitos
 
-| Herramienta | Para qué | Configuración |
-| --- | --- | --- |
-| .NET 10 SDK | Compilar y ejecutar las APIs; `dotnet-ef` local | `dotnet --info`; `dotnet tool restore` |
-| SQL Server 2022 Developer/Express o compatible | Tres bases independientes | Instancia local, servicio iniciado, Windows Authentication y permiso CREATE DATABASE |
-| PowerShell 5.1+ | Scripts de setup, bootstrap e inicio | Abrir desde la raíz de la solución |
-| SSMS (recomendado) | Inspeccionar exclusivamente Orqelith | Crear una conexión independiente; **no modificar conexiones guardadas de otros sistemas** |
-| Postman | Colecciones REST, MFA y casos de seguridad | Importar colección + entorno `*.example.json` |
-| Navegador reciente | Swagger y HTML WebSocket local | Chrome/Edge, localhost |
-| Git / Visual Studio (opcionales) | Clonar, editar y depurar | Visual Studio con soporte .NET 10 |
+- Windows 10/11, PowerShell 5.1 o 7, Git, **.NET 10 SDK**, Postman.
+- **SQL Server local** (Developer, Express o equivalente) en funcionamiento, con acceso por autenticación Windows y permisos para crear bases. SQL Server Management Studio es opcional.
+- No son necesarios WSL 2, Docker, Mailpit ni Visual Studio para iniciar las tres APIs.
 
-## Camino seguro desde cero
+> **Seguridad:** utiliza bases **nuevas y vacías**. El script se niega a operar sobre bases Orqelith ya existentes, salvo aceptación explícita. No altera conexiones guardadas en SSMS ni bases de otros proyectos.
 
-1. Utiliza una instancia SQL **local** en la que no existan `OrqelithAuthDb`, `OrqelithClientesDb`, `OrqelithCobrosDb`. La automatización protege nombres pero no reemplaza una copia de seguridad de una instancia compartida.
-2. Desde el repositorio:
+## Instalación recomendada (repositorio recién clonado)
 
-   ```powershell
-   dotnet --info
-   powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\SETUP_WINDOWS.ps1 -SqlServer "localhost"
-   ```
+```powershell
+# En la carpeta raíz del repositorio:
+dotnet --version
+powershell -ExecutionPolicy Bypass -File .\scripts\SETUP_WINDOWS.ps1
+```
 
-   Para `SQLEXPRESS`: `-SqlServer ".\SQLEXPRESS"`. El script rechaza servidores remotos, valida si las tres bases existen, genera la clave JWT **sin mostrarla**, crea ajustes locales ignorados y aplica las migraciones existentes de cada contexto. **Nunca** emplees `-AllowExisting` en un entorno con datos que no desees migrar.
-3. Con Auth **detenido**:
+El asistente local realiza estas tareas: verifica .NET/SQL; exige servidor `localhost`, `.` o instancia local explícita; revisa que las tres bases `OrqelithAuthDb`, `OrqelithClientesDb`, `OrqelithCobrosDb` NO existan; genera una **clave JWT aleatoria única compartida** para los tres servicios; escribe `appsettings.Development.json` (ignorado por Git); restaura la herramienta `dotnet-ef`; aplica las **migraciones EF existentes**, sin crear migraciones nuevas ni alterar otras bases.
 
-   ```powershell
-   powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\CREAR_ADMIN_GLOBAL_LOCAL.ps1
-   ```
+Para SQL Server Express, por ejemplo:
 
-   Introduce correo y contraseña fuertes **en el prompt privado**. Solo se crea el primer Global si no hay otro.
-4. Arranca las tres APIs:
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\SETUP_WINDOWS.ps1 -SqlServer '.\SQLEXPRESS'
+```
 
-   ```powershell
-   powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\INICIAR_LOCAL.ps1
-   ```
+El script usa Integrated Security y no solicita ni guarda credenciales de SQL Server. Si ya tienes las bases de Orqelith, **no** uses este flujo de preparación para usuarios nuevos sobre tu instalación sin revisarla.
 
-5. Swagger: `http://localhost:5101/swagger` Auth, `http://localhost:5102/swagger` Clientes, `http://localhost:5103/swagger` Cobros. Salud: `/health`; preparación SQL/dependencias: `/health/ready`.
-6. Importa `postman/Orqelith.postman_collection.json` + `postman/Orqelith.postman_environment.example.json`, duplica el entorno en **tu Postman privado** y asigna `adminEmail` / `adminPassword`. Nunca exportes ese entorno real al repositorio.
-7. Sigue [POSTMAN](POSTMAN.es.md) y [DEMO](DEMO.es.md).
+## Iniciar las tres APIs
 
-## Configuración manual (desarrollo avanzado)
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\INICIAR_LOCAL.ps1
+```
 
-En cada API, una copia **privada** de `appsettings.Development.example.json` con nombre `appsettings.Development.json` contiene `ConnectionStrings:DefaultConnection` y `Jwt:Key`. Los tres servicios deben compartir `Jwt:Issuer`, `Jwt:Audience` y la **misma clave criptográfica**; cada API apunta a su propia base. También se admiten variables de entorno `AUTH_DB_CONNECTION_STRING`, `CLIENTES_DB_CONNECTION_STRING`, `COBROS_DB_CONNECTION_STRING` y configuración `Jwt__Key`. **No reutilices contraseñas reales de terceros.**
+Se abrirán tres terminales. Alternativamente, ejecuta en terminales distintas:
 
-Las migraciones se aplican manualmente (luego de configurar entorno y restaurar herramienta):
+```powershell
+dotnet run --project OrqelithAuth --launch-profile http
+dotnet run --project OrqelithClientes --launch-profile http
+dotnet run --project OrqelithCobros --launch-profile http
+```
+
+| Servicio | Swagger | Health |
+|---|---|---|
+| Auth | http://localhost:5101/swagger | http://localhost:5101/health |
+| Clientes | http://localhost:5102/swagger | http://localhost:5102/health |
+| Cobros | http://localhost:5103/swagger | http://localhost:5103/health |
+
+## Primer Administrador Global
+
+No hay una contraseña ni un administrador por defecto. En un entorno nuevo y recién migrado:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\CREAR_ADMIN_GLOBAL_LOCAL.ps1
+```
+
+El script ejecuta el comando offline `--bootstrap-global`, solicita un **correo nuevo** y una contraseña fuerte de al menos 12 caracteres (con mayúsculas, minúsculas, número, símbolo y variedad). El servidor de Auth debe estar detenido durante este paso para evitar archivos bloqueados. El bootstrap impide crear un segundo Global si ya existe uno.
+
+Después inicia Auth y utiliza la carpeta **01** de Postman para login; si aún no tienes MFA, usa la carpeta **02**: `mfa/setup` devuelve un `secret` que debes registrar en tu aplicación TOTP, y `mfa/enable` utiliza un código de esa cuenta. Repite el login y selecciona una organización en la carpeta **03**.
+
+Para probar multiempresa (carpetas 06–08), da de alta dos cuentas demo y confirma su correo usando Mailpit/SMTP, o la utilidad offline de desarrollo documentada en [Correo](MAIL.es.md). Nunca uses contraseñas compartidas entre usuarios.
+
+## Instalación manual / autenticación SQL
+
+Si el script no corresponde a tu instancia, configura las tres cadenas de conexión `ConnectionStrings:DefaultConnection` mediante archivos `appsettings.Development.json` **privados** o variables `AUTH_DB_CONNECTION_STRING`, `CLIENTES_DB_CONNECTION_STRING`, `COBROS_DB_CONNECTION_STRING`. Usa distintas bases; define `Jwt:Key` **idéntica** en las tres APIs y de al menos 32 bytes; `Jwt:Issuer=OrqelithAuth`, `Jwt:Audience=OrqelithApis`. Configura `Services:ClientesBaseUrl=http://localhost:5102/` en Cobros. No publiques esta configuración.
+
+Aplica migraciones explícitamente, revisando la instancia destino antes de cada comando:
 
 ```powershell
 dotnet tool restore
@@ -55,16 +75,13 @@ dotnet ef database update --project OrqelithClientes --startup-project OrqelithC
 dotnet ef database update --project OrqelithCobros --startup-project OrqelithCobros --context CobrosDbContext
 ```
 
-## Verificación y problemas conocidos
+El repositorio incluye migraciones y snapshots. **No** ejecutes `migrations add InitialCreate` sobre un proyecto con migraciones existentes.
 
-- `No se encontró launch profile http`: el repositorio incluye `Properties/launchSettings.json` por API; verifica que se copiaron.
-- `401` por falta de contexto: tras login selecciona organización con `POST /api/auth/contexto/{organizacionId}`, usando MFA cuando corresponda.
-- `404` de un recurso de otra organización: es un comportamiento correcto del aislamiento, no prueba que no exista globalmente.
-- `401` por sesión revocada: vuelve a iniciar sesión y selecciona contexto.
-- `Auth no disponible`: clientes/cobros **deniegan** operaciones protegidas si no pueden validar la sesión.
-- `SMTP`: no marques las confirmaciones por correo como verificadas hasta instalar Mailpit o SMTP configurado.
-- Bases ya existentes: el script de primer arranque se detiene a propósito. No borres ni cambies conexiones de SSMS para resolverlo.
+## Pruebas
 
-## Docker
+```powershell
+dotnet restore Orqelith.sln
+dotnet test Orqelith.sln --filter 'Category!=SqlServer'
+```
 
-`docker-compose.yml` está incluido como opción de infraestructura. **No es la ruta recomendada para el primer arranque del evaluador**: requiere configurar `.env`, inicializar migraciones y bootstrap manualmente; no incluye un onboarding automatizado del administrador.
+Las pruebas SQL requieren bases de integración independientes y configuración revisada: ver [Pruebas](TESTING.es.md). Luego sigue [Postman](POSTMAN.es.md).

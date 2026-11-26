@@ -20,7 +20,7 @@ services:
       Jwt__Issuer: "${JWT_ISSUER}"
       Jwt__Audience: "${JWT_AUDIENCE}"
       Jwt__Key: "${JWT_KEY:?Debe configurar JWT_KEY}"
-      Jwt__AccessTokenMinutes: "30"
+      Jwt__AccessTokenMinutes: "15"
     ports:
       - "5101:8080"
     depends_on:

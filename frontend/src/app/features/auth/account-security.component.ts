@@ -1,0 +1,35 @@
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
+import { MatButtonModule } from '@angular/material/button';
+import { finalize } from 'rxjs';
+import { AuthService } from '../../core/auth/auth.service';
+import { ProfileService } from '../profile/profile.service';
+import { problemMessage } from '../../core/api/problem-message';
+@Component({selector:'app-account-security',standalone:true,imports:[FormsModule,RouterLink,MatButtonModule],changeDetection:ChangeDetectionStrategy.OnPush,template:`
+<section class="content"><div class="page-heading"><span class="eyebrow">MI CUENTA</span><h1>Seguridad de mi cuenta</h1><p>Configura la verificación de correo y el segundo factor.</p></div>
+@if(error()){<p role="alert" class="form-error">{{error()}}</p>}@if(message()){<p class="notice" role="status">{{message()}}</p>}
+<div class="panel"><h2>Correo electrónico</h2><p>{{auth.session.email()}}</p>@if(confirmed()===true){<p>Correo confirmado.</p>}@else if(confirmed()===false){<button mat-flat-button disabled>Solicitar correo de verificación</button><p>Envío de correo temporalmente no disponible.</p><a mat-button routerLink="/auth/confirmar-correo">Confirmar correo</a>}@else{<p>Consultando estado…</p>}</div>
+<div class="panel"><h2>Autenticación multifactor</h2>@if(mfa()===true){<p>MFA habilitado. El código se solicita al iniciar una nueva sesión.</p>
+@if(global()===false){<form (ngSubmit)="disable()"><p>Para desactivar MFA, confirma tu contraseña y un código actual. Se cerrarán todas tus sesiones.</p>
+<label>Contraseña<input name="disablePassword" type="password" [(ngModel)]="password" autocomplete="current-password" required></label>
+<label>Código del autenticador<input name="disableCode" [(ngModel)]="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></label>
+<button mat-stroked-button type="submit" [disabled]="pending()||!password||code.length!==6">Desactivar MFA</button></form>}
+@else if(global()===true){<p>El Administrador Global debe mantener MFA habilitado.</p>}}@else if(mfa()===false){<p>{{global()===true ? "MFA es obligatorio para administrar como Global." : "MFA es opcional y recomendado para proteger tu cuenta."}}</p>@if(!secret()){<form (ngSubmit)="setup()"><label>Confirma tu contraseña<input name="password" type="password" [(ngModel)]="password" autocomplete="current-password" required></label><button mat-flat-button [disabled]="pending()||!password">Configurar autenticador</button></form>}@else{<p>Agrega una cuenta TOTP en tu aplicación de autenticación utilizando esta clave. No la compartas.</p><code>{{secret()}}</code><form (ngSubmit)="enable()"><label>Código del autenticador<input name="code" [(ngModel)]="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></label><button mat-flat-button [disabled]="pending()||code.length!==6">Activar MFA</button></form>}}@else{<p>Consultando estado…</p>}</div>
+</section>`,styles:[`.panel{padding:24px;margin:18px 0;background:var(--surface);border:1px solid var(--border);border-radius:16px}.panel h2{font-size:18px}.panel form{display:grid;gap:14px;max-width:420px}.panel label{display:grid;gap:8px}.panel input{padding:10px;font:inherit;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text)}code{overflow-wrap:anywhere;user-select:all;display:block;margin:12px 0}`]})
+export class AccountSecurityComponent {
+ readonly auth=inject(AuthService);private readonly profile=inject(ProfileService);private readonly router=inject(Router);private readonly destroy=inject(DestroyRef);
+ readonly global=signal<boolean|null>(null);readonly confirmed=signal<boolean|null>(null);readonly mfa=signal<boolean|null>(null);readonly secret=signal('');readonly pending=signal(false);readonly error=signal('');readonly message=signal('');password='';code='';
+ constructor(){this.profile.getMe().pipe(takeUntilDestroyed(this.destroy)).subscribe({next:u=>{this.global.set(u.roles.includes("AdministradorGlobal"));this.confirmed.set(u.emailConfirmado??null);this.mfa.set(u.mfaHabilitado??null);},error:err=>this.error.set(problemMessage(err))});this.destroy.onDestroy(()=>{this.secret.set('');this.password='';this.code='';});}
+ confirmMail():void{if(this.pending())return;this.pending.set(true);this.auth.sendEmailConfirmation().pipe(takeUntilDestroyed(this.destroy),finalize(()=>this.pending.set(false))).subscribe({next:()=>this.message.set('Revisa tu correo.'),error:err=>this.error.set(problemMessage(err))});}
+ setup():void{if(this.pending()||!this.password)return;this.pending.set(true);this.error.set('');this.auth.setupMfa(this.password).pipe(takeUntilDestroyed(this.destroy),finalize(()=>{this.pending.set(false);this.password='';})).subscribe({next:r=>this.secret.set(r.secret),error:err=>this.error.set(problemMessage(err))});}
+ enable():void{if(this.pending()||!this.secret()||!/^\d{6}$/.test(this.code))return;this.pending.set(true);this.error.set('');this.auth.changeMfa(true,this.code).pipe(takeUntilDestroyed(this.destroy),finalize(()=>this.pending.set(false))).subscribe({next:()=>{this.secret.set('');this.code='';void this.router.navigateByUrl('/auth/login');},error:err=>this.error.set(problemMessage(err))});}
+ disable():void {
+  if(this.pending()||this.global()!==false||!this.password||!/^\d{6}$/.test(this.code))return;
+  this.pending.set(true);this.error.set('');
+  this.auth.changeMfa(false,this.code,this.password).pipe(takeUntilDestroyed(this.destroy),
+    finalize(()=>{this.pending.set(false);this.password='';this.code='';})).subscribe({
+      next:()=>void this.router.navigateByUrl('/auth/login'),error:err=>this.error.set(problemMessage(err))});
+ }
+}

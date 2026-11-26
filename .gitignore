@@ -54,10 +54,3 @@ backups/
 **/backups/
 
 # Keep EF Core source migrations, SQL scripts and the shared F5 profile in Git.
-
-# Private Postman environments and generated export folders
-postman/*environment*.json
-!postman/*.example.json
-**/Orqelith_GitHub_Export*/
-**/RESPALDO_SIGNALR*/
-*.ps1.user

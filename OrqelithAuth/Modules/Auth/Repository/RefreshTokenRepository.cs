@@ -52,7 +52,7 @@ public sealed class RefreshTokenRepository : IRefreshTokenRepository
     // Concurrencia: una sola renovación gana. Se conservan los limites originales en transaccion.
     public async Task<bool> TryRotateAsync(Guid tokenId, RefreshToken replacement)
     {
-        await using var tx = await _db.Database.BeginTransactionAsync();
+        await using var tx = _db.Database.CurrentTransaction is null ? await _db.Database.BeginTransactionAsync() : null;
         try
         {
             var now = DateTimeOffset.UtcNow;
@@ -63,7 +63,7 @@ public sealed class RefreshTokenRepository : IRefreshTokenRepository
                     r.UltimaActividadUtc.HasValue && r.UltimaActividadUtc <= now && r.UltimaActividadUtc > now - IdleLimit &&
                     (r.Usuario.LockoutEnd == null || r.Usuario.LockoutEnd <= now))
                 .ExecuteUpdateAsync(x => x.SetProperty(r => r.RevocadoUtc, (DateTimeOffset?)now));
-            if (affected != 1) { await tx.RollbackAsync(); return false; }
+            if (affected != 1) { if (tx != null) await tx.RollbackAsync(); return false; }
             var original = await _db.RefreshTokens.AsNoTracking().SingleAsync(r => r.Id == tokenId);
             // El token original ya se marco revocado por esta transaccion; el WHERE anterior valido su vigencia.
             replacement.UsuarioId = original.UsuarioId;
@@ -78,10 +78,10 @@ public sealed class RefreshTokenRepository : IRefreshTokenRepository
             replacement.ExpiraUtc = original.InicioSesionUtc!.Value.Add(AbsoluteLimit);
             await _db.RefreshTokens.AddAsync(replacement);
             await _db.SaveChangesAsync();
-            await tx.CommitAsync();
+            if (tx != null) await tx.CommitAsync();
             return true;
         }
-        catch { await tx.RollbackAsync(); throw; }
+        catch { if (tx != null) await tx.RollbackAsync(); throw; }
     }
 
     public Task<bool> IsSessionActiveAsync(Guid usuarioId, Guid sesionId)
@@ -98,7 +98,7 @@ public sealed class RefreshTokenRepository : IRefreshTokenRepository
     {
         var now = DateTimeOffset.UtcNow;
         var active = await _db.RefreshTokens.AsNoTracking()
-            .Where(r => r.UsuarioId == usuarioId && r.SesionId != null && r.RevocadoUtc == null &&
+            .Where(r => r.UsuarioId == usuarioId && r.SesionId != null && r.ContextoId != null && r.RevocadoUtc == null &&
                 r.ExpiraUtc > now && r.InicioSesionUtc.HasValue && r.InicioSesionUtc <= now &&
                 r.InicioSesionUtc > now - AbsoluteLimit && r.UltimaActividadUtc.HasValue &&
                 r.UltimaActividadUtc <= now && r.UltimaActividadUtc > now - IdleLimit)
@@ -115,7 +115,7 @@ public sealed class RefreshTokenRepository : IRefreshTokenRepository
         ListRules.Dates(request.DesdeUtc, request.HastaUtc);
         var now = DateTimeOffset.UtcNow;
         var query = _db.RefreshTokens.AsNoTracking().Where(r =>
-            r.UsuarioId == usuarioId && r.SesionId != null && r.RevocadoUtc == null && r.ExpiraUtc > now &&
+            r.UsuarioId == usuarioId && r.SesionId != null && r.ContextoId != null && r.RevocadoUtc == null && r.ExpiraUtc > now &&
             r.InicioSesionUtc.HasValue && r.InicioSesionUtc <= now && r.InicioSesionUtc > now - AbsoluteLimit &&
             r.UltimaActividadUtc.HasValue && r.UltimaActividadUtc <= now && r.UltimaActividadUtc > now - IdleLimit &&
             (!request.DesdeUtc.HasValue || r.FechaCreacionUtc >= request.DesdeUtc.Value) &&

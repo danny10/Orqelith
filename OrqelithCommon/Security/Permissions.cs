@@ -16,10 +16,11 @@ public static class Permissions
     public const string ClaimType = "orq_permission";
     public static readonly string[] OperatorAllowlist =
         { ClientesRead, CobrosRead, CobrosWrite, PagosRead, PagosWrite };
+    public static readonly string[] ConsultaAllowlist = { ClientesRead, CobrosRead, PagosRead };
     public static readonly string[] BusinessPermissions =
-        { ClientesRead, ClientesWrite, CobrosRead, CobrosWrite, PagosRead, PagosWrite, UsuariosManage, AuditoriaRead };
+        { ClientesRead, ClientesWrite, CobrosRead, CobrosWrite, PagosRead, PagosWrite, UsuariosManage };
     public static readonly string[] GlobalPermissions =
-        BusinessPermissions.Concat(new[] { OrganizacionesManage }).Distinct(StringComparer.Ordinal).ToArray();
+        BusinessPermissions.Concat(new[] { OrganizacionesManage, AuditoriaRead }).Distinct(StringComparer.Ordinal).ToArray();
     public static bool HasPermission(this ClaimsPrincipal principal, string permission) =>
         principal.HasClaim(ClaimType, permission);
 }

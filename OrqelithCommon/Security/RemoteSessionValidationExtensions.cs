@@ -2,6 +2,7 @@ using System;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using Microsoft.AspNetCore.Http;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using OrqelithCommon.Realtime;
@@ -18,6 +19,8 @@ namespace OrqelithCommon.Security;
 /// </summary>
 public static class RemoteSessionValidationExtensions
 {
+    private static readonly object DependencyUnavailable = new();
+
     public static IServiceCollection AddOrqelithRemoteSessionValidation(
         this IServiceCollection services, IConfiguration configuration, IHostEnvironment environment)
     {
@@ -46,8 +49,18 @@ public static class RemoteSessionValidationExtensions
             jwt.Events = new JwtBearerEvents
             {
                 OnMessageReceived = RealtimeTokenReader.OnMessageReceived,
+                OnChallenge = async context =>
+                {
+                    if (!context.HttpContext.Items.ContainsKey(DependencyUnavailable)) return;
+                    context.HandleResponse();
+                    context.Response.Headers.CacheControl = "no-store";
+                    await Results.Problem(statusCode: 503, title: "Validación de sesión no disponible",
+                        detail: "No fue posible validar la sesión temporalmente. Intenta más tarde.").ExecuteAsync(context.HttpContext);
+                },
                 OnTokenValidated = async context =>
                 {
+                    if (PasswordChangeRestriction.IsRequired(context.Principal))
+                    { context.Fail("Cambio de contraseña pendiente."); return; }
                     var sid = context.Principal?.FindFirst("sid")?.Value;
                     var subject = context.Principal?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
                     if (!Guid.TryParse(sid, out _) || !Guid.TryParse(subject, out _))
@@ -70,7 +83,12 @@ public static class RemoteSessionValidationExtensions
                         using var response = await client.SendAsync(request,
                             HttpCompletionOption.ResponseHeadersRead, context.HttpContext.RequestAborted);
                         if (response.StatusCode != HttpStatusCode.NoContent)
-                            context.Fail("La sesión no está activa o Auth no está disponible.");
+                        {
+                            // Only an explicit auth rejection is evidence that the session is invalid.
+                            if (response.StatusCode is not (HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden))
+                                context.HttpContext.Items[DependencyUnavailable] = true;
+                            context.Fail("No fue posible validar la sesión.");
+                        }
                     }
                     catch (OperationCanceledException) when (context.HttpContext.RequestAborted.IsCancellationRequested)
                     {
@@ -78,6 +96,7 @@ public static class RemoteSessionValidationExtensions
                     }
                     catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
                     {
+                        context.HttpContext.Items[DependencyUnavailable] = true;
                         context.Fail("No fue posible validar la sesión con Auth.");
                     }
                 }

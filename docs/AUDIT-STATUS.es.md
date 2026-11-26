@@ -1,0 +1,28 @@
+> **Estado vigente (25/11/2026):** [Aceptación técnica y checklist de producción](ACCEPTANCE-2026-11-25.es.md). 225/225 pruebas automatizadas, cero fallidas u omitidas; auditorías NuGet/npm previas sin vulnerabilidades detectadas (antes del ajuste refresh). Este corte sustituye cifras y pendientes históricos contradictorios.
+
+# Estado de auditoría — Orqelith
+
+> **Actualización vigente:** [Administración de organizaciones](ORGANIZACIONES_ADMIN.es.md). Esta especificación prevalece sobre flujos históricos de registro público, MFA temporal, contratos Postman y acceso global sin contexto.
+
+[English](AUDIT-STATUS.md) · [Índice](INDEX.es.md)
+
+Candidato acumulativo de administración de organizaciones. Requiere compilar y probar antes de publicar.
+
+## Verificación disponible
+- Revisión estática de organización del código, controles JWT/MFA, filtros multiempresa, transacciones, migraciones, índices y scripts.
+- Archivos de desarrollo privados, carpetas del IDE, binarios y respaldos retirados del paquete público.
+- Se reemplazó una colección Postman antigua por la colección multiempresa de **76 solicitudes**.
+- Se corrigió el script de lectura SQL `scripts/02_VerificarDatos.sql` para las columnas `UPPER_SNAKE_CASE` reales.
+- CI ejecuta compilación y pruebas **sin SQL**; pruebas SQL aisladas disponibles por opt-in.
+
+## Límites: NO confundir con certificación
+No se ejecutaron las pruebas xUnit ni una instancia SQL Server en el entorno donde se generó este paquete. La presencia de pruebas, índices o scripts no demuestra su resultado en una instalación limpia. Antes de publicar, ejecutar el procedimiento de [verificación](TESTING.es.md) en Windows, revisar los resultados y comprobar vulnerabilidades de dependencias. `/health` indica disponibilidad del proceso; `/health/ready` añade comprobaciones de dependencias. Falta verificar infraestructura productiva.
+
+## Riesgos de mejora documentados
+- Comprobar HTTPS/TLS de entrada y cabeceras de proxy seguro al desplegar detrás de un reverse proxy.
+- Responder a recuperación de contraseña sin diferencias observables cuando el proveedor SMTP esté caído para cuentas existentes e inexistentes.
+- Medir consultas de mayor volumen antes de incorporar índices adicionales, en especial listados por organización y auditoría.
+- Ejecutar migraciones de forma aislada: las pruebas de repositorio usan `EnsureCreated`, que no sustituye el flujo `dotnet ef database update`.
+- Verificar el estado de vulnerabilidades NuGet y preparar checks de readiness de SQL y Auth.
+
+**Finalidad:** portafolio backend en desarrollo. No presentarlo como auditado/certificado para producción.
