@@ -112,6 +112,34 @@ public class CobroServiceTests
     }
 
     [Fact]
+    public async Task CrearCobro_ClavesEquivalentes_PersisteUnaClaveCanonica()
+    {
+        var id = Guid.NewGuid();
+        ClienteActivo(id);
+        var dto = CobroValido(id);
+        var key = Guid.NewGuid();
+        var canonical = key.ToString("D");
+        _idempotencia.Setup(x => x.AddAsync(It.IsAny<IdempotencyRecord>()))
+            .Callback<IdempotencyRecord>(record =>
+            {
+                Assert.Equal(canonical, record.Clave);
+                _idempotencia.Setup(x => x.GetAsync(_usuario, canonical)).ReturnsAsync(record);
+            }).Returns(Task.CompletedTask);
+
+        var service = SUT();
+        var first = await service.CreateAsync(dto, _usuario, key.ToString("N"));
+        var replay = await service.CreateAsync(dto, _usuario, key.ToString("B"));
+        Assert.Equal(first.Id, replay.Id);
+        _idempotencia.Verify(x => x.GetAsync(_usuario, canonical), Times.Exactly(2));
+        _idempotencia.Verify(x => x.AddAsync(It.IsAny<IdempotencyRecord>()), Times.Once);
+        _cobros.Verify(x => x.SaveChangesAsync(), Times.Once);
+
+        dto.ValorTotal += 1m;
+        await Assert.ThrowsAsync<ConflictException>(() => service.CreateAsync(dto, _usuario, key.ToString("P")));
+        _cobros.Verify(x => x.SaveChangesAsync(), Times.Once);
+    }
+
+    [Fact]
     public async Task CrearCobro_MismaClaveYMismoContenido_DevuelveExistenteSinGuardar()
     {
         var id = Guid.NewGuid();

@@ -2,7 +2,13 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Moq;
 using OrqelithCobros.Core;
+using OrqelithCobros.Integrations;
+using OrqelithCobros.Modules.Cobros.Dto;
+using OrqelithCobros.Modules.Cobros.Repository;
+using OrqelithCobros.Modules.Cobros.Services;
+using OrqelithCommon.Contracts.Clientes;
 using OrqelithCobros.Modules.Cobros.Entities;
 using OrqelithCobros.Modules.Pagos.Dto;
 using OrqelithCobros.Modules.Pagos.Repository;
@@ -265,12 +271,56 @@ public class SqlServerIntegrationTests
 
     [SqlServerFact]
     [Trait("Category", "SqlServer")]
+    public async Task ReintentoDeCobro_ClavesEquivalentes_NoDuplicaCobro()
+    {
+        await EnBaseTemporalAsync(async options =>
+        {
+            var actor = Guid.NewGuid();
+            var personaId = Guid.NewGuid();
+            var key = Guid.NewGuid();
+            var clientes = new Mock<IClientesApiClient>();
+            clientes.Setup(x => x.GetPersonaAsync(personaId)).ReturnsAsync(new PersonaSummaryDto
+            {
+                Id = personaId,
+                TipoPersona = TipoPersona.Natural,
+                NombreDisplay = "Cliente de test",
+                Activo = true
+            });
+            var dto = new CreateCobroDto
+            {
+                PersonaId = personaId,
+                TipoCobro = TipoCobro.Individual,
+                Descripcion = "Operación SQL aislada",
+                ValorTotal = 100m,
+                Moneda = "COP",
+                FechaVencimiento = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(60))
+            };
+            async Task<Guid> Register(string value)
+            {
+                await using var db = new CobrosDbContext(options, TenantTestScope.Default);
+                var service = new CobroService(new CobroRepository(db), new IdempotencyRepository(db),
+                    clientes.Object, new AllowModuleAdmissionForTest());
+                return (await service.CreateAsync(dto, actor, value)).Id;
+            }
+
+            var first = await Register(key.ToString("N"));
+            Assert.Equal(first, await Register(key.ToString("B")));
+            Assert.Equal(first, await Register(key.ToString("D")));
+            await using var db = new CobrosDbContext(options, TenantTestScope.Default);
+            Assert.Equal(first, (await db.Cobros.SingleAsync()).Id);
+            Assert.Equal(key.ToString("D"), (await db.IdempotencyRecords.SingleAsync()).Clave);
+            return true;
+        });
+    }
+
+    [SqlServerFact]
+    [Trait("Category", "SqlServer")]
     public async Task ReintentoDePago_NoDuplicaEvento()
     {
         await EnBaseTemporalAsync(async options =>
         {
             var (id, actor) = await CrearCobroAsync(options, 100m);
-            var key = Guid.NewGuid().ToString();
+            var key = Guid.NewGuid();
             var dto = new RegistrarPagoDto
             {
                 Monto = 30m,
@@ -278,14 +328,16 @@ public class SqlServerIntegrationTests
             };
             Guid paymentId;
             await using (var db = new CobrosDbContext(options, TenantTestScope.Default))
-                paymentId = (await new PagoService(new PagoRepository(db)).RegistrarAbonoAsync(id, dto, actor, key)).Id;
+                paymentId = (await new PagoService(new PagoRepository(db)).RegistrarAbonoAsync(id, dto, actor, key.ToString("N"))).Id;
             await using (var db = new CobrosDbContext(options, TenantTestScope.Default))
-                Assert.Equal(paymentId, (await new PagoService(new PagoRepository(db)).RegistrarAbonoAsync(id, dto, actor, key)).Id);
+                Assert.Equal(paymentId, (await new PagoService(new PagoRepository(db)).RegistrarAbonoAsync(id, dto, actor, key.ToString("B"))).Id);
+            await using (var db = new CobrosDbContext(options, TenantTestScope.Default))
+                Assert.Equal(paymentId, (await new PagoService(new PagoRepository(db)).RegistrarAbonoAsync(id, dto, actor, key.ToString("D"))).Id);
             await using (var db = new CobrosDbContext(options, TenantTestScope.Default))
             {
                 Assert.Equal(paymentId, (await db.OutboxEvents.SingleAsync()).Id);
                 Assert.Equal(70m, (await db.Cobros.SingleAsync()).SaldoPendiente);
-                Assert.Single(await db.Pagos.ToListAsync());
+                Assert.Equal(key.ToString("D"), (await db.Pagos.SingleAsync()).ClaveIdempotencia);
             }
             return true;
         });

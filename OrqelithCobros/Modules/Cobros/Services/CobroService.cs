@@ -34,9 +34,7 @@ public sealed class CobroService : ICobroService
 
     public async Task<CobroResponseDto> CreateAsync(CreateCobroDto dto, Guid usuarioId, string idempotencyKey)
     {
-        if (string.IsNullOrWhiteSpace(idempotencyKey) || idempotencyKey.Length > 128 ||
-            !Guid.TryParse(idempotencyKey, out _))
-            throw new BusinessException("Idempotency-Key debe ser un UUID válido de máximo 128 caracteres.");
+        idempotencyKey = IdempotencyKey.Normalize(idempotencyKey);
         if (dto.PersonaId == Guid.Empty || dto.FechaVencimiento == default ||
             dto.ValorTotal <= 0 || decimal.Round(dto.ValorTotal, 2) != dto.ValorTotal)
             throw new BusinessException("Verifique el cliente, el vencimiento y el valor (máximo dos decimales).");

@@ -96,6 +96,36 @@ public class PagoServiceTests
         _repositorio.Verify(x => x.RegistrarAsync(It.IsAny<Pago>(), false, _usuarioId), Times.Once);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Registrar_ClavesEquivalentes_PersisteUnaClaveCanonica(bool total)
+    {
+        var key = Guid.NewGuid();
+        var canonical = key.ToString("D");
+        _repositorio.Setup(x => x.RegistrarAsync(It.IsAny<Pago>(), total, _usuarioId))
+            .ReturnsAsync((Pago p, bool esPagoTotal, Guid usuario) =>
+            {
+                Assert.Equal(canonical, p.ClaveIdempotencia);
+                p.SaldoAnterior = total ? p.Monto : 500000m;
+                p.SaldoPosterior = p.SaldoAnterior - p.Monto;
+                p.TipoMovimiento = total ? TipoMovimientoPago.PagoTotal : TipoMovimientoPago.Abono;
+                _repositorio.Setup(x => x.GetPorIdempotenciaAsync(_usuarioId, canonical)).ReturnsAsync(p);
+                return p;
+            });
+        var service = SUT();
+        Task<PagoResponseDto> Register(string value, decimal amount) => total
+            ? service.RegistrarPagoTotalAsync(_cobroId, Pago(amount), _usuarioId, value)
+            : service.RegistrarAbonoAsync(_cobroId, Pago(amount), _usuarioId, value);
+
+        var first = await Register(key.ToString("N"), 200000m);
+        var replay = await Register(key.ToString("B"), 200000m);
+        Assert.Equal(first.Id, replay.Id);
+        _repositorio.Verify(x => x.GetPorIdempotenciaAsync(_usuarioId, canonical), Times.Exactly(2));
+        await Assert.ThrowsAsync<ConflictException>(() => Register(key.ToString("P"), 100000m));
+        _repositorio.Verify(x => x.RegistrarAsync(It.IsAny<Pago>(), total, _usuarioId), Times.Once);
+    }
+
     [Fact]
     public async Task ClaveReutilizadaConMontoDistinto_GeneraConflicto()
     {

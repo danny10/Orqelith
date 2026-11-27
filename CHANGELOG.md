@@ -2,6 +2,9 @@
 
 ## Unreleased — Phase 4 hardening / Endurecimiento Fase 4
 
+- ORQ-AUD-001: normalize financial idempotency UUIDs to lowercase D format before lookup and persistence; reject empty UUIDs and inputs over 128 characters. Existing canonical keys remain compatible. Before rollout, check all target databases for noncanonical, empty or duplicate keys; stop on findings. No schema or historical data changes. / Normalización de UUID de idempotencia financiera antes de consultar y guardar; se rechazan UUID vacíos y entradas de más de 128 caracteres. Verificar claves existentes en cada base antes de desplegar, detenerse si hay hallazgos. Sin cambios de esquema ni datos históricos.
+- Regression tests cover equivalent UUID representations, conflicts with changed payload, persisted keys and single charge/payment/outbox event. Execution pending. / Pruebas de regresión de formatos equivalentes, conflictos por contenido distinto, persistencia y unicidad del cobro, pago y evento Outbox; ejecución pendiente.
+
 - ORQ-AUD-004: preserve full customer names up to 241 UTF-16 code units in charges; shared existing customer field limits and additive Cobros migration with guarded downgrade. / Se conserva el nombre completo de hasta 241 unidades UTF-16 en cobros; límites existentes compartidos y migración de Cobros con reversión protegida.
 - Added customer validation, charge creation and isolated SQL upgrade/downgrade regression tests. Execution and release acceptance pending. / Pruebas de validación, creación de cobros y migración/reversión SQL aislada añadidas; ejecución y aceptación pendientes.
 

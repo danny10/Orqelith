@@ -12,6 +12,7 @@ using OrqelithCobros.Modules.Pagos.Entities;
 using OrqelithCobros.Modules.Pagos.Mapper;
 using OrqelithCobros.Modules.Pagos.Repository;
 using OrqelithCommon.Exceptions;
+using OrqelithCommon.Security;
 
 namespace OrqelithCobros.Modules.Pagos.Services;
 
@@ -37,8 +38,7 @@ public sealed class PagoService : IPagoService
     {
         if (cobroId == Guid.Empty || usuarioId == Guid.Empty)
             throw new BusinessException("El cobro y el usuario son obligatorios.");
-        if (string.IsNullOrWhiteSpace(claveIdempotencia) || !Guid.TryParse(claveIdempotencia, out _))
-            throw new BusinessException("Idempotency-Key debe ser un UUID válido.");
+        claveIdempotencia = IdempotencyKey.Normalize(claveIdempotencia);
         if (dto.Monto <= 0 || dto.Monto > 9999999999999999.99m || decimal.Round(dto.Monto, 2) != dto.Monto)
             throw new BusinessException("El monto debe ser positivo y tener máximo dos decimales.");
         if (string.IsNullOrWhiteSpace(dto.MetodoPago) || dto.MetodoPago.Trim().Length > 30)
