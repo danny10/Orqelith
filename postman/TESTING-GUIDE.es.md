@@ -2,6 +2,10 @@
 
 Lee primero la [guía de ejecución](../docs/POSTMAN.es.md). Las etiquetas exactas de Postman se conservan. No ejecutar todos los grupos de forma consecutiva. El cuerpo completo, headers, pruebas y autorización están en el JSON importable. Las columnas de salida son capturas declaradas en scripts, no resultados observados.
 
+## Regresión adicional de idempotencia (ORQ-AUD-001)
+
+Solo en una organización y base de pruebas aisladas, ejecuta 04.01, 04.04 y 04.05 en el orden indicado (con sus precondiciones). Para probar otra representación del mismo UUID, duplica 04.05 y en la copia sustituye únicamente la cabecera `Idempotency-Key` por el valor actual de `abonoKey` sin guiones o entre llaves. No ejecutes 04.04 otra vez: su script genera una clave nueva. Conserva cuerpo, token, organización y usuario. Espera 200, el mismo `abonoId`, saldo sin cambio y un único movimiento. Para pago total, repite el procedimiento con 04.09 y una copia de 04.11 usando `pagoTotalKey` y `pagoTotalId`. Para UUID cero, usa una copia de la solicitud con la cabecera `00000000-0000-0000-0000-000000000000` y elimina de esa copia las aserciones de éxito: espera 400 y ausencia de cambios. No hagas estas pruebas contra datos originales. El JSON principal conserva 197 solicitudes; estos escenarios adicionales son manuales y no se acreditan como ejecutados en Postman. Si el resultado de una creación es incierto, conserva su clave y cuerpo; no vuelvas a ejecutar un script que regenere la clave.
+
 ## 00 · Disponibilidad
 
 | Request | HTTP / route | Input variables | Test assertions / captured values |

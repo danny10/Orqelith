@@ -2,6 +2,10 @@
 
 Read the [execution guide](../docs/POSTMAN.md) first. Exact Postman labels are preserved for navigation. Do not run all groups sequentially. Full bodies, headers, tests and authentication are in the importable JSON. Capture columns reflect script declarations, not observed outcomes.
 
+## Additional idempotency regression (ORQ-AUD-001)
+
+Only in an isolated test organization and database, run 04.01, 04.04 and 04.05 in order with their prerequisites. To test another representation of the same UUID, duplicate 04.05 and replace only its `Idempotency-Key` header with the current `abonoKey` value without hyphens or surrounded by braces. Do not rerun 04.04: its script generates a new key. Keep the body, token, organization and user unchanged. Expect 200, the same `abonoId`, unchanged balance and one movement. For full payment, follow the same procedure with 04.09 and a copy of 04.11 using `pagoTotalKey` and `pagoTotalId`. For the zero UUID, use a copy of the request with header `00000000-0000-0000-0000-000000000000` and remove its success assertions: expect 400 and no changes. Do not test against original data. The main JSON retains 197 requests; these additional scenarios are manual and have not been established as executed in Postman. If a creation result is uncertain, preserve the key and body; do not rerun a script that regenerates the key.
+
 ## 00 · Disponibilidad
 
 | Request | HTTP / route | Input variables | Test assertions / captured values |
