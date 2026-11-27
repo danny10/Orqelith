@@ -1,11 +1,16 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using System.Globalization;
 using Moq;
+using OrqelithCobros.Modules.Pagos.Controllers;
 using OrqelithCobros.Modules.Cobros.Entities;
 using OrqelithCobros.Modules.Pagos.Dto;
 using OrqelithCobros.Modules.Pagos.Entities;
 using OrqelithCobros.Modules.Pagos.Repository;
 using OrqelithCobros.Modules.Pagos.Services;
 using OrqelithCommon.Exceptions;
+using OrqelithCommon.Constants;
 using Xunit;
 
 namespace OrqelithCobros.Tests;
@@ -145,7 +150,7 @@ public class PagoServiceTests
     [Fact]
     public async Task ObtenerSaldo_CalculaTotalPagado()
     {
-        _repositorio.Setup(x => x.ObtenerCobroAutorizadoAsync(_cobroId, _usuarioId))
+        _repositorio.Setup(x => x.ObtenerCobroAutorizadoAsync(_cobroId, _usuarioId, CancellationToken.None))
             .ReturnsAsync(new Cobro
             {
                 Id = _cobroId,
@@ -155,5 +160,68 @@ public class PagoServiceTests
         var saldo = await SUT().ObtenerSaldoAsync(_cobroId, _usuarioId);
         Assert.Equal(200000m, saldo.TotalPagado);
         Assert.Equal(300000m, saldo.SaldoPendiente);
+    }
+
+    private PagosController ReadController(bool admin)
+    {
+        var identity = new ClaimsIdentity(new[] { new Claim(ClaimTypes.NameIdentifier, _usuarioId.ToString()) }, "Test");
+        if (admin)
+            identity.AddClaim(new Claim(ClaimTypes.Role, Roles.AdministradorEmpresa));
+        return new PagosController(SUT())
+        {
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext
+                {
+                    User = new ClaimsPrincipal(identity)
+                }
+            }
+        };
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Saldo_PropagatesReadCancellation(bool admin)
+    {
+        using var source = new CancellationTokenSource();
+        source.Cancel();
+        var cancellationToken = source.Token;
+        if (admin)
+            _repositorio.Setup(x => x.ObtenerCobroAutorizadoAsync(_cobroId, _usuarioId, true, cancellationToken)).ThrowsAsync(new OperationCanceledException(cancellationToken));
+        else
+            _repositorio.Setup(x => x.ObtenerCobroAutorizadoAsync(_cobroId, _usuarioId, cancellationToken)).ThrowsAsync(new OperationCanceledException(cancellationToken));
+        var controller = ReadController(admin);
+        var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => controller.Saldo(_cobroId, cancellationToken));
+        Assert.Equal(cancellationToken, error.CancellationToken);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Movimientos_PropagatesReadCancellation(bool admin)
+    {
+        using var source = new CancellationTokenSource();
+        source.Cancel();
+        var cancellationToken = source.Token;
+        var request = new MovimientosListRequestDto();
+        var cobro = new Cobro
+        {
+            Id = _cobroId,
+            UsuarioId = _usuarioId
+        };
+        if (admin)
+            _repositorio.Setup(x => x.ObtenerCobroAutorizadoAsync(_cobroId, _usuarioId, true, cancellationToken)).ReturnsAsync(cobro);
+        else
+            _repositorio.Setup(x => x.ObtenerCobroAutorizadoAsync(_cobroId, _usuarioId, cancellationToken)).ReturnsAsync(cobro);
+        _repositorio.Setup(x => x.ObtenerHistorialAsync(_cobroId, request, cancellationToken)).ThrowsAsync(new OperationCanceledException(cancellationToken));
+        var controller = ReadController(admin);
+        var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => controller.Movimientos(_cobroId, request, cancellationToken));
+        Assert.Equal(cancellationToken, error.CancellationToken);
+        if (admin)
+            _repositorio.Verify(x => x.ObtenerCobroAutorizadoAsync(_cobroId, _usuarioId, true, cancellationToken), Times.Once);
+        else
+            _repositorio.Verify(x => x.ObtenerCobroAutorizadoAsync(_cobroId, _usuarioId, cancellationToken), Times.Once);
+        _repositorio.Verify(x => x.ObtenerHistorialAsync(_cobroId, request, cancellationToken), Times.Once);
     }
 }

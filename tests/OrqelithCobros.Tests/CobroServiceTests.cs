@@ -1,8 +1,12 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Moq;
+using OrqelithCobros.Modules.Cobros.Controllers;
 using OrqelithCobros.Integrations;
 using OrqelithCobros.Modules.Cobros.Dto;
 using OrqelithCobros.Modules.Cobros.Entities;
@@ -10,6 +14,7 @@ using OrqelithCobros.Modules.Cobros.Repository;
 using OrqelithCobros.Modules.Cobros.Services;
 using OrqelithCommon.Contracts.Clientes;
 using OrqelithCommon.Exceptions;
+using OrqelithCommon.Constants;
 using OrqelithCommon.Security;
 using Xunit;
 
@@ -188,7 +193,7 @@ public class CobroServiceTests
     public async Task ConsultarCobroAjeno_NoDevuelveDatos()
     {
         var id = Guid.NewGuid();
-        _cobros.Setup(x => x.GetByIdAsync(id, _usuario)).ReturnsAsync((Cobro?)null);
+        _cobros.Setup(x => x.GetByIdAsync(id, _usuario, CancellationToken.None)).ReturnsAsync((Cobro?)null);
         await Assert.ThrowsAsync<NotFoundException>(() => SUT().GetByIdAsync(id, _usuario));
     }
 
@@ -196,18 +201,18 @@ public class CobroServiceTests
     public async Task ListarCobros_SeFiltraPorUsuarioEnRepositorio()
     {
         var personaId = Guid.NewGuid();
-        _cobros.Setup(x => x.GetByPersonaAsync(personaId, _usuario))
+        _cobros.Setup(x => x.GetByPersonaAsync(personaId, _usuario, CancellationToken.None))
             .ReturnsAsync(Array.Empty<Cobro>());
         var resultado = await SUT().GetByPersonaAsync(personaId, _usuario);
         Assert.Empty(resultado);
-        _cobros.Verify(x => x.GetByPersonaAsync(personaId, _usuario), Times.Once);
+        _cobros.Verify(x => x.GetByPersonaAsync(personaId, _usuario, CancellationToken.None), Times.Once);
     }
 
     [Fact]
     public async Task EditarCobroAjeno_NoPermiteModificar()
     {
         var id = Guid.NewGuid();
-        _cobros.Setup(x => x.GetByIdAsync(id, _usuario)).ReturnsAsync((Cobro?)null);
+        _cobros.Setup(x => x.GetByIdAsync(id, _usuario, CancellationToken.None)).ReturnsAsync((Cobro?)null);
         await Assert.ThrowsAsync<NotFoundException>(() => SUT().UpdateAsync(id,
             new UpdateCobroDto
             {
@@ -223,7 +228,7 @@ public class CobroServiceTests
     public async Task ActualizarCobroParcial_RechazaCambios()
     {
         var id = Guid.NewGuid();
-        _cobros.Setup(x => x.GetByIdAsync(id, _usuario)).ReturnsAsync(new Cobro
+        _cobros.Setup(x => x.GetByIdAsync(id, _usuario, CancellationToken.None)).ReturnsAsync(new Cobro
         {
             Id = id,
             UsuarioId = _usuario,
@@ -248,5 +253,55 @@ public class CobroServiceTests
         _clientes.Verify(x => x.GetPersonaAsync(It.IsAny<Guid>()), Times.Never);
         _cobros.Verify(x => x.SaveChangesAsync(), Times.Never);
         _idempotencia.Verify(x => x.AddAsync(It.IsAny<IdempotencyRecord>()), Times.Never);
+    }
+
+    private CobrosController ReadController(bool admin)
+    {
+        var identity = new ClaimsIdentity(new[] { new Claim(ClaimTypes.NameIdentifier, _usuario.ToString()) }, "Test");
+        if (admin)
+            identity.AddClaim(new Claim(ClaimTypes.Role, Roles.AdministradorEmpresa));
+        return new CobrosController(SUT())
+        {
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext
+                {
+                    User = new ClaimsPrincipal(identity)
+                }
+            }
+        };
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task GetById_PropagatesReadCancellation(bool admin)
+    {
+        using var source = new CancellationTokenSource();
+        source.Cancel();
+        var cancellationToken = source.Token;
+        var id = Guid.NewGuid();
+        if (admin)
+            _cobros.Setup(x => x.GetByIdAsync(id, _usuario, true, cancellationToken)).ThrowsAsync(new OperationCanceledException(cancellationToken));
+        else
+            _cobros.Setup(x => x.GetByIdAsync(id, _usuario, cancellationToken)).ThrowsAsync(new OperationCanceledException(cancellationToken));
+        var controller = ReadController(admin);
+        var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => controller.GetById(id, cancellationToken));
+        Assert.Equal(cancellationToken, error.CancellationToken);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task GetByPersona_PropagatesReadCancellation(bool admin)
+    {
+        using var source = new CancellationTokenSource();
+        source.Cancel();
+        var cancellationToken = source.Token;
+        var request = new CobrosListRequestDto();
+        _cobros.Setup(x => x.PageByPersonaAsync(request, _usuario, admin, cancellationToken)).ThrowsAsync(new OperationCanceledException(cancellationToken));
+        var controller = ReadController(admin);
+        var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => controller.GetByPersona(request, cancellationToken));
+        Assert.Equal(cancellationToken, error.CancellationToken);
     }
 }

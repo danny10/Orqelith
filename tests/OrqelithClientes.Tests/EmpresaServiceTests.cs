@@ -1,4 +1,8 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Moq;
+using OrqelithClientes.Modules.Empresas.Controllers;
 using OrqelithClientes.Modules.Empresas.Dto;
 using OrqelithClientes.Modules.Empresas.Entities;
 using OrqelithClientes.Modules.Empresas.Repository;
@@ -66,7 +70,7 @@ public class EmpresaServiceTests
     public async Task ConsultarEmpresaJuridicaAntigua_SinDetalle_SeMantieneVisible()
     {
         var id = Guid.NewGuid();
-        _repo.Setup(x => x.GetPersonaJuridicaAsync(id, _usuarioId)).ReturnsAsync(new Persona
+        _repo.Setup(x => x.GetPersonaJuridicaAsync(id, _usuarioId, CancellationToken.None)).ReturnsAsync(new Persona
         {
             Id = id,
             PropietarioUsuarioId = _usuarioId,
@@ -82,7 +86,7 @@ public class EmpresaServiceTests
     public async Task ActualizarEmpresaAnterior_SinDetalle_CreaElDetalle()
     {
         var id = Guid.NewGuid();
-        _repo.Setup(x => x.GetPersonaJuridicaAsync(id, _usuarioId)).ReturnsAsync(new Persona
+        _repo.Setup(x => x.GetPersonaJuridicaAsync(id, _usuarioId, CancellationToken.None)).ReturnsAsync(new Persona
         {
             Id = id,
             PropietarioUsuarioId = _usuarioId,
@@ -110,5 +114,99 @@ public class EmpresaServiceTests
         var service = new EmpresaService(_repo.Object, gate.Object);
         await Assert.ThrowsAsync<ConflictException>(() => service.CreateAsync(EmpresaValida(), _usuarioId));
         _repo.Verify(x => x.SaveChangesAsync(), Times.Never);
+    }
+
+    private EmpresasController ReadController(bool admin)
+    {
+        var identity = new ClaimsIdentity(new[] { new Claim(ClaimTypes.NameIdentifier, _usuarioId.ToString()) }, "Test");
+        if (admin)
+            identity.AddClaim(new Claim(Permissions.ClaimType, Permissions.ClientesRead));
+        return new EmpresasController(SUT())
+        {
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext
+                {
+                    User = new ClaimsPrincipal(identity)
+                }
+            }
+        };
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task GetById_PropagatesReadCancellation(bool admin)
+    {
+        using var source = new CancellationTokenSource();
+        source.Cancel();
+        var cancellationToken = source.Token;
+        var id = Guid.NewGuid();
+        if (admin)
+            _repo.Setup(x => x.GetPersonaJuridicaAsync(id, _usuarioId, true, cancellationToken)).ThrowsAsync(new OperationCanceledException(cancellationToken));
+        else
+            _repo.Setup(x => x.GetPersonaJuridicaAsync(id, _usuarioId, cancellationToken)).ThrowsAsync(new OperationCanceledException(cancellationToken));
+        var controller = ReadController(admin);
+        var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => controller.GetById(id, cancellationToken));
+        Assert.Equal(cancellationToken, error.CancellationToken);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task List_PropagatesReadCancellation(bool admin)
+    {
+        using var source = new CancellationTokenSource();
+        source.Cancel();
+        var cancellationToken = source.Token;
+        var request = new EmpresasListRequestDto();
+        _repo.Setup(x => x.PagePersonasJuridicasAsync(request, _usuarioId, admin, cancellationToken)).ThrowsAsync(new OperationCanceledException(cancellationToken));
+        var controller = ReadController(admin);
+        var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => controller.List(request, cancellationToken));
+        Assert.Equal(cancellationToken, error.CancellationToken);
+    }
+
+    [Fact]
+    public async Task Page_PropagatesCancellationToCompanyDetails()
+    {
+        using var source = new CancellationTokenSource();
+        var cancellationToken = source.Token;
+        var request = new EmpresasListRequestDto();
+        var persona = new Persona
+        {
+            Id = Guid.NewGuid()
+        };
+        _repo.Setup(x => x.PagePersonasJuridicasAsync(request, _usuarioId, true, cancellationToken))
+            .ReturnsAsync((1, (IReadOnlyList<Persona>)new[] { persona }));
+        _repo.Setup(x => x.ListDetallesAsync(It.Is<IReadOnlyList<Guid>>(ids => ids.Count == 1 && ids[0] == persona.Id), _usuarioId, true, cancellationToken))
+            .ThrowsAsync(new OperationCanceledException(cancellationToken));
+        var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => ReadController(true).List(request, cancellationToken));
+        Assert.Equal(cancellationToken, error.CancellationToken);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task GetById_PropagatesCancellationToCompanyDetails(bool admin)
+    {
+        using var source = new CancellationTokenSource();
+        var cancellationToken = source.Token;
+        var id = Guid.NewGuid();
+        var persona = new Persona
+        {
+            Id = id
+        };
+        if (admin)
+        {
+            _repo.Setup(x => x.GetPersonaJuridicaAsync(id, _usuarioId, true, cancellationToken)).ReturnsAsync(persona);
+            _repo.Setup(x => x.GetDetalleAsync(id, _usuarioId, true, cancellationToken)).ThrowsAsync(new OperationCanceledException(cancellationToken));
+        }
+        else
+        {
+            _repo.Setup(x => x.GetPersonaJuridicaAsync(id, _usuarioId, cancellationToken)).ReturnsAsync(persona);
+            _repo.Setup(x => x.GetDetalleAsync(id, _usuarioId, cancellationToken)).ThrowsAsync(new OperationCanceledException(cancellationToken));
+        }
+        var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => ReadController(admin).GetById(id, cancellationToken));
+        Assert.Equal(cancellationToken, error.CancellationToken);
     }
 }

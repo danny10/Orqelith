@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -48,51 +49,51 @@ public sealed class EmpresaService : IEmpresaService
         return EmpresaMapper.ToResponse(persona, empresa);
     }
 
-    public Task<EmpresaResponseDto> GetByIdAsync(Guid id, Guid propietarioUsuarioId) =>
-        GetByIdAsync(id, propietarioUsuarioId, false);
+    public Task<EmpresaResponseDto> GetByIdAsync(Guid id, Guid propietarioUsuarioId, CancellationToken cancellationToken = default) =>
+        GetByIdAsync(id, propietarioUsuarioId, false, cancellationToken);
 
-    public async Task<EmpresaResponseDto> GetByIdAsync(Guid id, Guid propietarioUsuarioId, bool esAdministrador)
+    public async Task<EmpresaResponseDto> GetByIdAsync(Guid id, Guid propietarioUsuarioId, bool esAdministrador, CancellationToken cancellationToken = default)
     {
         var persona = (esAdministrador
-            ? await _repository.GetPersonaJuridicaAsync(id, propietarioUsuarioId, true)
-            : await _repository.GetPersonaJuridicaAsync(id, propietarioUsuarioId))
+            ? await _repository.GetPersonaJuridicaAsync(id, propietarioUsuarioId, true, cancellationToken)
+            : await _repository.GetPersonaJuridicaAsync(id, propietarioUsuarioId, cancellationToken))
             ?? throw new NotFoundException("Empresa no encontrada.");
         var detalle = esAdministrador
-            ? await _repository.GetDetalleAsync(id, propietarioUsuarioId, true)
-            : await _repository.GetDetalleAsync(id, propietarioUsuarioId);
+            ? await _repository.GetDetalleAsync(id, propietarioUsuarioId, true, cancellationToken)
+            : await _repository.GetDetalleAsync(id, propietarioUsuarioId, cancellationToken);
         return EmpresaMapper.ToResponse(persona, detalle);
     }
 
-    public Task<IReadOnlyList<EmpresaResponseDto>> ListAsync(Guid propietarioUsuarioId) =>
-        ListAsync(propietarioUsuarioId, false);
+    public Task<IReadOnlyList<EmpresaResponseDto>> ListAsync(Guid propietarioUsuarioId, CancellationToken cancellationToken = default) =>
+        ListAsync(propietarioUsuarioId, false, cancellationToken);
 
-    public async Task<IReadOnlyList<EmpresaResponseDto>> ListAsync(Guid propietarioUsuarioId, bool esAdministrador)
+    public async Task<IReadOnlyList<EmpresaResponseDto>> ListAsync(Guid propietarioUsuarioId, bool esAdministrador, CancellationToken cancellationToken = default)
     {
         // Incluye personas jurídicas previas aunque no tengan aún fila en Empresa.
         var personas = esAdministrador
-            ? await _repository.ListPersonasJuridicasAsync(propietarioUsuarioId, true)
-            : await _repository.ListPersonasJuridicasAsync(propietarioUsuarioId);
+            ? await _repository.ListPersonasJuridicasAsync(propietarioUsuarioId, true, cancellationToken)
+            : await _repository.ListPersonasJuridicasAsync(propietarioUsuarioId, cancellationToken);
         if (personas.Count == 0)
             return Array.Empty<EmpresaResponseDto>();
         var ids = personas.Select(p => p.Id).ToArray();
         var detalles = (esAdministrador
-            ? await _repository.ListDetallesAsync(ids, propietarioUsuarioId, true)
-            : await _repository.ListDetallesAsync(ids, propietarioUsuarioId)).ToDictionary(e => e.PersonaId);
+            ? await _repository.ListDetallesAsync(ids, propietarioUsuarioId, true, cancellationToken)
+            : await _repository.ListDetallesAsync(ids, propietarioUsuarioId, cancellationToken)).ToDictionary(e => e.PersonaId);
         return personas.Select(p => EmpresaMapper.ToResponse(
             p, detalles.TryGetValue(p.Id, out var d) ? d : null)).ToList();
     }
 
     public async Task<OrqelithCommon.Dto.PagedResponseDto<EmpresaResponseDto>> PageAsync(
-        EmpresasListRequestDto request, Guid propietarioUsuarioId, bool esAdministrador)
+        EmpresasListRequestDto request, Guid propietarioUsuarioId, bool esAdministrador, CancellationToken cancellationToken = default)
     {
         OrqelithCommon.Dto.PageBounds.Validate(request.Pagina, request.TamanoPagina);
         var (total, personas) = await _repository.PagePersonasJuridicasAsync(
-            request, propietarioUsuarioId, esAdministrador);
+            request, propietarioUsuarioId, esAdministrador, cancellationToken);
         if (personas.Count == 0)
             return OrqelithCommon.Dto.PagedResponseDto<EmpresaResponseDto>.Create(request.Pagina, request.TamanoPagina,
                 total, Array.Empty<EmpresaResponseDto>());
         var ids = personas.Select(p => p.Id).ToArray();
-        var details = (await _repository.ListDetallesAsync(ids, propietarioUsuarioId, esAdministrador))
+        var details = (await _repository.ListDetallesAsync(ids, propietarioUsuarioId, esAdministrador, cancellationToken))
             .ToDictionary(e => e.PersonaId);
         return OrqelithCommon.Dto.PagedResponseDto<EmpresaResponseDto>.Create(request.Pagina, request.TamanoPagina,
             total, personas.Select(p => EmpresaMapper.ToResponse(p,

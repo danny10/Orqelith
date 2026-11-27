@@ -381,4 +381,27 @@ public class SqlServerIntegrationTests
             return true;
         });
     }
+
+    [SqlServerFact]
+    [Trait("Category", "SqlServer")]
+    public async Task ConsultasCanceladas_NoImpidenConsultarElCobroDespues()
+    {
+        await EnBaseTemporalAsync(async options =>
+        {
+            var (id, owner) = await CrearCobroAsync(options, 200m);
+            await using var db = new CobrosDbContext(options, TenantTestScope.Default);
+            var cobros = new CobroRepository(db);
+            var pagos = new PagoRepository(db);
+            using var canceled = new CancellationTokenSource();
+            canceled.Cancel();
+            var token = canceled.Token;
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cobros.GetByIdAsync(id, owner, token));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cobros.PageByPersonaAsync(new CobrosListRequestDto(), owner, false, token));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pagos.ObtenerCobroAutorizadoAsync(id, owner, token));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pagos.ObtenerHistorialAsync(id, new MovimientosListRequestDto(), token));
+            Assert.NotNull(await cobros.GetByIdAsync(id, owner));
+            Assert.Equal(200m, (await pagos.ObtenerCobroAutorizadoAsync(id, owner)).SaldoPendiente);
+            return true;
+        });
+    }
 }

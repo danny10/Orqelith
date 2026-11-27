@@ -1,4 +1,8 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Moq;
+using OrqelithClientes.Modules.Personas.Controllers;
 using OrqelithClientes.Modules.Personas.Dto;
 using OrqelithClientes.Modules.Personas.Entities;
 using OrqelithClientes.Modules.Personas.Repository;
@@ -83,7 +87,7 @@ public class PersonaServiceTests
             Nombres = "Ana",
             Apellidos = "López"
         };
-        _repo.Setup(x => x.GetByIdAsync(actual.Id, _usuarioId)).ReturnsAsync(actual);
+        _repo.Setup(x => x.GetByIdAsync(actual.Id, _usuarioId, CancellationToken.None)).ReturnsAsync(actual);
         var dto = new UpdatePersonaDto
         {
             Nombres = "Ana",
@@ -107,7 +111,7 @@ public class PersonaServiceTests
             Nombres = "Ana",
             Apellidos = "López"
         };
-        _repo.Setup(x => x.GetByIdAsync(actual.Id, _usuarioId)).ReturnsAsync(actual);
+        _repo.Setup(x => x.GetByIdAsync(actual.Id, _usuarioId, CancellationToken.None)).ReturnsAsync(actual);
         var dto = new UpdatePersonaDto
         {
             Nombres = "Laura",
@@ -128,5 +132,55 @@ public class PersonaServiceTests
         var service = new PersonaService(_repo.Object, gate.Object);
         await Assert.ThrowsAsync<ConflictException>(() => service.CreateAsync(Natural(), _usuarioId));
         _repo.Verify(x => x.SaveChangesAsync(), Times.Never);
+    }
+
+    private PersonasController ReadController(bool admin)
+    {
+        var identity = new ClaimsIdentity(new[] { new Claim(ClaimTypes.NameIdentifier, _usuarioId.ToString()) }, "Test");
+        if (admin)
+            identity.AddClaim(new Claim(Permissions.ClaimType, Permissions.ClientesRead));
+        return new PersonasController(SUT())
+        {
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext
+                {
+                    User = new ClaimsPrincipal(identity)
+                }
+            }
+        };
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task GetById_PropagatesReadCancellation(bool admin)
+    {
+        using var source = new CancellationTokenSource();
+        source.Cancel();
+        var cancellationToken = source.Token;
+        var id = Guid.NewGuid();
+        if (admin)
+            _repo.Setup(x => x.GetByIdAsync(id, _usuarioId, true, cancellationToken)).ThrowsAsync(new OperationCanceledException(cancellationToken));
+        else
+            _repo.Setup(x => x.GetByIdAsync(id, _usuarioId, cancellationToken)).ThrowsAsync(new OperationCanceledException(cancellationToken));
+        var controller = ReadController(admin);
+        var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => controller.GetById(id, cancellationToken));
+        Assert.Equal(cancellationToken, error.CancellationToken);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task List_PropagatesReadCancellation(bool admin)
+    {
+        using var source = new CancellationTokenSource();
+        source.Cancel();
+        var cancellationToken = source.Token;
+        var request = new PersonasListRequestDto();
+        _repo.Setup(x => x.PageAsync(request, _usuarioId, admin, cancellationToken)).ThrowsAsync(new OperationCanceledException(cancellationToken));
+        var controller = ReadController(admin);
+        var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => controller.List(request, cancellationToken));
+        Assert.Equal(cancellationToken, error.CancellationToken);
     }
 }

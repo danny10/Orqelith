@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -34,15 +35,15 @@ public sealed class PersonasController : ControllerBase
 
     [HttpGet("{id:guid}")]
     [Authorize(Policy = Permissions.ClientesRead)]
-    public async Task<ActionResult<ApiResponseDto<PersonaResponseDto>>> GetById(Guid id) =>
-        Ok(ApiResponseDto<PersonaResponseDto>.Ok(await _service.GetByIdAsync(id, User.RequiredUserId(), User.HasPermission(Permissions.ClientesRead))));
+    public async Task<ActionResult<ApiResponseDto<PersonaResponseDto>>> GetById(Guid id, CancellationToken cancellationToken) =>
+        Ok(ApiResponseDto<PersonaResponseDto>.Ok(await _service.GetByIdAsync(id, User.RequiredUserId(), User.HasPermission(Permissions.ClientesRead), cancellationToken)));
 
     [HttpPost("listar")]
     [Authorize(Policy = Permissions.ClientesRead)]
     public async Task<ActionResult<ApiResponseDto<PagedResponseDto<PersonaResponseDto>>>> List(
-        [FromBody] PersonasListRequestDto request) =>
+        [FromBody] PersonasListRequestDto request, CancellationToken cancellationToken) =>
         Ok(ApiResponseDto<PagedResponseDto<PersonaResponseDto>>.Ok(await _service.PageAsync(
-            request, User.RequiredUserId(), User.HasPermission(Permissions.ClientesRead))));
+            request, User.RequiredUserId(), User.HasPermission(Permissions.ClientesRead), cancellationToken)));
 
     [HttpPut("{id:guid}")]
     [OrqelithCommon.Realtime.NotifyTenantChange("persona", "updated", "id")]

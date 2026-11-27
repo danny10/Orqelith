@@ -111,6 +111,15 @@ public sealed class ClientesOwnershipSqlTests
             await using var query = new ClientesDbContext(opts, TenantTestScope.Default);
             var persons = new PersonaRepository(query);
             var companies = new EmpresaRepository(query);
+            using var canceled = new CancellationTokenSource();
+            canceled.Cancel();
+            var token = canceled.Token;
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => persons.GetByIdAsync(natural.Id, owner, token));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => persons.PageAsync(new PersonasListRequestDto(), owner, false, token));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => companies.GetPersonaJuridicaAsync(company.Id, owner, token));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => companies.GetDetalleAsync(company.Id, owner, token));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => companies.PagePersonasJuridicasAsync(new EmpresasListRequestDto(), owner, false, token));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => companies.ListDetallesAsync(new[] { company.Id }, owner, false, token));
             Assert.Null(await persons.GetByIdAsync(natural.Id, stranger));
             Assert.Null(await persons.GetByIdAsync(legacy.Id, stranger));
             Assert.Null(await persons.GetByIdAsync(legacy.Id, owner));

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using OrqelithClientes.Core;
@@ -21,32 +22,32 @@ public sealed class EmpresaRepository : IEmpresaRepository
         _db.Personas.AsNoTracking().AnyAsync(p => p.PropietarioUsuarioId == propietarioUsuarioId &&
             p.TipoDocumento == tipoDocumento && p.NumeroDocumento == numeroDocumento);
 
-    public Task<Persona?> GetPersonaJuridicaAsync(Guid personaId, Guid propietarioUsuarioId) =>
-        GetPersonaJuridicaAsync(personaId, propietarioUsuarioId, false);
+    public Task<Persona?> GetPersonaJuridicaAsync(Guid personaId, Guid propietarioUsuarioId, CancellationToken cancellationToken = default) =>
+        GetPersonaJuridicaAsync(personaId, propietarioUsuarioId, false, cancellationToken);
 
-    public Task<Persona?> GetPersonaJuridicaAsync(Guid personaId, Guid propietarioUsuarioId, bool esAdministrador) =>
+    public Task<Persona?> GetPersonaJuridicaAsync(Guid personaId, Guid propietarioUsuarioId, bool esAdministrador, CancellationToken cancellationToken = default) =>
         _db.Personas.FirstOrDefaultAsync(p => p.Id == personaId &&
             (esAdministrador || p.PropietarioUsuarioId == propietarioUsuarioId) &&
-            p.TipoPersona == TipoPersona.Juridica);
+            p.TipoPersona == TipoPersona.Juridica, cancellationToken);
 
-    public Task<Empresa?> GetDetalleAsync(Guid personaId, Guid propietarioUsuarioId) =>
-        GetDetalleAsync(personaId, propietarioUsuarioId, false);
+    public Task<Empresa?> GetDetalleAsync(Guid personaId, Guid propietarioUsuarioId, CancellationToken cancellationToken = default) =>
+        GetDetalleAsync(personaId, propietarioUsuarioId, false, cancellationToken);
 
-    public Task<Empresa?> GetDetalleAsync(Guid personaId, Guid propietarioUsuarioId, bool esAdministrador) =>
+    public Task<Empresa?> GetDetalleAsync(Guid personaId, Guid propietarioUsuarioId, bool esAdministrador, CancellationToken cancellationToken = default) =>
         _db.Empresas.FirstOrDefaultAsync(e => e.PersonaId == personaId &&
-            (esAdministrador || e.Persona.PropietarioUsuarioId == propietarioUsuarioId));
+            (esAdministrador || e.Persona.PropietarioUsuarioId == propietarioUsuarioId), cancellationToken);
 
-    public Task<IReadOnlyList<Persona>> ListPersonasJuridicasAsync(Guid propietarioUsuarioId) =>
-        ListPersonasJuridicasAsync(propietarioUsuarioId, false);
+    public Task<IReadOnlyList<Persona>> ListPersonasJuridicasAsync(Guid propietarioUsuarioId, CancellationToken cancellationToken = default) =>
+        ListPersonasJuridicasAsync(propietarioUsuarioId, false, cancellationToken);
 
-    public async Task<IReadOnlyList<Persona>> ListPersonasJuridicasAsync(Guid propietarioUsuarioId, bool esAdministrador) =>
+    public async Task<IReadOnlyList<Persona>> ListPersonasJuridicasAsync(Guid propietarioUsuarioId, bool esAdministrador, CancellationToken cancellationToken = default) =>
         await _db.Personas.AsNoTracking()
             .Where(p => (esAdministrador || p.PropietarioUsuarioId == propietarioUsuarioId) &&
                 p.TipoPersona == TipoPersona.Juridica)
-            .OrderByDescending(p => p.FechaCreacionUtc).Take(100).ToListAsync();
+            .OrderByDescending(p => p.FechaCreacionUtc).Take(100).ToListAsync(cancellationToken);
 
     public async Task<(int Total, IReadOnlyList<Persona> Registros)> PagePersonasJuridicasAsync(
-        EmpresasListRequestDto request, Guid propietarioUsuarioId, bool esAdministrador)
+        EmpresasListRequestDto request, Guid propietarioUsuarioId, bool esAdministrador, CancellationToken cancellationToken = default)
     {
         var (campo, asc) = ListRules.Validate(request, "fechacreacionutc",
             "fechaCreacionUtc", "razonSocial", "numeroDocumento", "email", "activo");
@@ -67,7 +68,7 @@ public sealed class EmpresaRepository : IEmpresaRepository
             query = query.Where(p => p.TipoDocumento == tipoDoc);
         if (email is not null)
             query = query.Where(p => p.Email.Contains(email));
-        var total = await query.CountAsync();
+        var total = await query.CountAsync(cancellationToken);
         var ordered = campo switch
         {
             "razonsocial" => asc ? query.OrderBy(p => p.RazonSocial) : query.OrderByDescending(p => p.RazonSocial),
@@ -77,20 +78,20 @@ public sealed class EmpresaRepository : IEmpresaRepository
             _ => asc ? query.OrderBy(p => p.FechaCreacionUtc) : query.OrderByDescending(p => p.FechaCreacionUtc)
         };
         var items = await (asc ? ordered.ThenBy(p => p.Id) : ordered.ThenByDescending(p => p.Id))
-            .Skip((request.Pagina - 1) * request.TamanoPagina).Take(request.TamanoPagina).ToListAsync();
+            .Skip((request.Pagina - 1) * request.TamanoPagina).Take(request.TamanoPagina).ToListAsync(cancellationToken);
         return (total, items);
     }
 
-    public Task<IReadOnlyList<Empresa>> ListDetallesAsync(IReadOnlyList<Guid> personaIds, Guid propietarioUsuarioId) =>
-        ListDetallesAsync(personaIds, propietarioUsuarioId, false);
+    public Task<IReadOnlyList<Empresa>> ListDetallesAsync(IReadOnlyList<Guid> personaIds, Guid propietarioUsuarioId, CancellationToken cancellationToken = default) =>
+        ListDetallesAsync(personaIds, propietarioUsuarioId, false, cancellationToken);
 
-    public async Task<IReadOnlyList<Empresa>> ListDetallesAsync(IReadOnlyList<Guid> personaIds, Guid propietarioUsuarioId, bool esAdministrador)
+    public async Task<IReadOnlyList<Empresa>> ListDetallesAsync(IReadOnlyList<Guid> personaIds, Guid propietarioUsuarioId, bool esAdministrador, CancellationToken cancellationToken = default)
     {
         var ids = personaIds.ToArray();
         return await _db.Empresas.AsNoTracking()
             .Where(e => ids.Contains(e.PersonaId) &&
                 (esAdministrador || e.Persona.PropietarioUsuarioId == propietarioUsuarioId))
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
     }
 
     public void AddEmpresaNueva(Persona persona, Empresa empresa)
