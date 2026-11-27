@@ -19,28 +19,38 @@ public sealed class NotifyTenantChangeAttribute : Attribute, IAsyncActionFilter
     private readonly string _action;
     private readonly string? _routeId;
     public NotifyTenantChangeAttribute(string resource, string action, string? routeId = null)
-    { _resource = resource; _action = action; _routeId = routeId; }
+    {
+        _resource = resource;
+        _action = action;
+        _routeId = routeId;
+    }
 
     public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
         var executed = await next();
         if (executed.Canceled || executed.Exception is not null ||
-            executed.Result is not ObjectResult and not NoContentResult) return;
-        if (executed.Result is ObjectResult obj && (obj.StatusCode ?? 200) >= 400) return;
-        if (executed.Result is StatusCodeResult status && status.StatusCode >= 400) return;
+            executed.Result is not ObjectResult and not NoContentResult)
+            return;
+        if (executed.Result is ObjectResult obj && (obj.StatusCode ?? 200) >= 400)
+            return;
+        if (executed.Result is StatusCodeResult status && status.StatusCode >= 400)
+            return;
         if (!Guid.TryParse(context.HttpContext.User.FindFirst("org_id")?.Value, out var orgId) ||
-            orgId == Guid.Empty) return;
+            orgId == Guid.Empty)
+            return;
         Guid resourceId;
         if (_routeId is not null)
         {
-            if (!Guid.TryParse(context.RouteData.Values[_routeId]?.ToString(), out resourceId)) return;
+            if (!Guid.TryParse(context.RouteData.Values[_routeId]?.ToString(), out resourceId))
+                return;
         }
         else
         {
             var response = (executed.Result as ObjectResult)?.Value;
             var data = response?.GetType().GetProperty("Data")?.GetValue(response);
             var id = data?.GetType().GetProperty("Id")?.GetValue(data);
-            if (id is not Guid guid || guid == Guid.Empty) return;
+            if (id is not Guid guid || guid == Guid.Empty)
+                return;
             resourceId = guid;
         }
         try

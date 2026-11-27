@@ -38,3 +38,8 @@ Configure `Services:ClientesBaseUrl` for Cobros to `http://localhost:5102/` **on
 ## CI and containers
 
 `.github/workflows/ci.yml` restores dependencies, builds Release and runs non-SQL xUnit tests. [Docker Compose](DOCKER.md) provides an optional, independent SQL Server container. The Cobros-to-Clientes internal HTTP exception is limited to an explicitly enabled development-only Docker environment; production still requires HTTPS. Container execution has not been validated here. Migrations remain manual.
+
+
+## Approved formatting
+
+C#: four spaces, recommended 120 characters; `.editorconfig` and `dotnet format whitespace` excluding migrations, snapshots and generated source. Do not apply `dotnet format style` indiscriminately. Angular: [Frontend](FRONTEND.md) configuration and `npm.cmd run format:check`. Preserve `package-lock.json` and dependencies during formatting. Review differences and use separate format commits; do not rely solely on `git diff -w`. Format-on-save, hooks and CI gates pending. Do not regenerate keys, migrations or MFA to start an existing installation.

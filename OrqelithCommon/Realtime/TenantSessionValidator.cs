@@ -15,7 +15,8 @@ internal sealed class TenantSessionValidator
 
     public async Task<bool> IsActiveAsync(string token, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(token)) return false;
+        if (string.IsNullOrWhiteSpace(token))
+            return false;
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, "api/auth/session/validate");

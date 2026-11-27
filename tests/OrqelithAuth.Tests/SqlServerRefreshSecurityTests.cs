@@ -61,15 +61,23 @@ public class SqlServerRefreshSecurityTests
             {
                 db.Users.Add(new Usuario
                 {
-                    Id = userId, UserName = "test@local.example", NormalizedUserName = "TEST@LOCAL.EXAMPLE",
-                    Email = "test@local.example", NormalizedEmail = "TEST@LOCAL.EXAMPLE",
-                    NombreCompleto = "Prueba Auth", Activo = true
+                    Id = userId,
+                    UserName = "test@local.example",
+                    NormalizedUserName = "TEST@LOCAL.EXAMPLE",
+                    Email = "test@local.example",
+                    NormalizedEmail = "TEST@LOCAL.EXAMPLE",
+                    NombreCompleto = "Prueba Auth",
+                    Activo = true
                 });
                 db.RefreshTokens.Add(new RefreshToken
                 {
-                    Id = tokenId, UsuarioId = userId, SesionId = sesionId, TokenHash = tokenHash,
+                    Id = tokenId,
+                    UsuarioId = userId,
+                    SesionId = sesionId,
+                    TokenHash = tokenHash,
                     ExpiraUtc = DateTimeOffset.UtcNow.AddHours(8),
-                    InicioSesionUtc = DateTimeOffset.UtcNow, UltimaActividadUtc = DateTimeOffset.UtcNow
+                    InicioSesionUtc = DateTimeOffset.UtcNow,
+                    UltimaActividadUtc = DateTimeOffset.UtcNow
                 });
                 await db.SaveChangesAsync();
             }
@@ -80,10 +88,12 @@ public class SqlServerRefreshSecurityTests
                 var repo = new RefreshTokenRepository(db);
                 return await repo.TryRotateAsync(tokenId, new RefreshToken
                 {
-                    UsuarioId = userId, SesionId = sesionId,
+                    UsuarioId = userId,
+                    SesionId = sesionId,
                     TokenHash = Guid.NewGuid().ToString("N").PadRight(64, 'B'),
                     ExpiraUtc = DateTimeOffset.UtcNow.AddHours(8),
-                    InicioSesionUtc = DateTimeOffset.UtcNow, UltimaActividadUtc = DateTimeOffset.UtcNow
+                    InicioSesionUtc = DateTimeOffset.UtcNow,
+                    UltimaActividadUtc = DateTimeOffset.UtcNow
                 });
             }
             var successes = await Task.WhenAll(RotarAsync(), RotarAsync());
@@ -114,22 +124,47 @@ public class SqlServerRefreshSecurityTests
         csb.InitialCatalog = "OrqelithAuthTests_" + Guid.NewGuid().ToString("N");
         csb.ApplicationName = "Orqelith_Auth_RefreshDelivery_xUnit";
         var options = new DbContextOptionsBuilder<AuthDbContext>().UseSqlServer(csb.ConnectionString).Options;
-        var userId = Guid.NewGuid(); var sid = Guid.NewGuid(); var ctx = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        var sid = Guid.NewGuid();
+        var ctx = Guid.NewGuid();
         var now = DateTimeOffset.UtcNow;
         var original = JwtFunctions.NewRefreshToken();
         var attempt = new BrowserRefreshAttempt(Guid.NewGuid().ToString("N"), Guid.NewGuid().ToString("N"),
             Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)));
-        var jwt = new JwtFunctions(Options.Create(new JwtOptions { Key = new string('k', 48), Issuer = "test", Audience = "test" }));
-        await using (var setup = new AuthDbContext(options)) await setup.Database.EnsureCreatedAsync();
+        var jwt = new JwtFunctions(Options.Create(new JwtOptions
+        {
+            Key = new string('k', 48),
+            Issuer = "test",
+            Audience = "test"
+        }));
+        await using (var setup = new AuthDbContext(options))
+            await setup.Database.EnsureCreatedAsync();
         try
         {
             await using (var db = new AuthDbContext(options))
             {
-                db.Users.Add(new Usuario { Id = userId, UserName = "refresh@example.test", NormalizedUserName = "REFRESH@EXAMPLE.TEST",
-                    Email = "refresh@example.test", NormalizedEmail = "REFRESH@EXAMPLE.TEST", NombreCompleto = "Refresh Test", Activo = true, TwoFactorEnabled = true });
-                db.RefreshTokens.Add(new RefreshToken { UsuarioId = userId, SesionId = sid, ContextoId = ctx,
-                    TokenHash = JwtFunctions.Hash(original), InicioSesionUtc = now.AddMinutes(-5), UltimaActividadUtc = now.AddMinutes(-1),
-                    MfaVerificadaUtc = DateTimeOffset.FromUnixTimeSeconds(now.ToUnixTimeSeconds()), ExpiraUtc = now.AddMinutes(475) });
+                db.Users.Add(new Usuario
+                {
+                    Id = userId,
+                    UserName = "refresh@example.test",
+                    NormalizedUserName = "REFRESH@EXAMPLE.TEST",
+                    Email = "refresh@example.test",
+                    NormalizedEmail = "REFRESH@EXAMPLE.TEST",
+                    NombreCompleto = "Refresh Test",
+                    Activo = true,
+                    TwoFactorEnabled = true
+                });
+                db.RefreshTokens.Add(new RefreshToken
+                {
+                    UsuarioId = userId,
+                    SesionId = sid,
+                    ContextoId = ctx,
+                    TokenHash = JwtFunctions.Hash(original),
+                    InicioSesionUtc = now.AddMinutes(-5),
+                    UltimaActividadUtc = now.AddMinutes(-1),
+                    MfaVerificadaUtc = DateTimeOffset.FromUnixTimeSeconds(now.ToUnixTimeSeconds()),
+                    ExpiraUtc = now.AddMinutes(475)
+                });
                 await db.SaveChangesAsync();
             }
             async Task<AuthResponseDto> Refresh(BrowserRefreshAttempt? proof)
@@ -139,7 +174,11 @@ public class SqlServerRefreshSecurityTests
                 manager.Setup(x => x.IsInRoleAsync(It.IsAny<Usuario>(), global::OrqelithCommon.Constants.Roles.AdministradorGlobal)).ReturnsAsync(true);
                 manager.Setup(x => x.GetRolesAsync(It.IsAny<Usuario>())).ReturnsAsync(new List<string> { global::OrqelithCommon.Constants.Roles.AdministradorGlobal });
                 var auth = new AuthService(manager.Object, Mock.Of<IUsuarioRepository>(), new RefreshTokenRepository(db), jwt, db);
-                return await auth.RefreshAsync(new RefreshTokenDto { RefreshToken = original, BrowserAttempt = proof });
+                return await auth.RefreshAsync(new RefreshTokenDto
+                {
+                    RefreshToken = original,
+                    BrowserAttempt = proof
+                });
             }
             // Both independent requests present the same original cookie and operation id.
             // The second must recover the existing successor, not create another session/token.

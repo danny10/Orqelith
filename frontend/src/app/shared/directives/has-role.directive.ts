@@ -1,4 +1,12 @@
-import { Directive, TemplateRef, ViewContainerRef, computed, effect, inject, input } from '@angular/core';
+import {
+  Directive,
+  TemplateRef,
+  ViewContainerRef,
+  computed,
+  effect,
+  inject,
+  input,
+} from '@angular/core';
 import { SessionStore } from '../../core/auth/session.store';
 
 @Directive({ selector: '[appHasRole]', standalone: true })
@@ -10,7 +18,7 @@ export class HasRoleDirective {
   private readonly visible = computed(() => {
     const requirement = this.appHasRole();
     const roles = typeof requirement === 'string' ? [requirement] : requirement;
-    return roles.some(role => this.session.roles().includes(role));
+    return roles.some((role) => this.session.roles().includes(role));
   });
   constructor() {
     effect(() => {

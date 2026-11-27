@@ -16,7 +16,11 @@ internal sealed class TenantSessionRevocationMonitor : BackgroundService
 
     public TenantSessionRevocationMonitor(TenantConnectionRegistry registry,
         TenantSessionValidator validator, ILogger<TenantSessionRevocationMonitor> logger)
-    { _registry = registry; _validator = validator; _logger = logger; }
+    {
+        _registry = registry;
+        _validator = validator;
+        _logger = logger;
+    }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -27,11 +31,17 @@ internal sealed class TenantSessionRevocationMonitor : BackgroundService
             {
                 // Bounded parallelism prevents one slow Auth response from blocking every socket.
                 await Parallel.ForEachAsync(_registry.Snapshot(),
-                    new ParallelOptions { MaxDegreeOfParallelism = 8, CancellationToken = stoppingToken },
+                    new ParallelOptions
+                    {
+                        MaxDegreeOfParallelism = 8,
+                        CancellationToken = stoppingToken
+                    },
                     async (connection, ct) =>
                     {
-                        if (await _validator.IsActiveAsync(connection.AccessToken, ct)) return;
-                        if (ct.IsCancellationRequested) return;
+                        if (await _validator.IsActiveAsync(connection.AccessToken, ct))
+                            return;
+                        if (ct.IsCancellationRequested)
+                            return;
                         _registry.Remove(connection.Id);
                         connection.Caller.Abort();
                         _logger.LogInformation(

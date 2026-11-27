@@ -19,8 +19,8 @@ public sealed class ListRequestRulesTests
     }
 
     [Theory]
-    [InlineData("createdAt")] 
-    [InlineData("FECHA_CREACION_UTC; DROP TABLE X")] 
+    [InlineData("createdAt")]
+    [InlineData("FECHA_CREACION_UTC; DROP TABLE X")]
     public void RejectsUnapprovedSortFields(string field)
     {
         var request = new ListRequestDto { OrdenCampo = field };
@@ -32,7 +32,11 @@ public sealed class ListRequestRulesTests
     [InlineData("DESC", false)]
     public void SupportsAllowlistedSortDirections(string direction, bool expected)
     {
-        var (_, ascending) = ListRules.Validate(new ListRequestDto { OrdenCampo = "nombres", OrdenDireccion = direction },
+        var (_, ascending) = ListRules.Validate(new ListRequestDto
+        {
+            OrdenCampo = "nombres",
+            OrdenDireccion = direction
+        },
             "nombres", "nombres");
         Assert.Equal(expected, ascending);
     }

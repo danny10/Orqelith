@@ -26,7 +26,10 @@ public sealed class PersonasController : ControllerBase
     public async Task<ActionResult<ApiResponseDto<PersonaResponseDto>>> Create([FromBody] CreatePersonaDto dto)
     {
         var result = await _service.CreateAsync(dto, User.RequiredUserId());
-        return CreatedAtAction(nameof(GetById), new { id = result.Id }, ApiResponseDto<PersonaResponseDto>.Ok(result, "Persona creada"));
+        return CreatedAtAction(nameof(GetById), new
+        {
+            id = result.Id
+        }, ApiResponseDto<PersonaResponseDto>.Ok(result, "Persona creada"));
     }
 
     [HttpGet("{id:guid}")]

@@ -26,6 +26,19 @@ jobs:
           dotnet-version: '10.0.x'
       - name: Restore
         run: dotnet restore Orqelith.sln
+      - name: Verify C# formatting
+        shell: bash
+        run: |
+          set -euo pipefail
+          files=()
+          while IFS= read -r -d '' file; do
+            case "/$file" in
+              */Migrations/*|*/Generated/*|*/bin/*|*/obj/*|*.Designer.cs|*.g.cs|*.g.i.cs|*.generated.cs|*ModelSnapshot.cs) continue ;;
+            esac
+            files+=("$file")
+          done < <(git ls-files -z -- '*.cs')
+          test "${#files[@]}" -gt 0
+          dotnet format whitespace Orqelith.sln --no-restore --verify-no-changes --include "${files[@]}"
       - name: Build Release
         run: dotnet build Orqelith.sln -c Release --no-restore
       - name: Tests without SQL integration

@@ -120,7 +120,11 @@ public sealed class PagoService : IPagoService
     public Task<HistorialPagosResponseDto> ObtenerHistorialAsync(Guid cobroId, Guid usuarioId,
         int pagina, int tamanoPagina, bool esAdministrador) =>
         ObtenerHistorialAsync(cobroId, usuarioId,
-            new MovimientosListRequestDto { Pagina = pagina, TamanoPagina = tamanoPagina }, esAdministrador);
+            new MovimientosListRequestDto
+            {
+                Pagina = pagina,
+                TamanoPagina = tamanoPagina
+            }, esAdministrador);
 
     public async Task<HistorialPagosResponseDto> ObtenerHistorialAsync(Guid cobroId, Guid usuarioId,
         MovimientosListRequestDto request, bool esAdministrador)

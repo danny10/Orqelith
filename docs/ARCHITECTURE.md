@@ -1,4 +1,4 @@
-> **Current status (2026-11-25):** [Technical acceptance and production checklist](ACCEPTANCE-2026-11-25.md). 225/225 automated tests passed, none failed or skipped; prior NuGet/npm audits found no vulnerabilities (before the refresh fix). This cutoff supersedes conflicting historical counts and open items.
+> **Current cutoff: 2026-11-27, local validation.** 260 non-SQL xUnit and 104 Vitest tests passed; final audit, publication and hosted CI remain pending. [Evidence and limitations](TESTING.md).
 
 # Architecture
 
@@ -22,9 +22,9 @@ flowchart LR
 
 | Project | Responsibility | Main modules |
 | --- | --- | --- |
-| `OrqelithAuth` | Administrative provisioning, authentication, MFA, sessions, organizations, memberships and audit | Auth, Users, Roles |
+| `OrqelithAuth` | Administrative provisioning, authentication, MFA, sessions, organizations, memberships and audit | Auth, Users, Roles, Organizaciones, Modulos, Estructura, Personal, Flujos, Auditoria |
 | `OrqelithClientes` | Create, read, list and update natural persons and companies | Personas, Empresas |
-| `OrqelithCobros` | Create/read/update charges; record payments/installments; balance and history | Cobros, Pagos |
+| `OrqelithCobros` | Create/read/update charges; record payments/installments; balance and history | Cobros, Pagos, Conciliacion, Outbox |
 | `OrqelithCommon` | Shared DTO, contracts, JWT configuration, exceptions and trace/error middleware | Security, Dto, Exceptions, Contracts |
 
 Modules generally use `Controllers`, `Dto`, `Entities`, `Mapper`, `Repository`, `Services`; some controllers live directly at module root. Interfaces define service/repository contracts and ASP.NET Core dependency injection wires implementations in each `Program.cs`.
@@ -59,3 +59,7 @@ sequenceDiagram
 - There is no message broker, event bus, distributed transaction or deployed API gateway in the reviewed code.
 - The shared symmetric JWT signing key must be configured consistently across APIs. Service-to-service requests currently forward the inbound Bearer token.
 - Sales, inventory, electronic invoicing and full commercial screens remain roadmap items. Angular administration is implemented.
+
+## Phase 3 extensions
+
+Auth owns module configuration, approval workflows (up to two stages), structure and personal accounts. Customers and Charges check admission with the caller JWT, without additional privilege. Charges persists `payment.recorded.v1` in the payment transaction; no publisher or broker exists. Reconciliation is a consistency query, not bank settlement. Each service revalidates authorization; SignalR notices do not replace REST. Personal space is independent from organization context. See [features](FEATURES.md).

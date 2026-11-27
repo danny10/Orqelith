@@ -5,12 +5,12 @@
 > **Actualización vigente:** [Administración de organizaciones](ORGANIZACIONES_ADMIN.es.md). Esta especificación prevalece sobre flujos históricos de registro público, MFA temporal, contratos Postman y acceso global sin contexto.
 
 
-> **Cambio de contrato de listados:** los listados ahora se consultan con `POST` y cuerpo JSON; no se envían filtros ni parámetros de paginación por URL. Los `GET` por identificador, las operaciones de escritura y SignalR siguen sin modificaciones. [Contratos de filtros y ordenamiento](PAGINACION_Y_REALTIME.es.md).
+> **Cambio de contrato de listados:** los listados comerciales se consultan con `POST` y cuerpo JSON; en esos contratos no se envían filtros ni parámetros de paginación por URL. Los `GET` por identificador, las operaciones de escritura y SignalR siguen sin modificaciones. [Contratos de filtros y ordenamiento](PAGINACION_Y_REALTIME.es.md).
 ## Convenciones
 
 Puertos del perfil local (`launchSettings.json`): Auth `http://localhost:5101`, Clientes `http://localhost:5102`, Cobros `http://localhost:5103`. Swagger en `/swagger` **solo en Development**. Cada API ofrece `GET /health` (liveness) y `GET /health/ready` (disponibilidad de dependencias).
 
-Salvo indicación **Público**, enviar `Authorization: Bearer <ACCESS_TOKEN>`. Los roles actuales son `AdministradorGlobal`, `AdministradorEmpresa` y `Operador`, sujetos además a permisos específicos y contexto de organización válido. El registro público está cerrado (403). Toda cuenta no global se crea o vincula mediante una organización autorizada.
+Salvo indicación **Público**, enviar `Authorization: Bearer <ACCESS_TOKEN>`. Los roles actuales incluyen `AdministradorGlobal`, `AdministradorEmpresa`, `Operador` y `Consulta`, sujetos además a permisos específicos y contexto de organización válido. El registro público está cerrado (403). Las cuentas empresariales se crean o vinculan mediante una organización autorizada; Global puede crear cuentas personales independientes.
 
 ### Auth (`:5101`)
 | Método | Ruta | Acceso | Uso |
@@ -42,7 +42,7 @@ Salvo indicación **Público**, enviar `Authorization: Bearer <ACCESS_TOKEN>`. L
 | Método | Ruta | Acceso | Uso |
 | --- | --- | --- | --- |
 | POST | `/api/cobros` | Admin / Operador | Crear cobro con `Idempotency-Key` obligatorio; 201 |
-| GET | `/api/cobros/{id}` | Autenticado | Consultar únicamente cobro propio (incluido admin) |
+| GET | `/api/cobros/{id}` | Autenticado | Consultar según tenant y permiso; Operador/Consulta limitado al propietario |
 | POST | `/api/cobros/listar` | Autenticado | Listado paginado y filtrado; `personaId` opcional en JSON, siempre restringido a los permisos de la organización |
 | PUT | `/api/cobros/{id}` | Admin / Operador | Editar descripción/vencimiento en estado pendiente |
 | POST | `/api/cobros/{cobroId}/abonos` | Admin / Operador | Registrar abono parcial con clave de idempotencia |
@@ -82,7 +82,7 @@ Content-Type: application/json
 
 ## Respuestas y errores
 
-Las respuestas exitosas de controladores usan `{ "success": true, "message": "...", "data": ... }`. Estados habituales: 200 consulta/actualización/pago; 201 creación; 400 validación/negocio; 401 autenticación; 403 rol insuficiente; 404 inexistente o cobro ajeno; 409 conflicto; 429 límite de solicitudes públicas de autenticación; 502 dependencia Clientes; 500 error inesperado. El framework puede devolver su propio formato para errores de modelo o autenticación.
+Algunas respuestas exitosas de controladores usan `{ "success": true, "message": "...", "data": ... }`. Estados habituales: 200 consulta/actualización/pago; 201 creación; 400 validación/negocio; 401 autenticación; 403 rol insuficiente; 404 inexistente o cobro ajeno; 409 conflicto; 429 límite de solicitudes según política; 502 dependencia Clientes; 500 error inesperado. El framework puede devolver su propio formato para errores de modelo o autenticación.
 
 Las excepciones de aplicación se representan como `application/problem+json` con `status`, `title`, `detail`, `instance`, `traceId`. Se adjunta `X-Trace-Id` en la cabecera de respuesta. Las excepciones internas no revelan la traza completa al cliente.
 
@@ -91,3 +91,26 @@ Ver [Seguridad](SECURITY.es.md) y [Modelo de datos](DATA-MODEL.es.md).
 
 ## Transporte seguro de sesión y validación
 Consulta [seguridad y criterios de aceptación](HARDENING.es.md). El refresh JSON solo está disponible para clientes de desarrollo sin contexto de navegador; Angular usa cookie HttpOnly.
+
+## Contratos incorporados en Fase 3
+
+| Método | Ruta | Uso |
+|---|---|---|
+| GET | `/api/modulos/actual` | Catálogo y capacidades del contexto |
+| PUT | `/api/modulos/{code}/admision` | Pausar/reanudar altas; administración autorizada |
+| GET | `/api/modulos/admision/{code}` | Consulta de admisión con permiso de creación |
+| GET, POST | `/api/estructura/unidades` | Listar y crear unidades |
+| PUT | `/api/estructura/unidades/{id}` | Modificar unidad |
+| GET | `/api/estructura/sucursales/{sucursalId}/asignaciones` | Listar asignaciones |
+| PUT | `/api/estructura/sucursales/{sucursalId}/asignaciones/{usuarioId}` | Asignar/revocar según DTO |
+| GET | `/api/estructura/sucursales/propias` | Sucursales propias |
+| GET, POST, PUT | `/api/personal/espacio` | Espacio privado de la cuenta |
+| GET, POST | `/api/personal/cuentas` | Listar y crear (Global autorizado) |
+| PUT | `/api/personal/cuentas/{id}/estado` | Estado de cuenta personal |
+| GET | `/api/flujos/reglas; /api/flujos/solicitudes; /api/flujos/responsables` | Listados según contexto/política |
+| PUT | `/api/flujos/reglas` | Guardar regla, administración |
+| POST | `/api/flujos/solicitudes` | Nueva solicitud o reemisión vinculada (`origenSolicitudId`, `origenVersion`) |
+| PUT | `/api/flujos/solicitudes/{id}/decision` | Aprobar, rechazar, cancelar o reasignar según permiso |
+| GET | `/api/cobros/{cobroId}/conciliacion` | Conciliación; admin y permisos CobrosRead/PagosRead |
+
+Las nuevas listas administrativas pueden usar GET y query string (`pagina`, `tamanoPagina`, etc.). Los DTO y Swagger Development son autoridad para campos, validación y respuestas; no se promete un envelope único para todas las API. `404` puede representar recurso fuera de alcance; `429` se aplica según políticas de limitación.

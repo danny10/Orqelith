@@ -7,6 +7,7 @@ using OrqelithAuth.Modules.Organizaciones.Entities;
 using Xunit;
 
 namespace OrqelithAuth.Tests;
+
 public sealed class SqlServerOrganizationModelTests
 {
     [AuthSqlServerFact]
@@ -15,7 +16,8 @@ public sealed class SqlServerOrganizationModelTests
     {
         var cs = new SqlConnectionStringBuilder(Environment.GetEnvironmentVariable("ORQELITH_TEST_SQL_CONNECTION") ?? throw new InvalidOperationException("Falta conexión de prueba"));
         var host = cs.DataSource.Trim().ToLowerInvariant();
-        if (!(host is "localhost" or "." or "(local)" or "127.0.0.1" || host.StartsWith("localhost\\") || host.StartsWith(".\\"))) throw new InvalidOperationException("Solo SQL Server local");
+        if (!(host is "localhost" or "." or "(local)" or "127.0.0.1" || host.StartsWith("localhost\\") || host.StartsWith(".\\")))
+            throw new InvalidOperationException("Solo SQL Server local");
         cs.InitialCatalog = "OrqelithAuthTests_" + Guid.NewGuid().ToString("N");
         var opts = new DbContextOptionsBuilder<AuthDbContext>().UseSqlServer(cs.ConnectionString).Options;
         await using var setup = new AuthDbContext(opts);
@@ -31,10 +33,14 @@ public sealed class SqlServerOrganizationModelTests
             await using var b = new AuthDbContext(opts);
             var first = await a.Organizaciones.SingleAsync(o => o.Id == org.Id);
             var second = await b.Organizaciones.SingleAsync(o => o.Id == org.Id);
-            first.Nombre = "Cambio A"; await a.SaveChangesAsync();
+            first.Nombre = "Cambio A";
+            await a.SaveChangesAsync();
             second.Nombre = "Cambio B";
             await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => b.SaveChangesAsync());
         }
-        finally { await setup.Database.EnsureDeletedAsync(); }
+        finally
+        {
+            await setup.Database.EnsureDeletedAsync();
+        }
     }
 }

@@ -35,7 +35,12 @@ internal static class AuthIdentityModel
             entity.Property(x => x.LockoutEnabled).HasColumnName("LOCKOUT_ENABLED");
             entity.Property(x => x.AccessFailedCount).HasColumnName("ACCESS_FAILED_COUNT");
             entity.Property(x => x.NombreCompleto).HasMaxLength(180).IsRequired();
-            entity.HasIndex(x => new { x.PaisDocumento, x.TipoDocumento, x.NumeroDocumento }).IsUnique()
+            entity.HasIndex(x => new
+            {
+                x.PaisDocumento,
+                x.TipoDocumento,
+                x.NumeroDocumento
+            }).IsUnique()
                 .HasDatabaseName("IX_Usuario_Documento")
                 .HasFilter("[PAIS_DOCUMENTO] IS NOT NULL AND [TIPO_DOCUMENTO] IS NOT NULL AND [NUMERO_DOCUMENTO] IS NOT NULL");
             entity.Property(x => x.Activo).IsRequired();
@@ -129,7 +134,11 @@ internal static class AuthIdentityModel
             entity.HasKey(x => x.Id);
             entity.Property(x => x.TokenHash).HasMaxLength(64).IsRequired();
             entity.HasIndex(x => x.TokenHash).IsUnique();
-            entity.HasIndex(x => new { x.UsuarioId, x.SesionId });
+            entity.HasIndex(x => new
+            {
+                x.UsuarioId,
+                x.SesionId
+            });
             entity.HasOne(x => x.Usuario).WithMany().HasForeignKey(x => x.UsuarioId).OnDelete(DeleteBehavior.Cascade);
         });
     }

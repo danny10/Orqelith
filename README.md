@@ -1,4 +1,4 @@
-> **Current status (2026-11-25):** [Technical acceptance and production checklist](docs/ACCEPTANCE-2026-11-25.md). 225/225 automated tests passed, none failed or skipped; prior NuGet/npm audits found no vulnerabilities (before the refresh fix). This cutoff supersedes conflicting historical counts and open items.
+> **Current cutoff: 2026-11-27, local validation.** 260 non-SQL xUnit and 104 Vitest tests passed; final audit, publication and hosted CI remain pending. [Evidence and limitations](docs/TESTING.md).
 
 > **Current security update:** [Security and acceptance guide](docs/SECURITY-HARDENING.md). Includes general rate limiting, CSP, 30-minute recovery, 24-hour email confirmation, MFA data protection, Gitleaks, CodeQL and CI evidence. Conflicting historical instructions are superseded.
 
@@ -56,11 +56,7 @@ Developer-reported manual tests covered folders 06–08 and seven of the nine ac
 
 ## Status and transparency
 
-This is an evolving backend; inventory, sales, invoicing and reports are **planned**. Angular administration is implemented and locally accepted. Never commit private connection strings, keys or test users' secrets. `scripts/COMPROBAR_PUBLICACION.ps1` provides preliminary checks, not a security audit or proof of source ownership. No live customer databases are distributed.
-
-## Based on the latest uploaded local source
-
-Local validation release accepted on 2026-11-25: 173/173 xUnit and 52/52 Vitest tests. Publication and exact-commit CI require separate verification.
+This is an evolving platform; inventory, sales, invoicing and reports are **planned**. Angular administration is implemented and locally accepted. Never commit private connection strings, keys or test users' secrets. `scripts/COMPROBAR_PUBLICACION.ps1` provides preliminary checks, not a security audit or proof of source ownership. No live customer databases are distributed.
 
 ## Engineering review
 
@@ -80,6 +76,9 @@ See [hardening and acceptance](docs/HARDENING.md). JSON refresh is Development-o
 
 Angular 22.3, Angular Material, Signals and Vitest. Login, MFA, organizations, users, roles, permissions, memberships, batch operations, sessions, profile, audit and the shared State selector. From `frontend`, use a Node version compatible with `package.json`, `npm.cmd ci` for a fresh installation and `npm.cmd start`; open `http://localhost:4200`. Start the APIs and configure the local proxy. Do not reinstall dependencies unnecessarily in an already validated copy.
 
-**225/225 automated tests passed**, 173 backend and 52 frontend, zero failed/skipped. Targeted acceptance collection of 113 cases and SQL audit: 6 actual-change events, zero unexpected events for the checked reasons. The general Postman collection is separate. See [evidence and limitations](docs/ACCEPTANCE-2026-11-25.md).
 
 For existing installations, see the [MFA data upgrade](docs/SECURITY-HARDENING.md) and [idempotent refresh recovery](frontend/docs/REFRESH_RELOAD.md).
+
+## Phase 3 status
+
+Module administration, enterprise structure, assignments, personal accounts/space, two-stage approvals and payment reconciliation/outbox are implemented. No outbox publisher or RabbitMQ; commercial screens and personal finance pending. On November 27, 260 non-SQL xUnit and 104 Vitest tests, builds and formatting passed; 450 source hashes matched after validation transfer. Permanent Prettier configuration confirmed. See [features](docs/FEATURES.md), [frontend](docs/FRONTEND.md) and [testing](docs/TESTING.md). Publication, final audit and original-project transfer remain pending.

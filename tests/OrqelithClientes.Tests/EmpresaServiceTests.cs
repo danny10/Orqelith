@@ -6,6 +6,7 @@ using OrqelithClientes.Modules.Empresas.Services;
 using OrqelithClientes.Modules.Personas.Entities;
 using OrqelithCommon.Contracts.Clientes;
 using OrqelithCommon.Exceptions;
+using OrqelithCommon.Security;
 using Xunit;
 
 namespace OrqelithClientes.Tests;
@@ -14,17 +15,22 @@ public class EmpresaServiceTests
 {
     private readonly Mock<IEmpresaRepository> _repo = new();
     private readonly Guid _usuarioId = Guid.NewGuid();
-    private EmpresaService SUT() => new(_repo.Object);
+    private EmpresaService SUT() => new(_repo.Object, new AllowModuleAdmissionForTest());
     private static CrearEmpresaDto EmpresaValida() => new()
     {
-        TipoDocumento = "NIT", NumeroDocumento = "901123456", RazonSocial = "Empresa Demo SAS",
-        Email = "contacto@test.local", Pais = "Colombia", NombreComercial = "Demo"
+        TipoDocumento = "NIT",
+        NumeroDocumento = "901123456",
+        RazonSocial = "Empresa Demo SAS",
+        Email = "contacto@test.local",
+        Pais = "Colombia",
+        NombreComercial = "Demo"
     };
 
     [Fact]
     public async Task CrearEmpresa_SinRazonSocial_Rechaza()
     {
-        var dto = EmpresaValida(); dto.RazonSocial = " ";
+        var dto = EmpresaValida();
+        dto.RazonSocial = " ";
         await Assert.ThrowsAsync<BusinessException>(() => SUT().CreateAsync(dto, _usuarioId));
         _repo.Verify(x => x.AddEmpresaNueva(It.IsAny<Persona>(), It.IsAny<Empresa>()), Times.Never);
     }
@@ -61,7 +67,12 @@ public class EmpresaServiceTests
     {
         var id = Guid.NewGuid();
         _repo.Setup(x => x.GetPersonaJuridicaAsync(id, _usuarioId)).ReturnsAsync(new Persona
-        { Id = id, PropietarioUsuarioId = _usuarioId, TipoPersona = TipoPersona.Juridica, RazonSocial = "Existente SAS" });
+        {
+            Id = id,
+            PropietarioUsuarioId = _usuarioId,
+            TipoPersona = TipoPersona.Juridica,
+            RazonSocial = "Existente SAS"
+        });
         var resultado = await SUT().GetByIdAsync(id, _usuarioId);
         Assert.Equal(id, resultado.Id);
         Assert.Equal("Existente SAS", resultado.RazonSocial);
@@ -72,15 +83,32 @@ public class EmpresaServiceTests
     {
         var id = Guid.NewGuid();
         _repo.Setup(x => x.GetPersonaJuridicaAsync(id, _usuarioId)).ReturnsAsync(new Persona
-        { Id = id, PropietarioUsuarioId = _usuarioId, TipoPersona = TipoPersona.Juridica, RazonSocial = "Anterior SAS" });
+        {
+            Id = id,
+            PropietarioUsuarioId = _usuarioId,
+            TipoPersona = TipoPersona.Juridica,
+            RazonSocial = "Anterior SAS"
+        });
         var dto = new ActualizarEmpresaDto
         {
-            RazonSocial = "Actualizada SAS", Email = "nueva@test.local", Pais = "Colombia",
+            RazonSocial = "Actualizada SAS",
+            Email = "nueva@test.local",
+            Pais = "Colombia",
             NombreComercial = "Actualizada"
         };
         var respuesta = await SUT().UpdateAsync(id, dto, _usuarioId);
         Assert.Equal("Actualizada SAS", respuesta.RazonSocial);
         _repo.Verify(x => x.AddDetalle(It.Is<Empresa>(e => e.PersonaId == id)), Times.Once);
         _repo.Verify(x => x.SaveChangesAsync(), Times.Once);
+    }
+
+    [Fact]
+    public async Task NuevasAltasPausadas_NoGuarda()
+    {
+        var gate = new Mock<IModuleAdmission>();
+        gate.Setup(x => x.RequireNewOperationAsync(BusinessModules.Clientes)).ThrowsAsync(new ConflictException("Pausado"));
+        var service = new EmpresaService(_repo.Object, gate.Object);
+        await Assert.ThrowsAsync<ConflictException>(() => service.CreateAsync(EmpresaValida(), _usuarioId));
+        _repo.Verify(x => x.SaveChangesAsync(), Times.Never);
     }
 }

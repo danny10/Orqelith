@@ -307,6 +307,131 @@ namespace OrqelithAuth.Migrations
                     b.HasIndex("Pais", "TipoIdentificacion", "NumeroIdentificacion").IsUnique().HasDatabaseName("UX_Organizacion_IDENTIFICACION").HasFilter("[PAIS] IS NOT NULL AND [TIPO_IDENTIFICACION] IS NOT NULL AND [NUMERO_IDENTIFICACION] IS NOT NULL");
                     b.ToTable("Organizacion");
                 });
+            modelBuilder.Entity("OrqelithAuth.Modules.Flujos.Entities.ReglaFlujo", b =>
+                {
+                    b.Property<Guid>("OrganizacionId").HasColumnType("uniqueidentifier").HasColumnName("ORGANIZACION_ID");
+                    b.Property<string>("Codigo").IsRequired().HasMaxLength(40).HasColumnType("nvarchar(40)").HasColumnName("CODIGO");
+                    b.Property<string>("Nombre").IsRequired().HasMaxLength(180).HasColumnType("nvarchar(180)").HasColumnName("NOMBRE");
+                    b.Property<Guid>("ResponsableId").HasColumnType("uniqueidentifier").HasColumnName("RESPONSABLE_ID");
+                    b.Property<bool>("Activa").HasColumnType("bit").HasColumnName("ACTIVA");
+                    b.Property<Guid>("Version").IsConcurrencyToken().HasColumnType("uniqueidentifier").HasColumnName("VERSION");
+                    b.Property<DateTimeOffset>("ActualizadaUtc").HasColumnType("datetimeoffset").HasColumnName("ACTUALIZADA_UTC");
+                    b.Property<Guid?>("SegundoResponsableId").HasColumnType("uniqueidentifier").HasColumnName("SEGUNDO_RESPONSABLE_ID");
+                    b.HasKey("OrganizacionId", "Codigo");
+                    b.HasIndex("OrganizacionId", "SegundoResponsableId");
+                    b.HasIndex("OrganizacionId", "ResponsableId");
+                    b.ToTable("ReglaFlujo", (string)null, t => t.HasCheckConstraint("CK_ReglaFlujo_ETAPAS", "[SEGUNDO_RESPONSABLE_ID] IS NULL OR [SEGUNDO_RESPONSABLE_ID] <> [RESPONSABLE_ID]"));
+                });
+
+            modelBuilder.Entity("OrqelithAuth.Modules.Flujos.Entities.SolicitudFlujo", b =>
+                {
+                    b.Property<Guid>("OrganizacionId").HasColumnType("uniqueidentifier").HasColumnName("ORGANIZACION_ID");
+                    b.Property<Guid>("Id").HasColumnType("uniqueidentifier").HasColumnName("SOLICITUD_ID");
+                    b.Property<string>("ReglaCodigo").IsRequired().HasMaxLength(40).HasColumnType("nvarchar(40)").HasColumnName("REGLA_CODIGO");
+                    b.Property<Guid>("ReglaVersion").HasColumnType("uniqueidentifier").HasColumnName("REGLA_VERSION");
+                    b.Property<string>("ReglaNombre").IsRequired().HasMaxLength(180).HasColumnType("nvarchar(180)").HasColumnName("REGLA_NOMBRE");
+                    b.Property<string>("Titulo").IsRequired().HasMaxLength(180).HasColumnType("nvarchar(180)").HasColumnName("TITULO");
+                    b.Property<string>("Motivo").IsRequired().HasMaxLength(500).HasColumnType("nvarchar(500)").HasColumnName("MOTIVO");
+                    b.Property<string>("MotivoResolucion").HasMaxLength(500).HasColumnType("nvarchar(500)").HasColumnName("MOTIVO_RESOLUCION");
+                    b.Property<Guid>("SolicitanteId").HasColumnType("uniqueidentifier").HasColumnName("SOLICITANTE_ID");
+                    b.Property<Guid>("ResponsableId").HasColumnType("uniqueidentifier").HasColumnName("RESPONSABLE_ID");
+                    b.Property<string>("Estado").IsRequired().HasMaxLength(16).HasColumnType("nvarchar(16)").HasColumnName("ESTADO");
+                    b.Property<Guid>("Version").IsConcurrencyToken().HasColumnType("uniqueidentifier").HasColumnName("VERSION");
+                    b.Property<DateTimeOffset>("CreadaUtc").HasColumnType("datetimeoffset").HasColumnName("CREADA_UTC");
+                    b.Property<DateTimeOffset?>("ResueltaUtc").HasColumnType("datetimeoffset").HasColumnName("RESUELTA_UTC");
+                    b.Property<Guid?>("ResueltaPor").HasColumnType("uniqueidentifier").HasColumnName("RESUELTA_POR");
+                    b.Property<Guid?>("SiguienteResponsableId").HasColumnType("uniqueidentifier").HasColumnName("SIGUIENTE_RESPONSABLE_ID");
+                    b.Property<Guid?>("PrimerAprobadorId").HasColumnType("uniqueidentifier").HasColumnName("PRIMER_APROBADOR_ID");
+                    b.HasKey("OrganizacionId", "Id");
+                    b.HasIndex("OrganizacionId", "PrimerAprobadorId");
+                    b.HasIndex("OrganizacionId", "SiguienteResponsableId");
+                    b.HasIndex("OrganizacionId", "CreadaUtc", "Id");
+                    b.HasIndex("OrganizacionId", "SolicitanteId", "CreadaUtc");
+                    b.HasIndex("OrganizacionId", "ResponsableId", "CreadaUtc");
+                    b.HasIndex("OrganizacionId", "ReglaCodigo");
+                    b.HasIndex("SolicitanteId");
+                    b.ToTable("SolicitudFlujo", (string)null, t =>
+                    {
+                        t.HasCheckConstraint("CK_SolicitudFlujo_ETAPAS", "([SIGUIENTE_RESPONSABLE_ID] IS NULL OR ([SIGUIENTE_RESPONSABLE_ID] <> [SOLICITANTE_ID] AND [SIGUIENTE_RESPONSABLE_ID] <> [RESPONSABLE_ID] AND [PRIMER_APROBADOR_ID] IS NULL AND [ESTADO] <> 'aprobada')) AND ([PRIMER_APROBADOR_ID] IS NULL OR ([PRIMER_APROBADOR_ID] <> [SOLICITANTE_ID] AND [PRIMER_APROBADOR_ID] <> [RESPONSABLE_ID]))");
+                        t.HasCheckConstraint("CK_SolicitudFlujo_ESTADO", "[ESTADO] IN ('pendiente','aprobada','rechazada','cancelada')");
+                        t.HasCheckConstraint("CK_SolicitudFlujo_SEPARACION", "[SOLICITANTE_ID] <> [RESPONSABLE_ID]");
+                        t.HasCheckConstraint("CK_SolicitudFlujo_RESOLUCION", "([ESTADO] = 'pendiente' AND [RESUELTA_UTC] IS NULL AND [RESUELTA_POR] IS NULL AND [MOTIVO_RESOLUCION] IS NULL) OR ([ESTADO] <> 'pendiente' AND [RESUELTA_UTC] IS NOT NULL AND [RESUELTA_POR] IS NOT NULL AND [MOTIVO_RESOLUCION] IS NOT NULL AND ([ESTADO] = 'cancelada' OR [RESUELTA_POR] = [RESPONSABLE_ID]))");
+                    });
+                });
+
+            modelBuilder.Entity("OrqelithAuth.Modules.Personal.Entities.EspacioPersonal", b =>
+                {
+                    b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uniqueidentifier").HasColumnName("ESPACIO_ID");
+                    b.Property<Guid>("UsuarioId").HasColumnType("uniqueidentifier").HasColumnName("USUARIO_ID");
+                    b.Property<string>("Nombre").IsRequired().HasMaxLength(100).HasColumnType("nvarchar(100)").HasColumnName("NOMBRE");
+                    b.Property<Guid>("Version").IsConcurrencyToken().HasColumnType("uniqueidentifier").HasColumnName("VERSION");
+                    b.Property<DateTimeOffset>("CreadaUtc").HasColumnType("datetimeoffset").HasColumnName("CREADA_UTC");
+                    b.Property<DateTimeOffset?>("ActualizadaUtc").HasColumnType("datetimeoffset").HasColumnName("ACTUALIZADA_UTC");
+                    b.HasKey("Id");
+                    b.HasIndex("UsuarioId").IsUnique().HasDatabaseName("UX_EspacioPersonal_USUARIO_ID");
+                    b.ToTable("EspacioPersonal", (string)null);
+                });
+
+            modelBuilder.Entity("OrqelithAuth.Modules.Estructura.Entities.AsignacionSucursal", b =>
+                {
+                    b.Property<Guid>("OrganizacionId").HasColumnType("uniqueidentifier").HasColumnName("ORGANIZACION_ID");
+                    b.Property<Guid>("UsuarioId").HasColumnType("uniqueidentifier").HasColumnName("USUARIO_ID");
+                    b.Property<Guid>("SucursalId").HasColumnType("uniqueidentifier").HasColumnName("SUCURSAL_ID");
+                    b.Property<bool>("Activa").HasColumnType("bit").HasColumnName("ACTIVA");
+                    b.Property<Guid>("Version").IsConcurrencyToken().HasColumnType("uniqueidentifier").HasColumnName("VERSION");
+                    b.Property<DateTimeOffset>("ActualizadaUtc").HasColumnType("datetimeoffset").HasColumnName("ACTUALIZADA_UTC");
+                    b.HasKey("OrganizacionId", "UsuarioId", "SucursalId");
+                    b.HasIndex("OrganizacionId", "SucursalId");
+                    b.ToTable("AsignacionSucursal", (string)null);
+                });
+
+            modelBuilder.Entity("OrqelithAuth.Modules.Estructura.Entities.UnidadOrganizacional", b =>
+                {
+                    b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uniqueidentifier").HasColumnName("UNIDAD_ID");
+                    b.Property<Guid>("OrganizacionId").HasColumnType("uniqueidentifier").HasColumnName("ORGANIZACION_ID");
+                    b.Property<string>("Tipo").IsRequired().HasMaxLength(24).HasColumnType("nvarchar(24)").HasColumnName("TIPO");
+                    b.Property<string>("Codigo").IsRequired().HasMaxLength(40).HasColumnType("nvarchar(40)").HasColumnName("CODIGO");
+                    b.Property<string>("Nombre").IsRequired().HasMaxLength(180).HasColumnType("nvarchar(180)").HasColumnName("NOMBRE");
+                    b.Property<bool>("Activa").HasColumnType("bit").HasColumnName("ACTIVA");
+                    b.Property<Guid>("Version").IsConcurrencyToken().HasColumnType("uniqueidentifier").HasColumnName("VERSION");
+                    b.Property<DateTimeOffset>("CreadaUtc").HasColumnType("datetimeoffset").HasColumnName("CREADA_UTC");
+                    b.Property<DateTimeOffset?>("ActualizadaUtc").HasColumnType("datetimeoffset").HasColumnName("ACTUALIZADA_UTC");
+                    b.HasKey("Id");
+                    b.HasAlternateKey("OrganizacionId", "Id");
+                    b.HasIndex("OrganizacionId", "Tipo", "Codigo").IsUnique().HasDatabaseName("IX_UnidadOrganizacional_ORGANIZACION_ID_TIPO_CODIGO");
+                    b.ToTable("UnidadOrganizacional", (string)null);
+                });
+
+            modelBuilder.Entity("OrqelithAuth.Modules.Modulos.Entities.OrganizacionModulo", b =>
+                {
+                    b.Property<Guid>("OrganizacionId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("ORGANIZACION_ID");
+
+                    b.Property<string>("ModuloCodigo")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)")
+                        .HasColumnName("MODULO_CODIGO");
+
+                    b.Property<bool>("AdmiteAltas")
+                        .HasColumnType("bit")
+                        .HasColumnName("ADMITE_ALTAS");
+
+                    b.Property<DateTimeOffset>("ActualizadaUtc")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("ACTUALIZADA_UTC");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("VERSION");
+
+                    b.HasKey("OrganizacionId", "ModuloCodigo");
+
+                    b.ToTable("OrganizacionModulo", (string)null);
+                });
+
             modelBuilder.Entity("OrqelithAuth.Modules.Organizaciones.Entities.Membresia", b =>
                 {
                     b.Property<Guid>("OrganizacionId").HasColumnType("uniqueidentifier").HasColumnName("ORGANIZACION_ID");
@@ -359,6 +484,10 @@ namespace OrqelithAuth.Migrations
                     b.Property<bool>("Activo")
                         .HasColumnType("bit")
                         .HasColumnName("ACTIVO");
+
+                    b.Property<bool>("CuentaPersonal")
+                        .HasColumnType("bit")
+                        .HasColumnName("CUENTA_PERSONAL");
 
                     b.Property<bool>("SuspendidoPorOrganizacion")
                         .HasColumnType("bit")
@@ -508,6 +637,48 @@ namespace OrqelithAuth.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("OrqelithAuth.Modules.Flujos.Entities.ReglaFlujo", b =>
+                {
+                    b.HasOne("OrqelithAuth.Modules.Organizaciones.Entities.Membresia", null).WithMany().HasForeignKey("OrganizacionId", "ResponsableId").OnDelete(DeleteBehavior.Restrict).IsRequired();
+                    b.HasOne("OrqelithAuth.Modules.Organizaciones.Entities.Membresia", null).WithMany().HasForeignKey("OrganizacionId", "SegundoResponsableId").OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("OrqelithAuth.Modules.Flujos.Entities.SolicitudFlujo", b =>
+                {
+                    b.HasOne("OrqelithAuth.Modules.Flujos.Entities.ReglaFlujo", null).WithMany().HasForeignKey("OrganizacionId", "ReglaCodigo").OnDelete(DeleteBehavior.Restrict).IsRequired();
+                    b.HasOne("OrqelithAuth.Modules.Organizaciones.Entities.Membresia", null).WithMany().HasForeignKey("OrganizacionId", "ResponsableId").OnDelete(DeleteBehavior.Restrict).IsRequired();
+                    b.HasOne("OrqelithAuth.Modules.Users.Entities.Usuario", null).WithMany().HasForeignKey("SolicitanteId").OnDelete(DeleteBehavior.Restrict).IsRequired();
+                    b.HasOne("OrqelithAuth.Modules.Organizaciones.Entities.Membresia", null).WithMany().HasForeignKey("OrganizacionId", "SiguienteResponsableId").OnDelete(DeleteBehavior.Restrict);
+                    b.HasOne("OrqelithAuth.Modules.Organizaciones.Entities.Membresia", null).WithMany().HasForeignKey("OrganizacionId", "PrimerAprobadorId").OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("OrqelithAuth.Modules.Personal.Entities.EspacioPersonal", b =>
+                {
+                    b.HasOne("OrqelithAuth.Modules.Users.Entities.Usuario", null)
+                        .WithMany().HasForeignKey("UsuarioId").OnDelete(DeleteBehavior.Restrict).IsRequired();
+                });
+
+            modelBuilder.Entity("OrqelithAuth.Modules.Estructura.Entities.AsignacionSucursal", b =>
+                {
+                    b.HasOne("OrqelithAuth.Modules.Organizaciones.Entities.Membresia", null)
+                        .WithMany().HasForeignKey("OrganizacionId", "UsuarioId").OnDelete(DeleteBehavior.Restrict).IsRequired();
+                    b.HasOne("OrqelithAuth.Modules.Estructura.Entities.UnidadOrganizacional", null)
+                        .WithMany().HasForeignKey("OrganizacionId", "SucursalId")
+                        .HasPrincipalKey("OrganizacionId", "Id").OnDelete(DeleteBehavior.Restrict).IsRequired();
+                });
+
+            modelBuilder.Entity("OrqelithAuth.Modules.Estructura.Entities.UnidadOrganizacional", b =>
+                {
+                    b.HasOne("OrqelithAuth.Modules.Organizaciones.Entities.Organizacion", null)
+                        .WithMany().HasForeignKey("OrganizacionId").OnDelete(DeleteBehavior.Restrict).IsRequired();
+                });
+
+            modelBuilder.Entity("OrqelithAuth.Modules.Modulos.Entities.OrganizacionModulo", b =>
+                {
+                    b.HasOne("OrqelithAuth.Modules.Organizaciones.Entities.Organizacion", null)
+                        .WithMany().HasForeignKey("OrganizacionId").OnDelete(DeleteBehavior.Restrict).IsRequired();
                 });
 
             modelBuilder.Entity("OrqelithAuth.Modules.Organizaciones.Entities.Membresia", b =>

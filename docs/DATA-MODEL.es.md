@@ -6,9 +6,9 @@ Orqelith utiliza tres bases SQL Server independientes, cada una con EF Core 10 y
 
 | Base | DbContext | Tablas principales |
 | --- | --- | --- |
-| `OrqelithAuthDb` | `AuthDbContext` | `Usuario`, `Rol`, `UsuarioRol`, `UsuarioClaim`, `UsuarioLogin`, `UsuarioToken`, `RolClaim`, `RefreshToken` |
+| `OrqelithAuthDb` | `AuthDbContext` | `Usuario`, `Rol`, `UsuarioRol`, `UsuarioClaim`, `UsuarioLogin`, `UsuarioToken`, `RolClaim`, `RefreshToken`, `Organizacion`, `Membresia` |
 | `OrqelithClientesDb` | `ClientesDbContext` | `Persona`, `Empresa` |
-| `OrqelithCobrosDb` | `CobrosDbContext` | `Cobro`, `IdempotencyRecord`, `Pago` |
+| `OrqelithCobrosDb` | `CobrosDbContext` | `Cobro`, `IdempotencyRecord`, `Pago`, `OutboxEvent` |
 
 ```mermaid
 flowchart TD
@@ -25,11 +25,11 @@ flowchart TD
 | --- | --- |
 | `Usuario` | GUID, email, hash de contraseña, nombre y estado activo; Identity |
 | `RefreshToken` | `REFRESH_TOKEN_ID`, `USUARIO_ID`, `TOKEN_HASH` único, expiración y revocación UTC |
-| `Persona` | `PERSONA_ID`, tipo y número documento (índice único compuesto), nombres/razón social, contacto, activo |
+| `Persona` | `PERSONA_ID`, tipo y número documento (índice único compuesto con organización), nombres/razón social, contacto, activo |
 | `Empresa` | `PERSONA_ID` como PK/FK a `Persona`; nombre comercial, representante legal, CIIU, matrícula y dígito |
 | `Cobro` | `COBRO_ID`, `PERSONA_ID`, `USUARIO_ID`, monto total, saldo, estado, moneda y vencimiento |
-| `IdempotencyRecord` | Usuario, clave, hash de solicitud y cobro; índice único por `(UsuarioId, Clave)` |
-| `Pago` | Cobro, usuario, clave de idempotencia única por usuario, tipo, monto, saldos antes/después y referencia |
+| `IdempotencyRecord` | Usuario, clave, hash de solicitud y cobro; índice único por `(OrganizacionId, UsuarioId, Clave)` |
+| `Pago` | Cobro, usuario, clave de idempotencia única por organización y usuario, tipo, monto, saldos antes/después y referencia |
 
 **Enumerados numéricos:** `TipoPersona` Natural=1, Juridica=2; `TipoCobro` Individual=1, Empresarial=2; `EstadoCobro` Pendiente=1, Parcial=2, Pagado=3, Anulado=4; `TipoMovimientoPago` Abono=1, PagoTotal=2.
 
@@ -39,9 +39,9 @@ flowchart TD
 
 | Servicio | Orden registrado |
 | --- | --- |
-| Auth | `InitialCreate` → `NormalizarColumnasAuth` |
-| Clientes | `InitialCreate` → `NormalizarColumnasYAgregarEmpresa` |
-| Cobros | `InitialCreate` → `NormalizarColumnasCobros` → `AgregarPagosAbonos` |
+| Auth | 17; `InitialCreate` … `AprobacionesDosEtapas` |
+| Clientes | 6; `InitialCreate` … `IndicesListadosYAuditoria` |
+| Cobros | 7; `InitialCreate` … `OutboxPagos` |
 
 Se ejecutan **manualmente**. `Program.cs` no aplica migraciones por sí mismo. Tras comprobar servidor, base y configuración privada:
 
@@ -53,3 +53,7 @@ dotnet ef database update --project ./OrqelithCobros --startup-project ./Orqelit
 ```
 
 **Precaución:** nunca ejecutar contra una instancia desconocida ni modificar conexiones guardadas de otros proyectos. No editar snapshots de EF a mano. El script `scripts/01_PrepararBases.ps1` **sí** puede modificar configuración local y aplicar migraciones; no es una verificación inocua.
+
+## Entidades de Fase 3
+
+`AuthDbContext`: `OrganizacionModulo`, `UnidadOrganizacional`, `AsignacionSucursal`, `EspacioPersonal`, `ReglaFlujo`, `SolicitudFlujo` y `AuditEvent`. Las membresías vinculan cuentas con organizaciones; el espacio personal no concede pertenencia empresarial. La reemisión conserva la solicitud anterior. Cobros agrega `OutboxEvent` aislado por tenant; la inserción acompaña al pago y el contexto aún impide editar/eliminar eventos. Las operaciones de negocio se filtran por organización y, cuando aplica, propietario. Las migraciones 17/6/7 se verificaron previamente en validación; no aplicar nuevamente solo por formato. Para revertir una migración, seleccionar explícitamente la anterior tras respaldo y revisar pérdidas de datos; no revertir esta fase por normalización.

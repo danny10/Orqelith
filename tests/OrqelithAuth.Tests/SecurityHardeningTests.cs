@@ -52,13 +52,20 @@ public sealed class SecurityHardeningTests
             var wrongApp = new MfaSecretProtector(DataProtectionProvider.Create(dir, b => b.SetApplicationName("OtherApplication")));
             Assert.Throws<DependencyException>(() => wrongApp.Unprotect(account, MfaSecretProtector.Authenticator, ciphertext));
         }
-        finally { dir.Delete(recursive: true); }
+        finally
+        {
+            dir.Delete(recursive: true);
+        }
     }
 
     [Fact]
     public async Task RecoveryProviderHasSeparatePurposeAndEnforcesExpiry()
     {
-        var user = new Usuario { Id = Guid.NewGuid(), SecurityStamp = Guid.NewGuid().ToString() };
+        var user = new Usuario
+        {
+            Id = Guid.NewGuid(),
+            SecurityStamp = Guid.NewGuid().ToString()
+        };
         var store = new Mock<IUserSecurityStampStore<Usuario>>();
         store.Setup(x => x.GetUserIdAsync(user, It.IsAny<CancellationToken>())).ReturnsAsync(user.Id.ToString());
         store.Setup(x => x.GetSecurityStampAsync(user, It.IsAny<CancellationToken>())).ReturnsAsync(user.SecurityStamp!);
@@ -84,19 +91,29 @@ public sealed class SecurityHardeningTests
     public async Task GeneralRateLimitPartitionsByIpAndRejectsWithoutQueue()
     {
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
-        { ["RateLimit:GeneralPermitLimit"] = "2", ["RateLimit:GeneralWindowSeconds"] = "60" }).Build();
+        {
+            ["RateLimit:GeneralPermitLimit"] = "2",
+            ["RateLimit:GeneralWindowSeconds"] = "60"
+        }).Build();
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddOrqelithApiRateLimit(config);
         using var provider = services.BuildServiceProvider();
         var options = provider.GetRequiredService<IOptions<RateLimiterOptions>>().Value;
         using var limiter = options.GlobalLimiter!;
-        var a = new DefaultHttpContext(); a.Connection.RemoteIpAddress = IPAddress.Parse("192.0.2.1");
-        var b = new DefaultHttpContext(); b.Connection.RemoteIpAddress = IPAddress.Parse("192.0.2.2");
-        using var first = await limiter.AcquireAsync(a); using var second = await limiter.AcquireAsync(a);
-        using var rejected = await limiter.AcquireAsync(a); using var independent = await limiter.AcquireAsync(b);
-        Assert.True(first.IsAcquired); Assert.True(second.IsAcquired); Assert.False(rejected.IsAcquired);
-        Assert.True(independent.IsAcquired); Assert.Equal(429, options.RejectionStatusCode);
+        var a = new DefaultHttpContext();
+        a.Connection.RemoteIpAddress = IPAddress.Parse("192.0.2.1");
+        var b = new DefaultHttpContext();
+        b.Connection.RemoteIpAddress = IPAddress.Parse("192.0.2.2");
+        using var first = await limiter.AcquireAsync(a);
+        using var second = await limiter.AcquireAsync(a);
+        using var rejected = await limiter.AcquireAsync(a);
+        using var independent = await limiter.AcquireAsync(b);
+        Assert.True(first.IsAcquired);
+        Assert.True(second.IsAcquired);
+        Assert.False(rejected.IsAcquired);
+        Assert.True(independent.IsAcquired);
+        Assert.Equal(429, options.RejectionStatusCode);
         Assert.Throws<InvalidOperationException>(() => new ServiceCollection().AddOrqelithApiRateLimit(
             new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["RateLimit:GeneralPermitLimit"] = "0" }).Build()));
     }

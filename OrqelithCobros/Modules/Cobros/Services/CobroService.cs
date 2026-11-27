@@ -14,6 +14,7 @@ using OrqelithCobros.Modules.Cobros.Mapper;
 using OrqelithCobros.Modules.Cobros.Repository;
 using OrqelithCommon.Contracts.Clientes;
 using OrqelithCommon.Exceptions;
+using OrqelithCommon.Security;
 
 namespace OrqelithCobros.Modules.Cobros.Services;
 
@@ -22,11 +23,13 @@ public sealed class CobroService : ICobroService
     private readonly ICobroRepository _cobros;
     private readonly IIdempotencyRepository _idempotency;
     private readonly IClientesApiClient _clientes;
-    public CobroService(ICobroRepository cobros, IIdempotencyRepository idempotency, IClientesApiClient clientes)
+    private readonly IModuleAdmission _admission;
+    public CobroService(ICobroRepository cobros, IIdempotencyRepository idempotency, IClientesApiClient clientes, IModuleAdmission admission)
     {
         _cobros = cobros;
         _idempotency = idempotency;
         _clientes = clientes;
+        _admission = admission;
     }
 
     public async Task<CobroResponseDto> CreateAsync(CreateCobroDto dto, Guid usuarioId, string idempotencyKey)
@@ -49,10 +52,14 @@ public sealed class CobroService : ICobroService
                 throw new ConflictException("La clave de idempotencia ya se utilizó con otro contenido.");
             return CobroMapper.ToResponse(existing.Cobro);
         }
+        // Replay of a committed operation is allowed even when new admissions are paused.
+        await _admission.RequireNewOperationAsync(BusinessModules.Cobros);
         var persona = await _clientes.GetPersonaAsync(dto.PersonaId);
-        if (!persona.Activo) throw new BusinessException("El cliente está inactivo.");
+        if (!persona.Activo)
+            throw new BusinessException("El cliente está inactivo.");
         var requiredType = persona.TipoPersona == TipoPersona.Juridica ? TipoCobro.Empresarial : TipoCobro.Individual;
-        if (dto.TipoCobro != requiredType) throw new BusinessException("El tipo de cobro no coincide con el tipo de cliente.");
+        if (dto.TipoCobro != requiredType)
+            throw new BusinessException("El tipo de cobro no coincide con el tipo de cliente.");
         var cobro = CobroMapper.ToEntity(dto, persona, usuarioId);
         await _cobros.AddAsync(cobro);
         await _idempotency.AddAsync(new IdempotencyRecord
@@ -63,7 +70,10 @@ public sealed class CobroService : ICobroService
             CobroId = cobro.Id,
             Cobro = cobro
         });
-        try { await _cobros.SaveChangesAsync(); }
+        try
+        {
+            await _cobros.SaveChangesAsync();
+        }
         catch (DbUpdateException error) when (error.InnerException is SqlException sql && (sql.Number == 2601 || sql.Number == 2627))
         {
             // Una solicitud concurrente pudo haber confirmado primero el mismo cobro.

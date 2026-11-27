@@ -10,24 +10,35 @@ using OrqelithClientes.Modules.Personas.Mapper;
 using OrqelithClientes.Modules.Personas.Repository;
 using OrqelithCommon.Contracts.Clientes;
 using OrqelithCommon.Exceptions;
+using OrqelithCommon.Security;
 
 namespace OrqelithClientes.Modules.Personas.Services;
 
 public sealed class PersonaService : IPersonaService
 {
     private readonly IPersonaRepository _repository;
-    public PersonaService(IPersonaRepository repository) => _repository = repository;
+    private readonly IModuleAdmission _admission;
+    public PersonaService(IPersonaRepository repository, IModuleAdmission admission)
+    {
+        _repository = repository;
+        _admission = admission;
+    }
 
     public async Task<PersonaResponseDto> CreateAsync(CreatePersonaDto dto, Guid propietarioUsuarioId)
     {
         ValidateName(dto.TipoPersona, dto.Nombres, dto.Apellidos, dto.RazonSocial);
-        if (propietarioUsuarioId == Guid.Empty) throw new UnauthorizedAppException("Usuario inválido.");
+        if (propietarioUsuarioId == Guid.Empty)
+            throw new UnauthorizedAppException("Usuario inválido.");
+        await _admission.RequireNewOperationAsync(BusinessModules.Clientes);
         var entity = PersonaMapper.ToEntity(dto);
         entity.PropietarioUsuarioId = propietarioUsuarioId;
         if (await _repository.GetByDocumentoAsync(entity.TipoDocumento, entity.NumeroDocumento, propietarioUsuarioId) is not null)
             throw new ConflictException("Ya existe una persona con este tipo y número de documento.");
         await _repository.AddAsync(entity);
-        try { await _repository.SaveChangesAsync(); }
+        try
+        {
+            await _repository.SaveChangesAsync();
+        }
         catch (DbUpdateException error) when (error.InnerException is SqlException sql && (sql.Number == 2601 || sql.Number == 2627))
         {
             throw new ConflictException("No fue posible guardar la persona. Verifique si el documento ya existe.");
@@ -99,6 +110,7 @@ public sealed class PersonaService : IPersonaService
             if (string.IsNullOrWhiteSpace(razonSocial))
                 throw new BusinessException("La persona jurídica necesita razón social.");
         }
-        else throw new BusinessException("Tipo de persona inválido.");
+        else
+            throw new BusinessException("Tipo de persona inválido.");
     }
 }

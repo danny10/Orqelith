@@ -9,7 +9,10 @@ public class ListRequestDto
 {
     public int Pagina { get; set; } = 1;
     public int TamanoPagina { get; set; } = PageBounds.DefaultSize;
-    public string? OrdenCampo { get; set; }
+    public string? OrdenCampo
+    {
+        get; set;
+    }
     public string OrdenDireccion { get; set; } = "desc";
 }
 
@@ -18,7 +21,8 @@ public static class ListRules
     public static (string Campo, bool Ascendente) Validate(ListRequestDto request,
         string campoDefecto, params string[] camposPermitidos)
     {
-        if (request is null) throw new BusinessException("Se requiere el cuerpo de búsqueda.");
+        if (request is null)
+            throw new BusinessException("Se requiere el cuerpo de búsqueda.");
         PageBounds.Validate(request.Pagina, request.TamanoPagina);
         var field = string.IsNullOrWhiteSpace(request.OrdenCampo) ? campoDefecto : request.OrdenCampo.Trim();
         if (!camposPermitidos.Contains(field, StringComparer.OrdinalIgnoreCase))
@@ -33,7 +37,8 @@ public static class ListRules
     /// <summary>Limits input cost; EF Core parameterizes all search values.</summary>
     public static string? Text(string? value, int max = 120)
     {
-        if (value is null) return null;
+        if (value is null)
+            return null;
         var normalized = value.Trim();
         if (normalized.Length > max)
             throw new BusinessException($"Un filtro de búsqueda supera el máximo de {max} caracteres.");
@@ -41,7 +46,8 @@ public static class ListRules
     }
     public static void Dates(DateTimeOffset? from, DateTimeOffset? to)
     {
-        if (from > to) throw new BusinessException("El rango de fechas es inválido.");
+        if (from > to)
+            throw new BusinessException("El rango de fechas es inválido.");
     }
     public static void Amounts(decimal? from, decimal? to)
     {

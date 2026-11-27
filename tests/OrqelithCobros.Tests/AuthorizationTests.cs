@@ -10,6 +10,14 @@ namespace OrqelithCobros.Tests;
 public class AuthorizationTests
 {
     [Theory]
+    [InlineData(nameof(CobrosController.Create), Permissions.CobrosCreate)]
+    [InlineData(nameof(CobrosController.Update), Permissions.CobrosUpdate)]
+    public void Cobros_ExigePermisoPorOperacion(string method, string policy)
+    {
+        Assert.Equal(policy, typeof(CobrosController).GetMethod(method)!.GetCustomAttribute<AuthorizeAttribute>()!.Policy);
+    }
+
+    [Theory]
     [InlineData(typeof(CobrosController))]
     [InlineData(typeof(PagosController))]
     public void TodosLosEndpointsCobros_ExigenAutenticacion(Type controlador)
@@ -18,13 +26,13 @@ public class AuthorizationTests
     }
 
     [Theory]
-    [InlineData("RegistrarAbono")]
-    [InlineData("RegistrarPagoTotal")]
-    public void RegistrarMovimientos_ExigePermisoPago(string nombreMetodo)
+    [InlineData("RegistrarAbono", Permissions.PagosAbono)]
+    [InlineData("RegistrarPagoTotal", Permissions.PagosTotal)]
+    public void RegistrarMovimientos_ExigePermisoPago(string nombreMetodo, string policy)
     {
         var action = typeof(PagosController).GetMethod(nombreMetodo)!;
         var authorize = action.GetCustomAttribute<AuthorizeAttribute>();
         Assert.NotNull(authorize);
-        Assert.Equal(Permissions.PagosWrite, authorize!.Policy);
+        Assert.Equal(policy, authorize!.Policy);
     }
 }

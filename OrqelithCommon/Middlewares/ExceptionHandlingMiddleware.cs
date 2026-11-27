@@ -26,10 +26,13 @@ public sealed class ExceptionHandlingMiddleware
         }
         catch (Exception exception)
         {
-            if (context.Response.HasStarted) throw;
+            if (context.Response.HasStarted)
+                throw;
             int status = exception is AppException app ? app.StatusCode : StatusCodes.Status500InternalServerError;
-            if (status >= 500) _logger.LogError(exception, "Fallo no controlado {TraceId}", context.TraceIdentifier);
-            else _logger.LogWarning("Solicitud rechazada {TraceId} {StatusCode} {ExceptionType}",
+            if (status >= 500)
+                _logger.LogError(exception, "Fallo no controlado {TraceId}", context.TraceIdentifier);
+            else
+                _logger.LogWarning("Solicitud rechazada {TraceId} {StatusCode} {ExceptionType}",
                 context.TraceIdentifier, status, exception.GetType().Name);
             context.Response.Clear();
             context.Response.StatusCode = status;
@@ -41,7 +44,8 @@ public sealed class ExceptionHandlingMiddleware
                 Instance = context.Request.Path.ToString()
             };
             problem.Extensions["traceId"] = context.TraceIdentifier;
-            if (exception is UnauthorizedAppException { Code: { } code }) problem.Extensions["code"] = code;
+            if (exception is UnauthorizedAppException { Code: { } code })
+                problem.Extensions["code"] = code;
             context.Response.ContentType = "application/problem+json";
             await context.Response.WriteAsJsonAsync(problem);
         }

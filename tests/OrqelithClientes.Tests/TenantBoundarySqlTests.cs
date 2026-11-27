@@ -15,6 +15,7 @@ using OrqelithCommon.Security;
 using OrqelithCommon.Contracts.Clientes;
 using Xunit;
 namespace OrqelithClientes.Tests;
+
 public sealed class TenantBoundarySqlTests
 {
     [ClientesSqlFact]
@@ -32,34 +33,67 @@ public sealed class TenantBoundarySqlTests
         var opts = new DbContextOptionsBuilder<ClientesDbContext>().UseSqlServer(builder.ConnectionString).Options;
         var orgA = new TenantTestScope(Guid.NewGuid());
         var orgB = new TenantTestScope(Guid.NewGuid());
-        var person = new Persona { TipoDocumento = "CC", NumeroDocumento = "1001", TipoPersona = TipoPersona.Natural,
-            Nombres = "Prueba", Apellidos = "A", Email = "a@test.local", PropietarioUsuarioId = Guid.NewGuid() };
+        var person = new Persona
+        {
+            TipoDocumento = "CC",
+            NumeroDocumento = "1001",
+            TipoPersona = TipoPersona.Natural,
+            Nombres = "Prueba",
+            Apellidos = "A",
+            Email = "a@test.local",
+            PropietarioUsuarioId = Guid.NewGuid()
+        };
         await using var setup = new ClientesDbContext(opts, orgA);
         await setup.Database.EnsureCreatedAsync();
         try
         {
             setup.Personas.Add(person);
-            var legal = new Persona { TipoDocumento="NIT", NumeroDocumento="2002", TipoPersona=TipoPersona.Juridica,
-                RazonSocial="Empresa A", Email="empresa-a@example.test", PropietarioUsuarioId=person.PropietarioUsuarioId };
-            setup.Personas.Add(legal); setup.Empresas.Add(new Empresa { PersonaId=legal.Id, Persona=legal });
+            var legal = new Persona
+            {
+                TipoDocumento = "NIT",
+                NumeroDocumento = "2002",
+                TipoPersona = TipoPersona.Juridica,
+                RazonSocial = "Empresa A",
+                Email = "empresa-a@example.test",
+                PropietarioUsuarioId = person.PropietarioUsuarioId
+            };
+            setup.Personas.Add(legal);
+            setup.Empresas.Add(new Empresa
+            {
+                PersonaId = legal.Id,
+                Persona = legal
+            });
             await setup.SaveChangesAsync();
             await using var another = new ClientesDbContext(opts, orgB);
             Assert.Null(await another.Personas.SingleOrDefaultAsync(x => x.Id == person.Id));
             Assert.Empty(await another.Personas.ToListAsync());
             var owner = person.PropietarioUsuarioId!.Value;
-            var persons = new PersonaRepository(another); var companies = new EmpresaRepository(another);
+            var persons = new PersonaRepository(another);
+            var companies = new EmpresaRepository(another);
             Assert.Null(await persons.GetByIdAsync(person.Id, owner, true));
             Assert.Null(await companies.GetDetalleAsync(legal.Id, owner, true));
             Assert.Empty(await companies.ListPersonasJuridicasAsync(owner, true));
-            await Assert.ThrowsAsync<NotFoundException>(() => new PersonaService(persons).UpdateAsync(person.Id,
-                new UpdatePersonaDto { Nombres="Intruso", Apellidos="Intento", Email="intruso@example.test" }, owner, true));
-            await Assert.ThrowsAsync<NotFoundException>(() => new EmpresaService(companies).UpdateAsync(legal.Id,
-                new ActualizarEmpresaDto { RazonSocial="Intruso", Email="intruso@example.test" }, owner, true));
+            await Assert.ThrowsAsync<NotFoundException>(() => new PersonaService(persons, new AllowModuleAdmissionForTest()).UpdateAsync(person.Id,
+                new UpdatePersonaDto
+                {
+                    Nombres = "Intruso",
+                    Apellidos = "Intento",
+                    Email = "intruso@example.test"
+                }, owner, true));
+            await Assert.ThrowsAsync<NotFoundException>(() => new EmpresaService(companies, new AllowModuleAdmissionForTest()).UpdateAsync(legal.Id,
+                new ActualizarEmpresaDto
+                {
+                    RazonSocial = "Intruso",
+                    Email = "intruso@example.test"
+                }, owner, true));
             await using var noContext = new ClientesDbContext(opts, new DenyTenantScope());
             Assert.Empty(await noContext.Personas.ToListAsync());
             await using var same = new ClientesDbContext(opts, orgA);
             Assert.NotNull(await same.Personas.SingleOrDefaultAsync(x => x.Id == person.Id));
         }
-        finally { await setup.Database.EnsureDeletedAsync(); }
+        finally
+        {
+            await setup.Database.EnsureDeletedAsync();
+        }
     }
 }

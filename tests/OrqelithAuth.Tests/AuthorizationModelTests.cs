@@ -8,6 +8,7 @@ using OrqelithCommon.Constants;
 using OrqelithCommon.Security;
 using Xunit;
 namespace OrqelithAuth.Tests;
+
 public class AuthorizationModelTests
 {
     [Fact]
@@ -35,12 +36,22 @@ public class AuthorizationModelTests
         services.AddLogging();
         services.AddOrqelithJwt(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["Jwt:Issuer"] = "test", ["Jwt:Audience"] = "test", ["Jwt:Key"] = new string('k', 40)
+            ["Jwt:Issuer"] = "test",
+            ["Jwt:Audience"] = "test",
+            ["Jwt:Key"] = new string('k', 40)
         }).Build());
         using var provider = services.BuildServiceProvider();
-        var claims = new List<Claim> { new(ClaimTypes.Role, role), new(Permissions.ClaimType, Permissions.ClientesWrite) };
-        if (tenant) claims.Add(new("org_id", Guid.NewGuid().ToString()));
-        if (mfa) { claims.Add(new("amr", "mfa")); claims.Add(new("mfa_ts", DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString())); }
+        var claims = new List<Claim> {
+new(ClaimTypes.Role, role),
+new(Permissions.ClaimType, Permissions.ClientesWrite)
+};
+        if (tenant)
+            claims.Add(new("org_id", Guid.NewGuid().ToString()));
+        if (mfa)
+        {
+            claims.Add(new("amr", "mfa"));
+            claims.Add(new("mfa_ts", DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString()));
+        }
         var user = new ClaimsPrincipal(new ClaimsIdentity(claims, "test"));
         var result = await provider.GetRequiredService<IAuthorizationService>().AuthorizeAsync(user, null, Permissions.ClientesWrite);
         Assert.Equal(allowed, result.Succeeded);

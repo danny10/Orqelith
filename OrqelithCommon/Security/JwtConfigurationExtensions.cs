@@ -35,6 +35,7 @@ public static class JwtConfigurationExtensions
                     ValidIssuer = options.Issuer,
                     ValidateAudience = true,
                     ValidAudience = options.Audience,
+                    ValidAlgorithms = new[] { SecurityAlgorithms.HmacSha256 },
                     ValidateIssuerSigningKey = true,
                     IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(options.Key)),
                     ValidateLifetime = true,
@@ -49,11 +50,11 @@ public static class JwtConfigurationExtensions
         {
             policy.FallbackPolicy = new AuthorizationPolicyBuilder(JwtBearerDefaults.AuthenticationScheme)
                 .RequireAuthenticatedUser().Build();
-            foreach (var permission in Permissions.GlobalPermissions)
+            foreach (var permission in Permissions.PolicyNames)
                 policy.AddPolicy(permission, builder => builder.RequireAuthenticatedUser()
-                    .RequireAssertion(context => context.User.HasPermission(permission) &&
+                    .RequireAssertion(context => !PasswordChangeRestriction.IsRequired(context.User) && context.User.HasPolicyGrant(permission) &&
                         (permission != Permissions.AuditoriaRead || context.User.IsInRole(OrqelithCommon.Constants.Roles.AdministradorGlobal)) &&
-                        (!(permission.StartsWith("clientes.", StringComparison.Ordinal) || permission.StartsWith("cobros.", StringComparison.Ordinal) || permission.StartsWith("pagos.", StringComparison.Ordinal)) ||
+                        (!(permission.StartsWith("clientes.", StringComparison.Ordinal) || permission.StartsWith("cobros.", StringComparison.Ordinal) || permission.StartsWith("pagos.", StringComparison.Ordinal) || permission.StartsWith("flujos.", StringComparison.Ordinal)) ||
                          (Guid.TryParse(context.User.FindFirst("org_id")?.Value, out var tenantId) && tenantId != Guid.Empty)) &&
                         (!context.User.IsInRole(OrqelithCommon.Constants.Roles.AdministradorGlobal) ||
                           HasSessionMfa(context.User))));

@@ -58,11 +58,15 @@ public sealed class EmpresaRepository : IEmpresaRepository
             (esAdministrador || p.PropietarioUsuarioId == propietarioUsuarioId) &&
             p.TipoPersona == TipoPersona.Juridica &&
             (!request.Activo.HasValue || p.Activo == request.Activo.Value));
-        if (texto is not null) query = query.Where(p =>
+        if (texto is not null)
+            query = query.Where(p =>
             (p.RazonSocial != null && p.RazonSocial.Contains(texto)) || p.NumeroDocumento.Contains(texto));
-        if (doc is not null) query = query.Where(p => p.NumeroDocumento.Contains(doc));
-        if (tipoDoc is not null) query = query.Where(p => p.TipoDocumento == tipoDoc);
-        if (email is not null) query = query.Where(p => p.Email.Contains(email));
+        if (doc is not null)
+            query = query.Where(p => p.NumeroDocumento.Contains(doc));
+        if (tipoDoc is not null)
+            query = query.Where(p => p.TipoDocumento == tipoDoc);
+        if (email is not null)
+            query = query.Where(p => p.Email.Contains(email));
         var total = await query.CountAsync();
         var ordered = campo switch
         {

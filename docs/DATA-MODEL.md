@@ -6,9 +6,9 @@ Orqelith uses SQL Server with independent EF Core 10 contexts and databases. SQL
 
 | Database | DbContext | Main mapped tables |
 | --- | --- | --- |
-| `OrqelithAuthDb` | `AuthDbContext` | `Usuario`, `Rol`, `UsuarioRol`, `UsuarioClaim`, `UsuarioLogin`, `UsuarioToken`, `RolClaim`, `RefreshToken` |
+| `OrqelithAuthDb` | `AuthDbContext` | `Usuario`, `Rol`, `UsuarioRol`, `UsuarioClaim`, `UsuarioLogin`, `UsuarioToken`, `RolClaim`, `RefreshToken`, `Organizacion`, `Membresia` |
 | `OrqelithClientesDb` | `ClientesDbContext` | `Persona`, `Empresa` |
-| `OrqelithCobrosDb` | `CobrosDbContext` | `Cobro`, `IdempotencyRecord`, `Pago` |
+| `OrqelithCobrosDb` | `CobrosDbContext` | `Cobro`, `IdempotencyRecord`, `Pago`, `OutboxEvent` |
 
 ### Core relationships
 
@@ -27,11 +27,11 @@ flowchart TD
 | --- | --- |
 | `Usuario` | GUID user ID, email, password hash, active flag, name; managed with ASP.NET Core Identity |
 | `RefreshToken` | `REFRESH_TOKEN_ID`, `USUARIO_ID`, unique `TOKEN_HASH` (SHA-256 hex), `EXPIRA_UTC`, `REVOCADO_UTC` |
-| `Persona` | `PERSONA_ID`, `TIPO_PERSONA`, `TIPO_DOCUMENTO`, `NUMERO_DOCUMENTO`, names/`RAZON_SOCIAL`, contacts, `ACTIVO`; unique `(TipoDocumento, NumeroDocumento)` |
+| `Persona` | `PERSONA_ID`, `TIPO_PERSONA`, `TIPO_DOCUMENTO`, `NUMERO_DOCUMENTO`, names/`RAZON_SOCIAL`, contacts, `ACTIVO`; unique `(OrganizacionId, TipoDocumento, NumeroDocumento)` |
 | `Empresa` | `PERSONA_ID` is both PK and FK to `Persona`; commercial name, legal representative, CIIU, registration and verification digit |
 | `Cobro` | `COBRO_ID`, `PERSONA_ID`, `USUARIO_ID`, `TIPO_COBRO`, `VALOR_TOTAL`, `SALDO_PENDIENTE`, `ESTADO`, `MONEDA`, due date |
-| `IdempotencyRecord` | `USUARIO_ID`, `CLAVE`, request SHA-256 hash, `COBRO_ID`; unique `(UsuarioId, Clave)` |
-| `Pago` | `PAGO_ID`, `COBRO_ID`, `USUARIO_ID`, unique `(UsuarioId, ClaveIdempotencia)`, `TIPO_MOVIMIENTO`, `MONTO`, before/after balances and method/reference |
+| `IdempotencyRecord` | `USUARIO_ID`, `CLAVE`, request SHA-256 hash, `COBRO_ID`; unique `(OrganizacionId, UsuarioId, Clave)` |
+| `Pago` | `PAGO_ID`, `COBRO_ID`, `USUARIO_ID`, unique `(OrganizacionId, UsuarioId, ClaveIdempotencia)`, `TIPO_MOVIMIENTO`, `MONTO`, before/after balances and method/reference |
 
 **Enums persisted as integers:** `TipoPersona` Natural=1, Juridica=2; `TipoCobro` Individual=1, Empresarial=2; `EstadoCobro` Pendiente=1, Parcial=2, Pagado=3, Anulado=4; `TipoMovimientoPago` Abono=1, PagoTotal=2.
 
@@ -41,9 +41,9 @@ flowchart TD
 
 | Service | Migrations, in order |
 | --- | --- |
-| Auth | `InitialCreate` → `NormalizarColumnasAuth` |
-| Clientes | `InitialCreate` → `NormalizarColumnasYAgregarEmpresa` |
-| Cobros | `InitialCreate` → `NormalizarColumnasCobros` → `AgregarPagosAbonos` |
+| Auth | 17; `InitialCreate` … `AprobacionesDosEtapas` |
+| Clientes | 6; `InitialCreate` … `IndicesListadosYAuditoria` |
+| Cobros | 7; `InitialCreate` … `OutboxPagos` |
 
 Migrations are committed as C# source and **run manually**. They are not called automatically by `Program.cs`. From the solution root, after checking private connection configuration and the exact SQL target:
 
@@ -55,3 +55,7 @@ dotnet ef database update --project ./OrqelithCobros --startup-project ./Orqelit
 ```
 
 **Safety rule:** never run these commands on an unverified server or reuse a stored connection belonging to another project. Do not modify generated snapshots by hand. The bootstrap script `scripts/01_PrepararBases.ps1` can change local configuration and run migrations; it must not be used as a harmless check.
+
+## Phase 3 entities
+
+`AuthDbContext`: `OrganizacionModulo`, `UnidadOrganizacional`, `AsignacionSucursal`, `EspacioPersonal`, `ReglaFlujo`, `SolicitudFlujo` and `AuditEvent`. Memberships connect accounts and organizations; personal space grants no business membership. Reissue preserves the preceding request. Charges adds tenant-scoped `OutboxEvent`; insertion accompanies payment and the context currently disallows updating/deleting events. Business operations are scoped by organization and, where applicable, owner. The 17/6/7 migrations were previously verified in validation; formatting alone does not require rerunning them. To revert a migration, explicitly choose the previous migration after backup and review potential data loss; do not revert this phase for formatting.

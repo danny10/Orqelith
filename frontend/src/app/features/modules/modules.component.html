@@ -1,0 +1,90 @@
+<section class="content modules-page">
+  <div class="page-heading">
+    <span class="eyebrow">PLATAFORMA MODULAR</span>
+    <h1>Módulos</h1>
+    <p>Consulta las capacidades de tu organización y los permisos autorizados por el servidor.</p>
+  </div>
+  <app-own-branches />
+  @let state = view();
+  @if (state.kind === 'loading') {
+    <p role="status">Consultando los módulos del contexto actual…</p>
+  } @else if (state.kind === 'error') {
+    <div class="empty-panel"
+      ><p class="form-error" role="alert">{{state.message}}</p>
+      <button
+        mat-stroked-button
+        type="button"
+        (click)="reload()"
+        [disabled]="refreshing() || saving()"
+        >Reintentar consulta</button
+      >
+    </div>
+  } @else {
+    <p class="module-note"
+      >Pausar nuevas altas conserva la consulta, mantenimiento, pagos y decisiones de solicitudes
+      existentes según los permisos vigentes. No equivale a desactivar el módulo completo. La
+      disponibilidad por acción no sustituye las validaciones del recurso ni las reglas de
+      negocio.</p
+    >
+    @if (state.data.modulos.length === 0) {
+      <div class="empty-panel" role="status">No tienes módulos operativos autorizados.</div>
+    } @else {
+      <div class="module-grid">
+        @for (module of state.data.modulos; track module.codigo) {
+          <mat-card class="module-card">
+            <mat-card-header
+              class="module-card-header"
+              [class.module-card-header-available]="module.estado === 'backend_disponible'"
+            >
+              <mat-card-title>{{module.nombre}}</mat-card-title>
+              <mat-card-subtitle
+                >{{module.estado === 'backend_disponible' ? 'Backend disponible' : 'Planificado'}}</mat-card-subtitle
+              >
+            </mat-card-header>
+            <mat-card-content>
+              <p class="module-description">{{module.descripcion}}</p>
+              <strong class="module-access">{{accessLabel(module)}}</strong>
+              @if (module.admiteConfiguracion) {
+                <div class="admission-state"
+                  ><app-status-pill
+                    [active]="module.admiteAltas"
+                    activeLabel="Altas habilitadas"
+                    inactiveLabel="Altas pausadas"
+                /></div>
+              }
+              @if (module.acciones.length > 0) {
+                <ul class="module-actions" aria-label="Permisos por acción">
+                  @for (action of module.acciones; track action.codigo) {
+                    <li
+                      ><span>{{action.nombre}}</span
+                      ><strong
+                        [class.allowed]="action.autorizada && action.disponible"
+                        [class.paused]="action.autorizada && !action.disponible"
+                        >{{actionLabel(action)}}</strong
+                      ></li
+                    >
+                  }
+                </ul>
+              }
+              @if (module.dependencias.length > 0) {
+                <p class="dependencies">Dependencias: {{dependencyLabels(module)}}</p>
+              }
+            </mat-card-content>
+            @if (canConfigure(state.data, module)) {
+              <mat-card-actions align="end">
+                <button
+                  mat-stroked-button
+                  type="button"
+                  (click)="begin(module)"
+                  [disabled]="saving() || confirming() || refreshing()"
+                >
+                  {{module.admiteAltas ? 'Pausar nuevas altas' : 'Reanudar nuevas altas'}}
+                </button>
+              </mat-card-actions>
+            }
+          </mat-card>
+        }
+      </div>
+    }
+  }
+</section>

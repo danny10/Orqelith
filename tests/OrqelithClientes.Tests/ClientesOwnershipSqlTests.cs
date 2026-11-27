@@ -44,22 +44,58 @@ public sealed class ClientesOwnershipSqlTests
         csb.InitialCatalog = "OrqelithClientesTests_" + Guid.NewGuid().ToString("N");
         csb.ApplicationName = "Orqelith_Clientes_Aislamiento_xUnit";
         var opts = new DbContextOptionsBuilder<ClientesDbContext>().UseSqlServer(csb.ConnectionString).Options;
-        var owner = Guid.NewGuid(); var stranger = Guid.NewGuid();
-        var natural = new Persona { PropietarioUsuarioId = owner, TipoPersona = TipoPersona.Natural,
-            TipoDocumento = "CC", NumeroDocumento = "123", Nombres = "Ana", Apellidos = "Soto", Email = "ana@demo.local" };
-        var sameDoc = new Persona { PropietarioUsuarioId = stranger, TipoPersona = TipoPersona.Natural,
-            TipoDocumento = "CC", NumeroDocumento = "124", Nombres = "Otra", Apellidos = "Persona", Email = "otra@demo.local" };
-        var legacy = new Persona { TipoPersona = TipoPersona.Natural, TipoDocumento = "CC",
-            NumeroDocumento = "999", Nombres = "Antiguo", Apellidos = "Sin dueño", Email = "old@demo.local" };
-        var company = new Persona { PropietarioUsuarioId = owner, TipoPersona = TipoPersona.Juridica,
-            TipoDocumento = "NIT", NumeroDocumento = "9001", RazonSocial = "Prueba SAS", Email = "empresa@demo.local" };
-        await using (var setup = new ClientesDbContext(opts, TenantTestScope.Default)) await setup.Database.EnsureCreatedAsync();
+        var owner = Guid.NewGuid();
+        var stranger = Guid.NewGuid();
+        var natural = new Persona
+        {
+            PropietarioUsuarioId = owner,
+            TipoPersona = TipoPersona.Natural,
+            TipoDocumento = "CC",
+            NumeroDocumento = "123",
+            Nombres = "Ana",
+            Apellidos = "Soto",
+            Email = "ana@demo.local"
+        };
+        var sameDoc = new Persona
+        {
+            PropietarioUsuarioId = stranger,
+            TipoPersona = TipoPersona.Natural,
+            TipoDocumento = "CC",
+            NumeroDocumento = "124",
+            Nombres = "Otra",
+            Apellidos = "Persona",
+            Email = "otra@demo.local"
+        };
+        var legacy = new Persona
+        {
+            TipoPersona = TipoPersona.Natural,
+            TipoDocumento = "CC",
+            NumeroDocumento = "999",
+            Nombres = "Antiguo",
+            Apellidos = "Sin dueño",
+            Email = "old@demo.local"
+        };
+        var company = new Persona
+        {
+            PropietarioUsuarioId = owner,
+            TipoPersona = TipoPersona.Juridica,
+            TipoDocumento = "NIT",
+            NumeroDocumento = "9001",
+            RazonSocial = "Prueba SAS",
+            Email = "empresa@demo.local"
+        };
+        await using (var setup = new ClientesDbContext(opts, TenantTestScope.Default))
+            await setup.Database.EnsureCreatedAsync();
         try
         {
             await using (var db = new ClientesDbContext(opts, TenantTestScope.Default))
             {
                 db.Personas.AddRange(natural, sameDoc, company, legacy);
-                db.Empresas.Add(new Empresa { PersonaId = company.Id, Persona = company });
+                db.Empresas.Add(new Empresa
+                {
+                    PersonaId = company.Id,
+                    Persona = company
+                });
                 await db.SaveChangesAsync();
                 // Simula un registro pre-migración que no tiene organización asignada.
                 await db.Personas.Where(p => p.Id == legacy.Id)
@@ -85,21 +121,42 @@ public sealed class ClientesOwnershipSqlTests
             Assert.NotNull(await companies.GetDetalleAsync(company.Id, stranger, true));
             Assert.Single(await companies.ListPersonasJuridicasAsync(stranger, true));
             Assert.Null(await persons.GetByDocumentoAsync("CC", "123", Guid.NewGuid()));
-            var personaService = new PersonaService(persons);
+            var personaService = new PersonaService(persons, new AllowModuleAdmissionForTest());
             await Assert.ThrowsAsync<NotFoundException>(() => personaService.UpdateAsync(natural.Id,
-                new UpdatePersonaDto { Nombres = "Intruso", Apellidos = "Intento", Email = "intruso@demo.local" }, stranger));
-            var empresaService = new EmpresaService(companies);
+                new UpdatePersonaDto
+                {
+                    Nombres = "Intruso",
+                    Apellidos = "Intento",
+                    Email = "intruso@demo.local"
+                }, stranger));
+            var empresaService = new EmpresaService(companies, new AllowModuleAdmissionForTest());
             await Assert.ThrowsAsync<NotFoundException>(() => empresaService.UpdateAsync(company.Id,
-                new ActualizarEmpresaDto { RazonSocial = "Empresa intrusa", Email = "intruso@demo.local", Pais = "Colombia" }, stranger));
+                new ActualizarEmpresaDto
+                {
+                    RazonSocial = "Empresa intrusa",
+                    Email = "intruso@demo.local",
+                    Pais = "Colombia"
+                }, stranger));
             Assert.Equal("Ana", (await persons.GetByIdAsync(natural.Id, owner))!.Nombres);
             Assert.Equal("Prueba SAS", (await companies.GetPersonaJuridicaAsync(company.Id, owner))!.RazonSocial);
             // El administrador puede actualizar registros ajenos; el operador no.
             var adminPersona = await personaService.UpdateAsync(natural.Id,
-                new UpdatePersonaDto { Nombres = "Ana", Apellidos = "Actualizada", Email = "ana@demo.local", Pais = "Colombia" },
+                new UpdatePersonaDto
+                {
+                    Nombres = "Ana",
+                    Apellidos = "Actualizada",
+                    Email = "ana@demo.local",
+                    Pais = "Colombia"
+                },
                 stranger, true);
             Assert.Equal("Actualizada", adminPersona.Apellidos);
             var adminEmpresa = await empresaService.UpdateAsync(company.Id,
-                new ActualizarEmpresaDto { RazonSocial = "Prueba SAS admin", Email = "empresa@demo.local", Pais = "Colombia" },
+                new ActualizarEmpresaDto
+                {
+                    RazonSocial = "Prueba SAS admin",
+                    Email = "empresa@demo.local",
+                    Pais = "Colombia"
+                },
                 stranger, true);
             Assert.Equal("Prueba SAS admin", adminEmpresa.RazonSocial);
         }

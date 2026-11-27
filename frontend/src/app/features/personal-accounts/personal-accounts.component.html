@@ -1,0 +1,140 @@
+<section class="content accounts-page">
+  <div class="page-heading"
+    ><span class="eyebrow">ADMINISTRACIÓN GLOBAL</span><h1>Cuentas personales</h1
+    ><p>Administración de cuentas individuales, sin membresías ni permisos empresariales.</p></div
+  >
+  @if (!key()) {
+    <p role="alert">Sal de la organización para administrar cuentas personales.</p>
+  } @else {
+    <form class="orq-filter-panel orq-list-filters" (ngSubmit)="search()"
+      ><div class="orq-filter-fields personal-filters"
+        ><label
+          >Buscar<input
+            type="search"
+            name="searchText"
+            maxlength="256"
+            [(ngModel)]="searchText"
+            placeholder="Nombre o correo" /></label
+        ><div class="orq-filter-actions"
+          ><button mat-flat-button type="submit" [disabled]="saving() || !!currentDraft()"
+            >Buscar</button
+          ><button
+            mat-stroked-button
+            type="button"
+            (click)="resetSearch()"
+            [disabled]="saving() || !!currentDraft()"
+            >Limpiar</button
+          ></div
+        ></div
+      ></form
+    >
+    <div class="accounts-toolbar"
+      ><button
+        mat-flat-button
+        type="button"
+        [disabled]="saving() || !!currentDraft()"
+        (click)="begin()"
+        >+ Nueva cuenta</button
+      >
+      @if (result()?.data; as data) {
+        <span class="orq-record-count"
+          ><app-icon name="users" /> {{data.totalRegistros}}
+          {{data.totalRegistros === 1 ? 'cuenta personal' : 'cuentas personales'}}</span
+        >
+      }
+    </div>
+    <app-operation-notice [notice]="message()" />
+
+    @if (result(); as r) {
+      @if (r.error) {
+        <p class="form-error" role="alert">{{r.error}}</p><button
+          mat-stroked-button
+          (click)="reload()"
+          >Reintentar</button
+        >
+      }
+      @if (r.data; as data) {
+        <div class="table-wrap" tabindex="0"
+          ><table class="orq-data-table" aria-label="Cuentas personales"
+            ><thead
+              ><tr
+                ><th>Nombre</th><th>Correo</th><th>Estado</th><th>Contraseña inicial</th
+                ><th>Acción</th></tr
+              ></thead
+            ><tbody>
+              @for (account of data.registros; track account.usuarioId) {
+                <tr
+                  ><td>{{account.nombreCompleto}}</td
+                  ><td>{{account.email}}</td
+                  ><td><app-status-pill [active]="account.activo" /></td
+                  ><td>{{account.cambioContrasenaPendiente?'Pendiente':'Actualizada'}}</td
+                  ><td
+                    ><button
+                      mat-stroked-button
+                      type="button"
+                      [disabled]="saving() || !!currentDraft() || !account.version"
+                      (click)="begin(account)"
+                      >{{account.activo?'Desactivar':'Reactivar'}}</button
+                    ></td
+                  ></tr
+                >
+              } @empty {
+                <tr><td colspan="5">No hay cuentas para mostrar.</td></tr>
+              }
+            </tbody></table
+          ></div
+        >
+        <app-pagination
+          [page]="page()"
+          [pages]="data.totalPaginas"
+          [total]="data.totalRegistros"
+          [size]="pageSize()"
+          [busy]="saving() || !!currentDraft()"
+          (pageChange)="goPage($event)"
+          (sizeChange)="resize($event)"
+        />
+      }
+    } @else {
+      <p role="status">Cargando cuentas…</p>
+    }
+  }
+  <ng-template [orqDraftDialog]="!!currentDraft()" (dismissed)="dismiss()">
+    @if (currentDraft(); as d) {
+      <form class="orq-operation-form" (ngSubmit)="save()"
+        ><h2 mat-dialog-title
+          ><app-icon [name]="d.usuario ? 'users' : d.account?.activo ? 'pause' : 'check'" />
+          {{d.usuario ? 'Nueva cuenta personal' : d.account?.activo ? 'Desactivar cuenta' : 'Reactivar cuenta'}}</h2
+        ><div mat-dialog-content class="orq-operation-fields">
+          @if (d.usuario; as usuario) {
+            <app-provision-fields
+              [model]="usuario"
+              [allowExisting]="false"
+              [showErrors]="showErrors()"
+            />
+          } @else if (d.account; as account) {
+            <p>{{account.nombreCompleto}} — {{account.email}}</p
+            ><p>El cambio revocará las sesiones vigentes. No se eliminará información.</p>
+          }
+          <label class="orq-field"
+            >Motivo obligatorio *<textarea
+              rows="2"
+              maxlength="500"
+              [ngModel]="d.motivo"
+              (ngModelChange)="editReason($event)"
+              name="motivo"
+              required
+            ></textarea>
+          </label>
+          @if (showErrors()&&d.motivo.trim().length<5) {
+            <p class="form-error">Indica al menos cinco caracteres.</p>
+          }</div
+        ><mat-dialog-actions align="end"
+          ><button mat-stroked-button type="button" (click)="cancel()">Cancelar</button
+          ><button mat-flat-button type="submit" [disabled]="saving()"
+            >Confirmar</button
+          ></mat-dialog-actions
+        ></form
+      >
+    }
+  </ng-template>
+</section>

@@ -67,5 +67,9 @@ app.UseAuthorization();
 app.MapControllers();
 app.MapHub<TenantChangesHub>("/hubs/tenant", options => options.CloseOnAuthenticationExpiration = true);
 app.MapHealthChecks("/health/ready").AllowAnonymous();
-app.MapGet("/health", () => Results.Ok(new { status = "ok", service = "OrqelithClientes" })).AllowAnonymous();
+app.MapGet("/health", () => Results.Ok(new
+{
+    status = "ok",
+    service = "OrqelithClientes"
+})).AllowAnonymous();
 app.Run();

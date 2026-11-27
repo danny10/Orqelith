@@ -5,12 +5,12 @@
 > **Current update:** [Organization administration](ORGANIZACIONES_ADMIN.md). This specification supersedes historical public registration, recent-MFA, Postman and unscoped global-access workflows.
 
 
-> **List contract update:** list endpoints now accept `POST` with a JSON body; pagination, search and sorting are not sent through URL query parameters. Resource-by-ID GETs, mutations and SignalR are unchanged. See [filter and pagination contracts](PAGINATION_AND_REALTIME.md).
+> **List contract update:** commercial list endpoints accept `POST` with a JSON body; pagination, search and sorting are not sent through URL query parameters. Resource-by-ID GETs, mutations and SignalR are unchanged. See [filter and pagination contracts](PAGINATION_AND_REALTIME.md).
 ## Conventions
 
 Local development (from `launchSettings.json`): Auth `http://localhost:5101`, Clientes `http://localhost:5102`, Cobros `http://localhost:5103`. Swagger is available at `/swagger` **only in Development**. Each API exposes anonymous `GET /health`; its response reports process availability, not SQL/dependency readiness.
 
-Unless explicitly marked **Public**, routes require `Authorization: Bearer <ACCESS_TOKEN>`. Current roles include `AdministradorGlobal`, `AdministradorEmpresa`, and `Operador`, subject to specific permissions and a validated organization context. Public registration does not grant organization-wide privileges; authorized membership assignment is required.
+Unless explicitly marked **Public**, routes require `Authorization: Bearer <ACCESS_TOKEN>`. Current roles include `AdministradorGlobal`, `AdministradorEmpresa`, `Operador` and `Consulta`, subject to specific permissions and a validated organization context. Public registration is disabled (403). Personal accounts are provisioned by an authorized Global administrator.
 
 ### Auth (`:5101`)
 | Method | Route | Access | Purpose |
@@ -42,7 +42,7 @@ Unless explicitly marked **Public**, routes require `Authorization: Bearer <ACCE
 | Method | Route | Access | Purpose |
 | --- | --- | --- | --- |
 | POST | `/api/cobros` | Admin / Operator | Create charge; `Idempotency-Key` required; 201 |
-| GET | `/api/cobros/{id}` | Authenticated | Get owned charge (admin can read others) |
+| GET | `/api/cobros/{id}` | Authenticated | Read within organization and permission; Operator/Consulta owner-scoped |
 | POST | `/api/cobros/listar` | Authenticated | JSON-body paginated charge list with optional `personaId` filter and tenant-scoped authorization |
 | PUT | `/api/cobros/{id}` | Admin / Operator | Update description/due date only while pending |
 | POST | `/api/cobros/{cobroId}/abonos` | Admin / Operator | Record partial payment; `Idempotency-Key` required |
@@ -57,7 +57,7 @@ Unless explicitly marked **Public**, routes require `Authorization: Bearer <ACCE
 - `CrearEmpresaDto`: `tipoDocumento` (default `NIT`), `numeroDocumento`, `razonSocial`, `email`; optional details: `nombreComercial`, `representanteLegal`, `actividadEconomicaCiiu`, `matriculaMercantil`, `digitoVerificacion`.
 - `CreateCobroDto`: `personaId` (UUID), `tipoCobro` (1 individual; 2 business), `descripcion`, `valorTotal`, `moneda` (`COP` only), `fechaVencimiento` (`YYYY-MM-DD`). `valorTotal` must be positive and have up to two decimal places.
 - `RegistrarPagoDto`: `monto`, `metodoPago`, optional `referencia`, `observacion`. The amount is positive with up to two decimals. An installment must be **less** than outstanding balance; a full payment must equal outstanding balance.
-- `Idempotency-Key`: new UUID per distinct charge/payment request. Reuse with the same request returns the saved result; reuse with different content produces `409 Conflict`. For charges it is associated with the caller; payment requests share a per-user idempotency namespace.
+- `Idempotency-Key`: new UUID per distinct charge/payment request. Reuse with the same request returns the saved result; reuse with different content produces `409 Conflict`. The key is scoped by organization and user; charge and payment records use separate persistence.
 - Enums are serialized as **numbers** by the default JSON serializer used in this snapshot. JSON property names are camelCase under ASP.NET Core defaults.
 
 ### Illustrative requests (replace placeholders)
@@ -82,7 +82,7 @@ Content-Type: application/json
 
 ## Response and error formats
 
-Successful controller actions wrap results in `{ "success": true, "message": "...", "data": ... }`. Typical statuses: 200 queries/updates/payments, 201 resource creation; 400 validation/business rule; 401 unauthenticated/invalid credentials; 403 insufficient role; 404 missing or non-owned charge; 409 duplicate/conflicting state; 429 auth rate limit; 502 Clientes dependency error; 500 unexpected server error. ASP.NET validation and authentication errors may use their own framework-generated response format.
+Some successful controller actions wrap results in `{ "success": true, "message": "...", "data": ... }`. Typical statuses: 200 queries/updates/payments, 201 resource creation; 400 validation/business rule; 401 unauthenticated/invalid credentials; 403 insufficient role; 404 missing or non-owned charge; 409 duplicate/conflicting state; 429 applicable rate limit; 502 Clientes dependency error; 500 unexpected server error. ASP.NET validation and authentication errors may use their own framework-generated response format.
 
 Handled application exceptions use `application/problem+json` with `status`, `title`, `detail`, `instance` and `traceId`; the response header `X-Trace-Id` contains the request trace identifier. Internal exceptions do not expose their stack traces in the HTTP response.
 
@@ -91,3 +91,26 @@ See [Security](SECURITY.md) for the current authorization boundaries and [Data m
 
 ## Secure session transport and acceptance
 See [hardening and acceptance](HARDENING.md). JSON refresh is Development-only for non-browser clients; Angular uses an HttpOnly cookie.
+
+## Phase 3 contracts
+
+| Method | Route | Purpose |
+|---|---|---|
+| GET | `/api/modulos/actual` | Catalog and context capabilities |
+| PUT | `/api/modulos/{code}/admision` | Pause/resume admissions; authorized administration |
+| GET | `/api/modulos/admision/{code}` | Admission check with create permission |
+| GET, POST | `/api/estructura/unidades` | List and create units |
+| PUT | `/api/estructura/unidades/{id}` | Update unit |
+| GET | `/api/estructura/sucursales/{sucursalId}/asignaciones` | List assignments |
+| PUT | `/api/estructura/sucursales/{sucursalId}/asignaciones/{usuarioId}` | Assign/revoke according to DTO |
+| GET | `/api/estructura/sucursales/propias` | Own branches |
+| GET, POST, PUT | `/api/personal/espacio` | Account private space |
+| GET, POST | `/api/personal/cuentas` | List and create (authorized Global) |
+| PUT | `/api/personal/cuentas/{id}/estado` | Personal account state |
+| GET | `/api/flujos/reglas; /api/flujos/solicitudes; /api/flujos/responsables` | Lists by context/policy |
+| PUT | `/api/flujos/reglas` | Save rule, administration |
+| POST | `/api/flujos/solicitudes` | New request or linked reissue (`origenSolicitudId`, `origenVersion`) |
+| PUT | `/api/flujos/solicitudes/{id}/decision` | Approve, reject, cancel or reassign by permission |
+| GET | `/api/cobros/{cobroId}/conciliacion` | Reconciliation; admin and CobrosRead/PagosRead permissions |
+
+New administrative lists may use GET query parameters (`pagina`, `tamanoPagina`, etc.). DTOs and Development Swagger are authoritative for fields, validation and responses; no universal response envelope is promised. `404` can represent an out-of-scope resource; `429` follows rate-limit policies.

@@ -99,7 +99,8 @@ public sealed class SmtpEmailDelivery : ISecurityEmailDelivery
     {
         foreach (var value in values)
         {
-            if (!string.IsNullOrWhiteSpace(value)) return value;
+            if (!string.IsNullOrWhiteSpace(value))
+                return value;
         }
         return null;
     }

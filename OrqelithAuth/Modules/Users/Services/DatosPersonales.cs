@@ -6,13 +6,15 @@ using OrqelithAuth.Modules.Users.Dto;
 using OrqelithAuth.Modules.Users.Entities;
 using OrqelithCommon.Exceptions;
 namespace OrqelithAuth.Modules.Users.Services;
+
 public static class DatosPersonales
 {
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
     public static void Validate(DatosPersonalesDto dto)
     {
         var errors = new List<ValidationResult>();
-        if (!Validator.TryValidateObject(dto, new ValidationContext(dto), errors, true)) throw new BusinessException(string.Join(" | ", errors.Select(e=>e.ErrorMessage)));
+        if (!Validator.TryValidateObject(dto, new ValidationContext(dto), errors, true))
+            throw new BusinessException(string.Join(" | ", errors.Select(e => e.ErrorMessage)));
     }
     public static void Apply(Usuario user, DatosPersonalesDto dto)
     {
@@ -34,22 +36,27 @@ public static class DatosPersonales
         user.Direccion = Clean(dto.Direccion);
         user.NombreCompleto = dto.FullName();
         var phone = Clean(dto.Telefono);
-        if (user.PhoneNumber != phone) { user.PhoneNumber = phone; user.PhoneNumberConfirmed = false; }
+        if (user.PhoneNumber != phone)
+        {
+            user.PhoneNumber = phone;
+            user.PhoneNumberConfirmed = false;
+        }
     }
     public static DatosPersonalesDto Read(Usuario user) => new()
     {
-        PrimerNombre=user.PrimerNombre,
-        SegundoNombre=user.SegundoNombre,
-        PrimerApellido=user.PrimerApellido,
-        SegundoApellido=user.SegundoApellido,
-        PaisDocumento=user.PaisDocumento,
-        TipoDocumento=user.TipoDocumento,
-        NumeroDocumento=user.NumeroDocumento,
-        Sexo=user.Sexo,
-        FechaNacimiento=user.FechaNacimiento,
-        PaisResidencia=user.PaisResidencia,
-        Departamento=user.Departamento,
-        Ciudad=user.Ciudad,
-        Direccion=user.Direccion, Telefono=user.PhoneNumber
+        PrimerNombre = user.PrimerNombre,
+        SegundoNombre = user.SegundoNombre,
+        PrimerApellido = user.PrimerApellido,
+        SegundoApellido = user.SegundoApellido,
+        PaisDocumento = user.PaisDocumento,
+        TipoDocumento = user.TipoDocumento,
+        NumeroDocumento = user.NumeroDocumento,
+        Sexo = user.Sexo,
+        FechaNacimiento = user.FechaNacimiento,
+        PaisResidencia = user.PaisResidencia,
+        Departamento = user.Departamento,
+        Ciudad = user.Ciudad,
+        Direccion = user.Direccion,
+        Telefono = user.PhoneNumber
     };
 }

@@ -20,7 +20,7 @@ public sealed class PagosController : ControllerBase
 
     [HttpPost("pagos")]
     [OrqelithCommon.Realtime.NotifyTenantChange("pago", "created", "cobroId")]
-    [Authorize(Policy = Permissions.PagosWrite)]
+    [Authorize(Policy = Permissions.PagosTotal)]
     public async Task<ActionResult<ApiResponseDto<PagoResponseDto>>> RegistrarPagoTotal(
         Guid cobroId, [FromBody] RegistrarPagoDto dto, [FromHeader(Name = "Idempotency-Key")] string? clave)
     {
@@ -31,7 +31,7 @@ public sealed class PagosController : ControllerBase
 
     [HttpPost("abonos")]
     [OrqelithCommon.Realtime.NotifyTenantChange("pago", "created", "cobroId")]
-    [Authorize(Policy = Permissions.PagosWrite)]
+    [Authorize(Policy = Permissions.PagosAbono)]
     public async Task<ActionResult<ApiResponseDto<PagoResponseDto>>> RegistrarAbono(
         Guid cobroId, [FromBody] RegistrarPagoDto dto, [FromHeader(Name = "Idempotency-Key")] string? clave)
     {

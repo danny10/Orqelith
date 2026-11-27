@@ -1,0 +1,75 @@
+<section class="content personal-page">
+  <div class="page-heading"
+    ><span class="eyebrow">ESPACIO PERSONAL</span><h1>Mi espacio personal</h1
+    ><p
+      >Un espacio privado asociado a tu cuenta, independiente de las organizaciones que administras
+      o integras.</p
+    ></div
+  >
+  <p
+    >Los módulos de finanzas personales todavía están planificados. Crear este espacio no habilita
+    operaciones empresariales ni financieras. El acceso sigue sujeto a las políticas vigentes de tu
+    cuenta.</p
+  >
+  <app-operation-notice [notice]="activeNotice()" />
+  @if (state(); as current) {
+    @if (current.error) {
+      <p role="alert">{{current.error}}</p><button
+        mat-stroked-button
+        type="button"
+        (click)="reload()"
+        [disabled]="saving()"
+        >Reintentar</button
+      >
+    } @else if (current.data; as data) {
+      <div class="personal-card">
+        @if (data.espacio; as space) {
+          <h2>{{space.nombre}}</h2><p
+            >Espacio creado. Solo tu cuenta puede consultar o modificar su configuración.</p
+          >
+        } @else {
+          <h2>Aún no tienes un espacio personal</h2><p>Créalo sin registrar una empresa.</p>
+        }
+        <button
+          mat-flat-button
+          type="button"
+          (click)="begin()"
+          [disabled]="saving() || !!activeDraft()"
+          >{{data.espacio ? 'Editar nombre' : 'Crear mi espacio'}}</button
+        >
+      </div>
+    }
+  } @else {
+    <p role="status">Consultando tu espacio…</p>
+  }
+
+  <ng-template [orqDraftDialog]="!!activeDraft()" (dismissed)="dismiss()">
+    @if (activeDraft(); as d) {
+      <form class="orq-operation-form" (ngSubmit)="save()"
+        ><h2 mat-dialog-title
+          ><app-icon [name]="d.version ? 'edit' : 'plus'" />
+          {{d.version ? 'Editar espacio personal' : 'Crear espacio personal'}}</h2
+        ><div mat-dialog-content class="orq-operation-fields">
+          <label class="orq-field"
+            >Nombre del espacio *<input
+              name="nombre"
+              maxlength="100"
+              required
+              [ngModel]="d.nombre"
+              (ngModelChange)="edit($event)"
+              [disabled]="saving()"
+          /></label> </div
+        ><mat-dialog-actions align="end"
+          ><button mat-stroked-button type="button" (click)="cancel()" [disabled]="saving()"
+            >Cancelar</button
+          ><button
+            mat-flat-button
+            type="submit"
+            [disabled]="saving() || !valid(d)"
+            >{{saving() ? 'Guardando…' : 'Guardar'}}</button
+          ></mat-dialog-actions
+        ></form
+      >
+    }
+  </ng-template>
+</section>

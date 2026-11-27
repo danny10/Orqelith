@@ -21,7 +21,8 @@ public sealed class RolService : IRolService
         var (_, asc) = ListRules.Validate(request, "nombre", "nombre");
         var nombre = ListRules.Text(request.Nombre, 80);
         var query = _roles.Roles.AsNoTracking().AsQueryable();
-        if (nombre is not null) query = query.Where(x => x.Name != null && x.Name.Contains(nombre));
+        if (nombre is not null)
+            query = query.Where(x => x.Name != null && x.Name.Contains(nombre));
         var total = await query.CountAsync();
         var ordered = asc ? query.OrderBy(x => x.Name) : query.OrderByDescending(x => x.Name);
         var items = await ordered.ThenBy(x => x.Id).Skip((request.Pagina - 1) * request.TamanoPagina)

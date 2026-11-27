@@ -13,59 +13,75 @@ using OrqelithCommon.Exceptions;
 using Xunit;
 
 namespace OrqelithAuth.Tests;
+
 public sealed class BrowserSessionTransportTests
 {
     private static BrowserSessionTransport Transport(string environment = "Production")
     {
-        var host = new Mock<IHostEnvironment>(); host.SetupGet(x => x.EnvironmentName).Returns(environment);
+        var host = new Mock<IHostEnvironment>();
+        host.SetupGet(x => x.EnvironmentName).Returns(environment);
         return new BrowserSessionTransport(host.Object, new ConfigurationBuilder().AddInMemoryCollection(
             new Dictionary<string, string?> { ["BrowserSession:AllowedOrigins:0"] = "https://app.example.test" }).Build());
     }
     private static DefaultHttpContext Request(string handle, string origin = "https://app.example.test", string site = "same-origin")
     {
-        var http = new DefaultHttpContext(); http.Request.Scheme = "https";
+        var http = new DefaultHttpContext();
+        http.Request.Scheme = "https";
         http.Request.Headers[BrowserSessionTransport.HandleHeader] = handle;
-        http.Request.Headers["Origin"] = origin; http.Request.Headers["Sec-Fetch-Site"] = site; return http;
+        http.Request.Headers["Origin"] = origin;
+        http.Request.Headers["Sec-Fetch-Site"] = site;
+        return http;
     }
     [Fact]
     public void BrowserCookie_IsSecureHttpOnlyAndNotInJson()
     {
-        var transport = Transport(); var handle = Guid.NewGuid().ToString("N"); var http = Request(handle);
+        var transport = Transport();
+        var handle = Guid.NewGuid().ToString("N");
+        var http = Request(handle);
         Assert.Equal(handle, transport.ReadHandle(http));
         var result = transport.Write(http, handle, new AuthResponseDto(Guid.NewGuid(), "user@example.test", "jwt",
             DateTimeOffset.UtcNow.AddMinutes(15), "opaque-refresh", new[] { "Operador" }));
         Assert.Equal(string.Empty, result.RefreshToken);
         var cookie = http.Response.Headers["Set-Cookie"].ToString();
         Assert.Contains("__Host-OrqelithRefresh-" + handle, cookie);
-        Assert.Contains("httponly", cookie.ToLowerInvariant()); Assert.Contains("secure", cookie.ToLowerInvariant());
-        Assert.Contains("samesite=strict", cookie.ToLowerInvariant()); Assert.Contains("path=/", cookie.ToLowerInvariant());
+        Assert.Contains("httponly", cookie.ToLowerInvariant());
+        Assert.Contains("secure", cookie.ToLowerInvariant());
+        Assert.Contains("samesite=strict", cookie.ToLowerInvariant());
+        Assert.Contains("path=/", cookie.ToLowerInvariant());
         Assert.Equal("no-store", http.Response.Headers["Cache-Control"].ToString());
     }
     [Fact]
     public void RejectsCrossSiteAndMissingHeaderInProduction()
     {
-        var transport = Transport(); var handle = Guid.NewGuid().ToString("N");
-        Assert.Throws<ForbiddenAppException>(() => transport.ReadHandle(Request(handle,"https://evil.example.test","cross-site")));
-        Assert.Throws<ForbiddenAppException>(() => transport.ReadHandle(Request(handle,"https://evil.example.test")));
+        var transport = Transport();
+        var handle = Guid.NewGuid().ToString("N");
+        Assert.Throws<ForbiddenAppException>(() => transport.ReadHandle(Request(handle, "https://evil.example.test", "cross-site")));
+        Assert.Throws<ForbiddenAppException>(() => transport.ReadHandle(Request(handle, "https://evil.example.test")));
         Assert.Throws<ForbiddenAppException>(() => transport.ReadHandle(new DefaultHttpContext()));
         Assert.Throws<ForbiddenAppException>(() => transport.ReadHandle(Request("invalid")));
-        var http = Request(handle); http.Request.Scheme = "http";
+        var http = Request(handle);
+        http.Request.Scheme = "http";
         Assert.Throws<ForbiddenAppException>(() => transport.ReadHandle(http));
-        Assert.Throws<UnauthorizedAppException>(() => transport.RequireRefresh(Request(handle),handle));
+        Assert.Throws<UnauthorizedAppException>(() => transport.RequireRefresh(Request(handle), handle));
     }
     [Fact]
     public void NativeBodyTransport_IsDevelopmentOnlyAndCannotBeUsedByBrowser()
     {
-        var dev = Transport("Development"); Assert.Null(dev.ReadHandle(new DefaultHttpContext()));
-        var browser = Request(Guid.NewGuid().ToString("N")); browser.Request.Headers.Remove(BrowserSessionTransport.HandleHeader);
+        var dev = Transport("Development");
+        Assert.Null(dev.ReadHandle(new DefaultHttpContext()));
+        var browser = Request(Guid.NewGuid().ToString("N"));
+        browser.Request.Headers.Remove(BrowserSessionTransport.HandleHeader);
         Assert.Throws<ForbiddenAppException>(() => dev.ReadHandle(browser));
     }
     [Fact]
     public void CookieSelection_DoesNotReadAnotherTabCredential()
     {
-        var first=Guid.NewGuid().ToString("N"); var other=Guid.NewGuid().ToString("N"); var transport=Transport();
-        var http=Request(first); http.Request.Headers["Cookie"]="__Host-OrqelithRefresh-"+other+"=other-token";
-        Assert.Throws<UnauthorizedAppException>(()=>transport.RequireRefresh(http,first));
+        var first = Guid.NewGuid().ToString("N");
+        var other = Guid.NewGuid().ToString("N");
+        var transport = Transport();
+        var http = Request(first);
+        http.Request.Headers["Cookie"] = "__Host-OrqelithRefresh-" + other + "=other-token";
+        Assert.Throws<UnauthorizedAppException>(() => transport.RequireRefresh(http, first));
     }
     [Fact]
     public async Task BrowserRefresh_EmptyJsonUsesOnlyCookieAndRotates()
@@ -89,22 +105,27 @@ public sealed class BrowserSessionTransportTests
     [Fact]
     public void LoginProof_IsIndependentHttpOnlyCookie_AndClearedOnLogout()
     {
-        var transport = Transport(); var handle = Guid.NewGuid().ToString("N"); var http = Request(handle);
+        var transport = Transport();
+        var handle = Guid.NewGuid().ToString("N");
+        var http = Request(handle);
         transport.StartBrowserSession(http, handle);
         var cookie = http.Response.Headers["Set-Cookie"].ToString();
         Assert.Contains("__Host-OrqelithRefreshProof-" + handle, cookie);
         Assert.Contains("httponly", cookie.ToLowerInvariant());
         Assert.Contains("secure", cookie.ToLowerInvariant());
         Assert.Contains("samesite=strict", cookie.ToLowerInvariant());
-        var next = Request(handle); transport.Clear(next, handle);
+        var next = Request(handle);
+        transport.Clear(next, handle);
         Assert.Contains("__Host-OrqelithRefreshProof-" + handle, next.Response.Headers["Set-Cookie"].ToString());
     }
 
     [Fact]
     public async Task BrowserRefresh_RequiresProofForRecovery_AndIgnoresJsonMetadata()
     {
-        var handle = Guid.NewGuid().ToString("N"); var nonce = Guid.NewGuid().ToString("N");
-        var proof = new string('A',64); var http = Request(handle);
+        var handle = Guid.NewGuid().ToString("N");
+        var nonce = Guid.NewGuid().ToString("N");
+        var proof = new string('A', 64);
+        var http = Request(handle);
         http.Request.Headers[BrowserSessionTransport.AttemptHeader] = nonce;
         http.Request.Headers["Cookie"] = "__Host-OrqelithRefresh-" + handle + "=old-cookie; __Host-OrqelithRefreshProof-" + handle + "=" + proof;
         var dto = JsonSerializer.Deserialize<RefreshTokenDto>("{\"BrowserAttempt\":{\"Handle\":\"forged\",\"Nonce\":\"forged\",\"Proof\":\"forged\"}}")!;
@@ -116,7 +137,8 @@ public sealed class BrowserSessionTransportTests
         var controller = new AuthController(service.Object, Transport()) { ControllerContext = new ControllerContext { HttpContext = http } };
         var result = await controller.Refresh(dto);
         Assert.IsType<OkObjectResult>(result.Result);
-        var missing = Request(handle); missing.Request.Headers[BrowserSessionTransport.AttemptHeader] = nonce;
+        var missing = Request(handle);
+        missing.Request.Headers[BrowserSessionTransport.AttemptHeader] = nonce;
         missing.Request.Headers["Cookie"] = "__Host-OrqelithRefresh-" + handle + "=old-cookie";
         controller.ControllerContext = new ControllerContext { HttpContext = missing };
         Assert.Equal(401, Assert.IsAssignableFrom<ObjectResult>((await controller.Refresh(new RefreshTokenDto())).Result).StatusCode);

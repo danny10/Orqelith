@@ -1,5 +1,3 @@
-> **Estado vigente (25/11/2026):** [Aceptación técnica y checklist de producción](ACCEPTANCE-2026-11-25.es.md). 225/225 pruebas automatizadas, cero fallidas u omitidas; auditorías NuGet/npm previas sin vulnerabilidades detectadas (antes del ajuste refresh). Este corte sustituye cifras y pendientes históricos contradictorios.
-
 > **Actualización de seguridad vigente:** [Guía de seguridad y aceptación](SECURITY-HARDENING.es.md). Incluye rate limit general, CSP, recuperación de 30 min, confirmación de correo de 24 h, migración de secretos MFA, Gitleaks, CodeQL y evidencia CI. Las instrucciones anteriores que contradigan esta guía quedan sustituidas.
 
 # Pruebas automatizadas
@@ -25,7 +23,7 @@ GitHub Actions ejecuta restore, build Release y pruebas xUnit no SQL con `Catego
 
 ## Integración SQL: habilitación explícita
 
-Las pruebas usan `[Trait("Category", "SqlServer")]` y atributos especiales que las omiten salvo `ORQELITH_ENABLE_SQL_TESTS=1`. Requieren `ORQELITH_TEST_SQL_CONNECTION` apuntando a una instancia **local controlada**. Generan bases temporales con prefijos `OrqelithAuthTests_*` o `OrqelithCobrosTests_*` y las eliminan al finalizar.
+Las pruebas usan `[Trait("Category", "SqlServer")]` y atributos especiales que las omiten salvo `ORQELITH_ENABLE_SQL_TESTS=1`. Requieren `ORQELITH_TEST_SQL_CONNECTION` apuntando a una instancia **local controlada**. Generan bases temporales con prefijos `OrqelithAuthTests_*`, `OrqelithClientesTests_*` o `OrqelithCobrosTests_*` y las eliminan al finalizar.
 
 **Advertencia:** esas pruebas crean y eliminan bases de datos. No ejecutarlas sobre bases de trabajo, datos de terceros, servidores productivos ni remotos. Revisar primero la clase de prueba y los permisos de la conexión.
 
@@ -39,6 +37,28 @@ dotnet test Orqelith.sln --filter "Category=SqlServer"
 
 Limpiar variables de entorno después. No incluir contraseñas en ejemplos o capturas. Para afirmar resultados nuevos, conservar comando, fecha, entorno y resumen real de ejecución.
 
-## Última ejecución completa
+## Evidencia local — 27/11/2026
 
-173 pruebas xUnit y 52 Vitest aprobadas (225/225), incluyendo SQL aislado sin omisiones. Ver [resultados exactos y alcance](ACCEPTANCE-2026-11-25.es.md). El script de la entrega 25/11 `VALIDAR_CAMBIOS.ps1` produce tres TRX en TestResults; no se incluye como script permanente del repositorio salvo decisión posterior. Para Angular: `npm.cmd run lint`, `npm.cmd run build`, `npm.cmd test`. Revisar auditorías `dotnet list Orqelith.sln package --vulnerable --include-transitive` y `npm.cmd audit` desde frontend.
+| Comprobación | Resultado |
+|---|---|
+| xUnit sin SQL: Auth / Clientes / Cobros | 170 / 43 / 47 = 260 aprobadas |
+| Vitest | 29 archivos; 104 aprobadas |
+| Compilaciones | Release .NET y Angular correctas |
+| Prettier y ESLint | Correctos |
+| Traslado de fuentes a validación | 450/450 hashes coincidentes |
+
+Total: 364 pruebas aprobadas, cero fallidas. El aviso experimental de `localStorage` no impidió el éxito. El 26/11 constan 24/24 pruebas SQL aisladas (15 Auth, 2 Clientes, 7 Cobros), 30 migraciones verificadas y casos manuales 001–109. Son ejecuciones anteriores, no se suman a las 364. Casos 110–112 sin evidencia específica. Ver [aceptación histórica](ACCEPTANCE-2026-11-25.es.md). No repetir por defecto. El CI del commit definitivo y el escaneo final de secretos siguen pendientes. La auditoría de dependencias y la aceptación local del original fueron satisfactorias. No se afirma producción certificada.
+
+Para desarrollo: `npm.cmd run format:check`, `npm.cmd run lint`, `npm.cmd run build`, `npm.cmd test` en frontend. Las auditorías NuGet/npm se registran por fecha, no se hereda un resultado anterior.
+
+## Evidencia adicional del 27/11/2026
+
+- Restriccion explicita de JWT a HS256: 4/4 pruebas nuevas.
+- Regresion focalizada de seguridad: 49/49 aprobadas.
+- 368 pruebas aprobadas acumuladas, no en una sola ejecucion.
+- Auditorias NuGet y npm: cero vulnerabilidades conocidas detectadas.
+- Traslado al original: 386 archivos verificados.
+- Migraciones originales: Auth 17/17, Clientes 6/6, Cobros 7/7.
+- Aceptacion funcional local del original confirmada.
+- Las 49 pruebas de regresion no se suman como casos nuevos.
+- CI remoto, escaneo definitivo y controles productivos pendientes.
