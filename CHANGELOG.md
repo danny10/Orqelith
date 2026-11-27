@@ -1,5 +1,10 @@
 # Changelog / Historial de cambios
 
+## Unreleased — Phase 4 hardening / Endurecimiento Fase 4
+
+- ORQ-AUD-004: preserve full customer names up to 241 UTF-16 code units in charges; shared existing customer field limits and additive Cobros migration with guarded downgrade. / Se conserva el nombre completo de hasta 241 unidades UTF-16 en cobros; límites existentes compartidos y migración de Cobros con reversión protegida.
+- Added customer validation, charge creation and isolated SQL upgrade/downgrade regression tests. Execution and release acceptance pending. / Pruebas de validación, creación de cobros y migración/reversión SQL aislada añadidas; ejecución y aceptación pendientes.
+
 ## Unreleased — 2026-11-27 — Phase 3 local validation / Validación local
 
 - Organization-level module admission, enterprise units and branch assignments; personal accounts and independent personal space. / Admisión modular por organización, unidades y asignaciones de sucursal; cuentas y espacio personal independiente.

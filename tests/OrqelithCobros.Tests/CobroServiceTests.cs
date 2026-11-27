@@ -92,6 +92,26 @@ public class CobroServiceTests
     }
 
     [Fact]
+    public async Task CrearCobro_NombreClienteDe241Caracteres_ConservaNombreCompleto()
+    {
+        var id = Guid.NewGuid();
+        var nombre = new string('A', 120) + " " + new string('B', 120);
+        _clientes.Setup(c => c.GetPersonaAsync(id)).ReturnsAsync(new PersonaSummaryDto
+        {
+            Id = id,
+            TipoPersona = TipoPersona.Natural,
+            Activo = true,
+            NombreDisplay = nombre
+        });
+
+        var respuesta = await SUT().CreateAsync(CobroValido(id), _usuario, Guid.NewGuid().ToString());
+
+        Assert.Equal(nombre, respuesta.NombreCliente);
+        _cobros.Verify(c => c.AddAsync(It.Is<Cobro>(x => x.NombreCliente == nombre)), Times.Once);
+        _cobros.Verify(c => c.SaveChangesAsync(), Times.Once);
+    }
+
+    [Fact]
     public async Task CrearCobro_MismaClaveYMismoContenido_DevuelveExistenteSinGuardar()
     {
         var id = Guid.NewGuid();

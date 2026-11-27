@@ -1,5 +1,7 @@
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using OrqelithCobros.Core;
 using OrqelithCobros.Modules.Cobros.Entities;
 using OrqelithCobros.Modules.Pagos.Dto;
@@ -52,14 +54,14 @@ public class SqlServerIntegrationTests
         new DbContextOptionsBuilder<CobrosDbContext>().UseSqlServer(connection).Options;
 
     private static async Task<(Guid CobroId, Guid UsuarioId)> CrearCobroAsync(
-        DbContextOptions<CobrosDbContext> options, decimal monto)
+        DbContextOptions<CobrosDbContext> options, decimal monto, string nombreCliente = "Cliente de test")
     {
         var cobro = new Cobro
         {
             Id = Guid.NewGuid(),
             UsuarioId = Guid.NewGuid(),
             PersonaId = Guid.NewGuid(),
-            NombreCliente = "Cliente de test",
+            NombreCliente = nombreCliente,
             TipoCobro = TipoCobro.Individual,
             Descripcion = "Operación SQL aislada",
             ValorTotal = monto,
@@ -89,6 +91,47 @@ public class SqlServerIntegrationTests
         finally
         {
             // Solo elimina la base cuyo nombre fue generado aquí con prefijo de pruebas.
+            await using var db = new CobrosDbContext(options, TenantTestScope.Default);
+            await db.Database.EnsureDeletedAsync();
+        }
+    }
+
+    [SqlServerFact]
+    [Trait("Category", "SqlServer")]
+    public async Task AmpliarNombreClienteCobro_ConservaDatosYBloqueaReversionConNombreLargo()
+    {
+        const string previous = "20261126140000_OutboxPagos";
+        const string current = "20261127140000_AmpliarNombreClienteCobro";
+        var options = Opciones(NuevaConexionAislada());
+        try
+        {
+            await using var db = new CobrosDbContext(options, TenantTestScope.Default);
+            var migrator = db.Database.GetService<IMigrator>();
+            await migrator.MigrateAsync(previous);
+            var (existingId, _) = await CrearCobroAsync(options, 100m);
+            await migrator.MigrateAsync(current);
+            Assert.Contains(current, await db.Database.GetAppliedMigrationsAsync());
+            Assert.Equal("Cliente de test", (await db.Cobros.SingleAsync(c => c.Id == existingId)).NombreCliente);
+
+            // La reversión sí es posible mientras no haya datos incompatibles.
+            await migrator.MigrateAsync(previous);
+            Assert.DoesNotContain(current, await db.Database.GetAppliedMigrationsAsync());
+            await migrator.MigrateAsync(current);
+
+            var nombre = new string('A', 120) + " " + new string('B', 120);
+            var (newId, _) = await CrearCobroAsync(options, 200m, nombre);
+            db.ChangeTracker.Clear();
+            Assert.Equal(nombre, (await db.Cobros.SingleAsync(c => c.Id == newId)).NombreCliente);
+
+            var error = await Assert.ThrowsAsync<SqlException>(() => migrator.MigrateAsync(previous));
+            Assert.Equal(51004, error.Number);
+            Assert.Contains(current, await db.Database.GetAppliedMigrationsAsync());
+            db.ChangeTracker.Clear();
+            Assert.Equal(nombre, (await db.Cobros.SingleAsync(c => c.Id == newId)).NombreCliente);
+            Assert.Equal("Cliente de test", (await db.Cobros.SingleAsync(c => c.Id == existingId)).NombreCliente);
+        }
+        finally
+        {
             await using var db = new CobrosDbContext(options, TenantTestScope.Default);
             await db.Database.EnsureDeletedAsync();
         }

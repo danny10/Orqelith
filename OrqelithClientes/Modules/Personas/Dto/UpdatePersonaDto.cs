@@ -1,20 +1,21 @@
 using System.ComponentModel.DataAnnotations;
+using OrqelithCommon.Contracts.Clientes;
 
 namespace OrqelithClientes.Modules.Personas.Dto;
 
 public sealed class UpdatePersonaDto
 {
-    [StringLength(120)]
+    [StringLength(ClienteFieldLimits.Nombres)]
     public string? Nombres
     {
         get; set;
     }
-    [StringLength(120)]
+    [StringLength(ClienteFieldLimits.Apellidos)]
     public string? Apellidos
     {
         get; set;
     }
-    [StringLength(240)]
+    [StringLength(ClienteFieldLimits.RazonSocial)]
     public string? RazonSocial
     {
         get; set;

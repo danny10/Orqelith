@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using OrqelithCommon.Contracts.Clientes;
 
 namespace OrqelithClientes.Modules.Empresas.Dto;
 
@@ -11,7 +12,7 @@ public sealed class CrearEmpresaDto
     [Required, StringLength(30)]
     public string NumeroDocumento { get; set; } = string.Empty;
 
-    [Required, StringLength(240)]
+    [Required, StringLength(ClienteFieldLimits.RazonSocial)]
     public string RazonSocial { get; set; } = string.Empty;
 
     [Required, EmailAddress, StringLength(256)]
