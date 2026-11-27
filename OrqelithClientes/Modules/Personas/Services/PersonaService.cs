@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -46,29 +47,29 @@ public sealed class PersonaService : IPersonaService
         return PersonaMapper.ToResponse(entity);
     }
 
-    public Task<PersonaResponseDto> GetByIdAsync(Guid id, Guid propietarioUsuarioId) =>
-        GetByIdAsync(id, propietarioUsuarioId, false);
+    public Task<PersonaResponseDto> GetByIdAsync(Guid id, Guid propietarioUsuarioId, CancellationToken cancellationToken = default) =>
+        GetByIdAsync(id, propietarioUsuarioId, false, cancellationToken);
 
-    public async Task<PersonaResponseDto> GetByIdAsync(Guid id, Guid propietarioUsuarioId, bool esAdministrador) =>
+    public async Task<PersonaResponseDto> GetByIdAsync(Guid id, Guid propietarioUsuarioId, bool esAdministrador, CancellationToken cancellationToken = default) =>
         PersonaMapper.ToResponse((esAdministrador
-            ? await _repository.GetByIdAsync(id, propietarioUsuarioId, true)
-            : await _repository.GetByIdAsync(id, propietarioUsuarioId))
+            ? await _repository.GetByIdAsync(id, propietarioUsuarioId, true, cancellationToken)
+            : await _repository.GetByIdAsync(id, propietarioUsuarioId, cancellationToken))
             ?? throw new NotFoundException("Persona no encontrada."));
 
-    public Task<IReadOnlyList<PersonaResponseDto>> ListAsync(TipoPersona? tipo, Guid propietarioUsuarioId) =>
-        ListAsync(tipo, propietarioUsuarioId, false);
+    public Task<IReadOnlyList<PersonaResponseDto>> ListAsync(TipoPersona? tipo, Guid propietarioUsuarioId, CancellationToken cancellationToken = default) =>
+        ListAsync(tipo, propietarioUsuarioId, false, cancellationToken);
 
-    public async Task<IReadOnlyList<PersonaResponseDto>> ListAsync(TipoPersona? tipo, Guid propietarioUsuarioId, bool esAdministrador) =>
+    public async Task<IReadOnlyList<PersonaResponseDto>> ListAsync(TipoPersona? tipo, Guid propietarioUsuarioId, bool esAdministrador, CancellationToken cancellationToken = default) =>
         (esAdministrador
-            ? await _repository.ListAsync(tipo, propietarioUsuarioId, true)
-            : await _repository.ListAsync(tipo, propietarioUsuarioId))
+            ? await _repository.ListAsync(tipo, propietarioUsuarioId, true, cancellationToken)
+            : await _repository.ListAsync(tipo, propietarioUsuarioId, cancellationToken))
         .Select(PersonaMapper.ToResponse).ToList();
 
     public async Task<OrqelithCommon.Dto.PagedResponseDto<PersonaResponseDto>> PageAsync(
-        PersonasListRequestDto request, Guid propietarioUsuarioId, bool esAdministrador)
+        PersonasListRequestDto request, Guid propietarioUsuarioId, bool esAdministrador, CancellationToken cancellationToken = default)
     {
         OrqelithCommon.Dto.PageBounds.Validate(request.Pagina, request.TamanoPagina);
-        var (total, items) = await _repository.PageAsync(request, propietarioUsuarioId, esAdministrador);
+        var (total, items) = await _repository.PageAsync(request, propietarioUsuarioId, esAdministrador, cancellationToken);
         return OrqelithCommon.Dto.PagedResponseDto<PersonaResponseDto>.Create(request.Pagina, request.TamanoPagina,
             total, items.Select(PersonaMapper.ToResponse).ToList());
     }

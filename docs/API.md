@@ -57,7 +57,7 @@ Unless explicitly marked **Public**, routes require `Authorization: Bearer <ACCE
 - `CrearEmpresaDto`: `tipoDocumento` (default `NIT`), `numeroDocumento`, `razonSocial`, `email`; optional details: `nombreComercial`, `representanteLegal`, `actividadEconomicaCiiu`, `matriculaMercantil`, `digitoVerificacion`.
 - `CreateCobroDto`: `personaId` (UUID), `tipoCobro` (1 individual; 2 business), `descripcion`, `valorTotal`, `moneda` (`COP` only), `fechaVencimiento` (`YYYY-MM-DD`). `valorTotal` must be positive and have up to two decimal places.
 - `RegistrarPagoDto`: `monto`, `metodoPago`, optional `referencia`, `observacion`. The amount is positive with up to two decimals. An installment must be **less** than outstanding balance; a full payment must equal outstanding balance.
-- `Idempotency-Key`: new UUID per distinct charge/payment request. Reuse with the same request returns the saved result; reuse with different content produces `409 Conflict`. The key is scoped by organization and user; charge and payment records use separate persistence.
+- `Idempotency-Key`: new UUID per distinct charge/payment request. Reuse with the same request returns the saved result; reuse with different content produces `409 Conflict`. The key is scoped by organization and user; charge and payment records use separate persistence. The server normalizes valid UUIDs to lowercase `D` format; missing, zero, invalid or over-128-character values are rejected (400). Reuse the same key for an uncertain operation retry.
 - Enums are serialized as **numbers** by the default JSON serializer used in this snapshot. JSON property names are camelCase under ASP.NET Core defaults.
 
 ### Illustrative requests (replace placeholders)

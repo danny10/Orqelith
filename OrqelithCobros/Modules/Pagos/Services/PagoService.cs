@@ -4,6 +4,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -12,6 +13,7 @@ using OrqelithCobros.Modules.Pagos.Entities;
 using OrqelithCobros.Modules.Pagos.Mapper;
 using OrqelithCobros.Modules.Pagos.Repository;
 using OrqelithCommon.Exceptions;
+using OrqelithCommon.Security;
 
 namespace OrqelithCobros.Modules.Pagos.Services;
 
@@ -37,8 +39,7 @@ public sealed class PagoService : IPagoService
     {
         if (cobroId == Guid.Empty || usuarioId == Guid.Empty)
             throw new BusinessException("El cobro y el usuario son obligatorios.");
-        if (string.IsNullOrWhiteSpace(claveIdempotencia) || !Guid.TryParse(claveIdempotencia, out _))
-            throw new BusinessException("Idempotency-Key debe ser un UUID válido.");
+        claveIdempotencia = IdempotencyKey.Normalize(claveIdempotencia);
         if (dto.Monto <= 0 || dto.Monto > 9999999999999999.99m || decimal.Round(dto.Monto, 2) != dto.Monto)
             throw new BusinessException("El monto debe ser positivo y tener máximo dos decimales.");
         if (string.IsNullOrWhiteSpace(dto.MetodoPago) || dto.MetodoPago.Trim().Length > 30)
@@ -106,36 +107,36 @@ public sealed class PagoService : IPagoService
     private static bool EsIndiceUnico(DbUpdateException ex) =>
         ex.InnerException is SqlException sql && (sql.Number == 2601 || sql.Number == 2627);
 
-    public Task<SaldoCobroResponseDto> ObtenerSaldoAsync(Guid cobroId, Guid usuarioId) =>
-        ObtenerSaldoAsync(cobroId, usuarioId, false);
+    public Task<SaldoCobroResponseDto> ObtenerSaldoAsync(Guid cobroId, Guid usuarioId, CancellationToken cancellationToken = default) =>
+        ObtenerSaldoAsync(cobroId, usuarioId, false, cancellationToken);
 
-    public async Task<SaldoCobroResponseDto> ObtenerSaldoAsync(Guid cobroId, Guid usuarioId, bool esAdministrador) =>
+    public async Task<SaldoCobroResponseDto> ObtenerSaldoAsync(Guid cobroId, Guid usuarioId, bool esAdministrador, CancellationToken cancellationToken = default) =>
         PagoMapper.ToSaldoResponse(esAdministrador
-            ? await _pagos.ObtenerCobroAutorizadoAsync(cobroId, usuarioId, true)
-            : await _pagos.ObtenerCobroAutorizadoAsync(cobroId, usuarioId));
+            ? await _pagos.ObtenerCobroAutorizadoAsync(cobroId, usuarioId, true, cancellationToken)
+            : await _pagos.ObtenerCobroAutorizadoAsync(cobroId, usuarioId, cancellationToken));
 
-    public Task<HistorialPagosResponseDto> ObtenerHistorialAsync(Guid cobroId, Guid usuarioId, int pagina, int tamanoPagina) =>
-        ObtenerHistorialAsync(cobroId, usuarioId, pagina, tamanoPagina, false);
+    public Task<HistorialPagosResponseDto> ObtenerHistorialAsync(Guid cobroId, Guid usuarioId, int pagina, int tamanoPagina, CancellationToken cancellationToken = default) =>
+        ObtenerHistorialAsync(cobroId, usuarioId, pagina, tamanoPagina, false, cancellationToken);
 
     public Task<HistorialPagosResponseDto> ObtenerHistorialAsync(Guid cobroId, Guid usuarioId,
-        int pagina, int tamanoPagina, bool esAdministrador) =>
+        int pagina, int tamanoPagina, bool esAdministrador, CancellationToken cancellationToken = default) =>
         ObtenerHistorialAsync(cobroId, usuarioId,
             new MovimientosListRequestDto
             {
                 Pagina = pagina,
                 TamanoPagina = tamanoPagina
-            }, esAdministrador);
+            }, esAdministrador, cancellationToken);
 
     public async Task<HistorialPagosResponseDto> ObtenerHistorialAsync(Guid cobroId, Guid usuarioId,
-        MovimientosListRequestDto request, bool esAdministrador)
+        MovimientosListRequestDto request, bool esAdministrador, CancellationToken cancellationToken = default)
     {
         OrqelithCommon.Dto.PageBounds.Validate(request.Pagina, request.TamanoPagina);
         // Authorization precedes querying the movements; tenant scope remains enforced by the DbContext.
         if (esAdministrador)
-            await _pagos.ObtenerCobroAutorizadoAsync(cobroId, usuarioId, true);
+            await _pagos.ObtenerCobroAutorizadoAsync(cobroId, usuarioId, true, cancellationToken);
         else
-            await _pagos.ObtenerCobroAutorizadoAsync(cobroId, usuarioId);
-        var (total, registros) = await _pagos.ObtenerHistorialAsync(cobroId, request);
+            await _pagos.ObtenerCobroAutorizadoAsync(cobroId, usuarioId, cancellationToken);
+        var (total, registros) = await _pagos.ObtenerHistorialAsync(cobroId, request, cancellationToken);
         return new HistorialPagosResponseDto(cobroId, request.Pagina, request.TamanoPagina, total,
             registros.Select(PagoMapper.ToResponse).ToList());
     }

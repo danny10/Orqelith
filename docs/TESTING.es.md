@@ -1,3 +1,5 @@
+> **Corte técnico 27/11/2026:** Fase 3 integrada en `main` (`e136197`, PR #10 y #11). Seis correcciones de endurecimiento validadas localmente y publicadas en la rama `fase4/endurecimiento-preproduccion` hasta `62e08ff`; integración final pendiente al redactar este registro. [Cierre técnico de Fase 4](ENDURECIMIENTO-FASE4.es.md). Las cifras anteriores son históricas.
+
 > **Actualización de seguridad vigente:** [Guía de seguridad y aceptación](SECURITY-HARDENING.es.md). Incluye rate limit general, CSP, recuperación de 30 min, confirmación de correo de 24 h, migración de secretos MFA, Gitleaks, CodeQL y evidencia CI. Las instrucciones anteriores que contradigan esta guía quedan sustituidas.
 
 # Pruebas automatizadas
@@ -22,6 +24,8 @@ dotnet test Orqelith.sln --filter "Category!=SqlServer"
 GitHub Actions ejecuta restore, build Release y pruebas xUnit no SQL con `Category!=SqlServer`. Las pruebas SQL requieren activación explícita y una instancia local, por lo que no se ejecutan en este workflow.
 
 ## Integración SQL: habilitación explícita
+
+**ORQ-AUD-007:** las pruebas de integración de Clientes y Cobros crean el esquema temporal con `MigrateAsync()` en lugar de `EnsureCreatedAsync()`. Comprueban que el modelo no tenga cambios pendientes, que haya migraciones registradas, que no queden migraciones pendientes y que el historial aplicado coincida con las migraciones disponibles. Se conserva la prueba de actualización y reversión de ORQ-AUD-004. Auth y los workflows CI no cambian. La ejecución sigue siendo explícita y aislada.
 
 Las pruebas usan `[Trait("Category", "SqlServer")]` y atributos especiales que las omiten salvo `ORQELITH_ENABLE_SQL_TESTS=1`. Requieren `ORQELITH_TEST_SQL_CONNECTION` apuntando a una instancia **local controlada**. Generan bases temporales con prefijos `OrqelithAuthTests_*`, `OrqelithClientesTests_*` o `OrqelithCobrosTests_*` y las eliminan al finalizar.
 

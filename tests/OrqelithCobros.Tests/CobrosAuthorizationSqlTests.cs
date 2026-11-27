@@ -37,10 +37,17 @@ public class CobrosAuthorizationSqlTests
         var otroUsuario = Guid.NewGuid();
         var personaId = Guid.NewGuid();
         var cobroId = Guid.NewGuid();
-        await using (var setup = new CobrosDbContext(options, TenantTestScope.Default))
-            await setup.Database.EnsureCreatedAsync();
         try
         {
+            await using (var setup = new CobrosDbContext(options, TenantTestScope.Default))
+            {
+                Assert.False(setup.Database.HasPendingModelChanges());
+                await setup.Database.MigrateAsync();
+                Assert.NotEmpty(setup.Database.GetMigrations());
+                Assert.Empty(await setup.Database.GetPendingMigrationsAsync());
+                Assert.Equal(setup.Database.GetMigrations(), await setup.Database.GetAppliedMigrationsAsync());
+            }
+
             await using (var db = new CobrosDbContext(options, TenantTestScope.Default))
             {
                 db.Cobros.Add(new Cobro

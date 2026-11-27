@@ -2,6 +2,7 @@ using System;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using Microsoft.EntityFrameworkCore;
+using OrqelithCommon.Contracts.Clientes;
 
 namespace OrqelithCobros.Modules.Cobros.Entities;
 
@@ -30,7 +31,7 @@ public sealed class Cobro
         get; set;
     }
 
-    [Required, MaxLength(240)]
+    [Required, MaxLength(ClienteFieldLimits.NombreDisplay)]
     [Column("NOMBRE_CLIENTE")]
     public string NombreCliente { get; set; } = string.Empty;
 

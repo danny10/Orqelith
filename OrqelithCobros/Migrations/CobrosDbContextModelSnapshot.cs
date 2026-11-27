@@ -72,8 +72,8 @@ namespace OrqelithCobros.Migrations
 
                     b.Property<string>("NombreCliente")
                         .IsRequired()
-                        .HasMaxLength(240)
-                        .HasColumnType("nvarchar(240)")
+                        .HasMaxLength(241)
+                        .HasColumnType("nvarchar(241)")
                         .HasColumnName("NOMBRE_CLIENTE");
 
                     b.Property<Guid>("PersonaId")

@@ -1,3 +1,5 @@
+> **Engineering cutoff 2026-11-27:** Phase 3 merged into `main` (`e136197`, PRs #10 and #11). Six hardening fixes locally validated and published on `fase4/endurecimiento-preproduccion` through `62e08ff`; final merge pending at the time of this record. [Phase 4 hardening record](ENDURECIMIENTO-FASE4.md). Earlier counts are historical.
+
 > **Current security update:** [Security and acceptance guide](SECURITY-HARDENING.md). Includes general rate limiting, CSP, 30-minute recovery, 24-hour email confirmation, MFA data protection, Gitleaks, CodeQL and CI evidence. Conflicting historical instructions are superseded.
 
 # Automated testing
@@ -22,6 +24,8 @@ dotnet test Orqelith.sln --filter "Category!=SqlServer"
 The committed `.github/workflows/ci.yml` restores, builds Release and runs non-SQL xUnit tests via `Category!=SqlServer`. SQL tests remain manual and opt-in.
 
 ## SQL integration tests: explicit opt-in only
+
+**ORQ-AUD-007:** Clientes and Cobros integration tests create temporary schemas using `MigrateAsync()` instead of `EnsureCreatedAsync()`. They check that the model has no pending changes, migrations are present, no migrations are pending and applied history matches available migrations. The ORQ-AUD-004 upgrade/downgrade regression test remains intact. Auth and CI workflows are unchanged. Execution remains explicit and isolated.
 
 SQL-tagged tests are decorated with `[Trait("Category", "SqlServer")]`, and their custom fact attributes skip execution until `ORQELITH_ENABLE_SQL_TESTS=1`. They also require `ORQELITH_TEST_SQL_CONNECTION` for a **local SQL Server instance**. Tests replace the database/catalog name with a freshly generated `OrqelithAuthTests_*`, `OrqelithClientesTests_*` or `OrqelithCobrosTests_*` database and delete that temporary database in cleanup.
 

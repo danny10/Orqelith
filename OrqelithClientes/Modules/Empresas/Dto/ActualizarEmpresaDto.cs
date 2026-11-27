@@ -1,11 +1,12 @@
 using System.ComponentModel.DataAnnotations;
+using OrqelithCommon.Contracts.Clientes;
 
 namespace OrqelithClientes.Modules.Empresas.Dto;
 
 /// <summary>PUT completo de datos empresariales. El NIT no se modifica en esta operación.</summary>
 public sealed class ActualizarEmpresaDto
 {
-    [Required, StringLength(240)]
+    [Required, StringLength(ClienteFieldLimits.RazonSocial)]
     public string RazonSocial { get; set; } = string.Empty;
 
     [Required, EmailAddress, StringLength(256)]

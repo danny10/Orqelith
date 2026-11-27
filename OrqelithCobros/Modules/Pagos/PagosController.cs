@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -42,14 +43,14 @@ public sealed class PagosController : ControllerBase
 
     [HttpGet("saldo")]
     [Authorize(Policy = Permissions.PagosRead)]
-    public async Task<ActionResult<ApiResponseDto<SaldoCobroResponseDto>>> Saldo(Guid cobroId) =>
+    public async Task<ActionResult<ApiResponseDto<SaldoCobroResponseDto>>> Saldo(Guid cobroId, CancellationToken cancellationToken) =>
         Ok(ApiResponseDto<SaldoCobroResponseDto>.Ok(await _service.ObtenerSaldoAsync(cobroId,
-            User.RequiredUserId(), (User.IsInRole(Roles.AdministradorEmpresa) || User.IsInRole(Roles.AdministradorGlobal)))));
+            User.RequiredUserId(), (User.IsInRole(Roles.AdministradorEmpresa) || User.IsInRole(Roles.AdministradorGlobal)), cancellationToken)));
 
     [HttpPost("movimientos")]
     [Authorize(Policy = Permissions.PagosRead)]
     public async Task<ActionResult<ApiResponseDto<HistorialPagosResponseDto>>> Movimientos(
-        Guid cobroId, [FromBody] MovimientosListRequestDto request) =>
+        Guid cobroId, [FromBody] MovimientosListRequestDto request, CancellationToken cancellationToken) =>
         Ok(ApiResponseDto<HistorialPagosResponseDto>.Ok(await _service.ObtenerHistorialAsync(cobroId,
-            User.RequiredUserId(), request, (User.IsInRole(Roles.AdministradorEmpresa) || User.IsInRole(Roles.AdministradorGlobal)))));
+            User.RequiredUserId(), request, (User.IsInRole(Roles.AdministradorEmpresa) || User.IsInRole(Roles.AdministradorGlobal)), cancellationToken)));
 }

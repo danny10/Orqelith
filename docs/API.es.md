@@ -57,7 +57,7 @@ Salvo indicación **Público**, enviar `Authorization: Bearer <ACCESS_TOKEN>`. L
 - `CrearEmpresaDto`: `tipoDocumento` (predeterminado `NIT`), `numeroDocumento`, `razonSocial`, `email`; opcionales `nombreComercial`, `representanteLegal`, `actividadEconomicaCiiu`, `matriculaMercantil`, `digitoVerificacion`.
 - `CreateCobroDto`: `personaId`, `tipoCobro` (1 individual; 2 empresarial), `descripcion`, `valorTotal`, `moneda` (solo `COP`) y `fechaVencimiento` (formato `YYYY-MM-DD`). Valor positivo con máximo dos decimales.
 - `RegistrarPagoDto`: `monto`, `metodoPago`, `referencia` y `observacion` opcionales. El abono es **menor** que el saldo; un pago total coincide exactamente con el saldo.
-- `Idempotency-Key`: UUID nuevo por operación distinta. Repetir la misma solicitud devuelve el resultado registrado; cambiar el contenido con la misma clave produce `409`.
+- `Idempotency-Key`: UUID nuevo por operación distinta. Repetir la misma solicitud devuelve el resultado registrado; cambiar el contenido con la misma clave produce `409`. El servidor normaliza UUID válidos al formato `D` en minúsculas; rechaza valores vacíos, UUID cero, inválidos o de más de 128 caracteres (400). Reutiliza la misma clave para reintentar una operación incierta.
 - Los enumerados se serializan como **números** con la configuración JSON actual y los nombres de propiedades usan camelCase.
 
 ### Ejemplos ilustrativos

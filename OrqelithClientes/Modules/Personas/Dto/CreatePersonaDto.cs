@@ -14,17 +14,17 @@ public sealed class CreatePersonaDto
     public string TipoDocumento { get; set; } = string.Empty;
     [Required, StringLength(30)]
     public string NumeroDocumento { get; set; } = string.Empty;
-    [StringLength(120)]
+    [StringLength(ClienteFieldLimits.Nombres)]
     public string? Nombres
     {
         get; set;
     }
-    [StringLength(120)]
+    [StringLength(ClienteFieldLimits.Apellidos)]
     public string? Apellidos
     {
         get; set;
     }
-    [StringLength(240)]
+    [StringLength(ClienteFieldLimits.RazonSocial)]
     public string? RazonSocial
     {
         get; set;

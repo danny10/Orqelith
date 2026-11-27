@@ -43,21 +43,21 @@ public sealed class Persona
     [Column("NUMERO_DOCUMENTO")]
     public string NumeroDocumento { get; set; } = string.Empty;
 
-    [MaxLength(120)]
+    [MaxLength(ClienteFieldLimits.Nombres)]
     [Column("NOMBRES")]
     public string? Nombres
     {
         get; set;
     }
 
-    [MaxLength(120)]
+    [MaxLength(ClienteFieldLimits.Apellidos)]
     [Column("APELLIDOS")]
     public string? Apellidos
     {
         get; set;
     }
 
-    [MaxLength(240)]
+    [MaxLength(ClienteFieldLimits.RazonSocial)]
     [Column("RAZON_SOCIAL")]
     public string? RazonSocial
     {

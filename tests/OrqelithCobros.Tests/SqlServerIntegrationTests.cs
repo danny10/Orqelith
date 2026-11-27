@@ -1,6 +1,14 @@
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Moq;
 using OrqelithCobros.Core;
+using OrqelithCobros.Integrations;
+using OrqelithCobros.Modules.Cobros.Dto;
+using OrqelithCobros.Modules.Cobros.Repository;
+using OrqelithCobros.Modules.Cobros.Services;
+using OrqelithCommon.Contracts.Clientes;
 using OrqelithCobros.Modules.Cobros.Entities;
 using OrqelithCobros.Modules.Pagos.Dto;
 using OrqelithCobros.Modules.Pagos.Repository;
@@ -52,14 +60,14 @@ public class SqlServerIntegrationTests
         new DbContextOptionsBuilder<CobrosDbContext>().UseSqlServer(connection).Options;
 
     private static async Task<(Guid CobroId, Guid UsuarioId)> CrearCobroAsync(
-        DbContextOptions<CobrosDbContext> options, decimal monto)
+        DbContextOptions<CobrosDbContext> options, decimal monto, string nombreCliente = "Cliente de test")
     {
         var cobro = new Cobro
         {
             Id = Guid.NewGuid(),
             UsuarioId = Guid.NewGuid(),
             PersonaId = Guid.NewGuid(),
-            NombreCliente = "Cliente de test",
+            NombreCliente = nombreCliente,
             TipoCobro = TipoCobro.Individual,
             Descripcion = "Operación SQL aislada",
             ValorTotal = monto,
@@ -79,16 +87,63 @@ public class SqlServerIntegrationTests
     {
         var conexion = NuevaConexionAislada();
         var options = Opciones(conexion);
-        await using (var db = new CobrosDbContext(options, TenantTestScope.Default))
-            await db.Database.EnsureCreatedAsync();
-
         try
         {
+            await using (var db = new CobrosDbContext(options, TenantTestScope.Default))
+            {
+                Assert.False(db.Database.HasPendingModelChanges());
+                await db.Database.MigrateAsync();
+                Assert.NotEmpty(db.Database.GetMigrations());
+                Assert.Empty(await db.Database.GetPendingMigrationsAsync());
+                Assert.Equal(db.Database.GetMigrations(), await db.Database.GetAppliedMigrationsAsync());
+            }
+
             return await trabajo(options);
         }
         finally
         {
             // Solo elimina la base cuyo nombre fue generado aquí con prefijo de pruebas.
+            await using var db = new CobrosDbContext(options, TenantTestScope.Default);
+            await db.Database.EnsureDeletedAsync();
+        }
+    }
+
+    [SqlServerFact]
+    [Trait("Category", "SqlServer")]
+    public async Task AmpliarNombreClienteCobro_ConservaDatosYBloqueaReversionConNombreLargo()
+    {
+        const string previous = "20261126140000_OutboxPagos";
+        const string current = "20261127140000_AmpliarNombreClienteCobro";
+        var options = Opciones(NuevaConexionAislada());
+        try
+        {
+            await using var db = new CobrosDbContext(options, TenantTestScope.Default);
+            var migrator = db.Database.GetService<IMigrator>();
+            await migrator.MigrateAsync(previous);
+            var (existingId, _) = await CrearCobroAsync(options, 100m);
+            await migrator.MigrateAsync(current);
+            Assert.Contains(current, await db.Database.GetAppliedMigrationsAsync());
+            Assert.Equal("Cliente de test", (await db.Cobros.SingleAsync(c => c.Id == existingId)).NombreCliente);
+
+            // La reversión sí es posible mientras no haya datos incompatibles.
+            await migrator.MigrateAsync(previous);
+            Assert.DoesNotContain(current, await db.Database.GetAppliedMigrationsAsync());
+            await migrator.MigrateAsync(current);
+
+            var nombre = new string('A', 120) + " " + new string('B', 120);
+            var (newId, _) = await CrearCobroAsync(options, 200m, nombre);
+            db.ChangeTracker.Clear();
+            Assert.Equal(nombre, (await db.Cobros.SingleAsync(c => c.Id == newId)).NombreCliente);
+
+            var error = await Assert.ThrowsAsync<SqlException>(() => migrator.MigrateAsync(previous));
+            Assert.Equal(51004, error.Number);
+            Assert.Contains(current, await db.Database.GetAppliedMigrationsAsync());
+            db.ChangeTracker.Clear();
+            Assert.Equal(nombre, (await db.Cobros.SingleAsync(c => c.Id == newId)).NombreCliente);
+            Assert.Equal("Cliente de test", (await db.Cobros.SingleAsync(c => c.Id == existingId)).NombreCliente);
+        }
+        finally
+        {
             await using var db = new CobrosDbContext(options, TenantTestScope.Default);
             await db.Database.EnsureDeletedAsync();
         }
@@ -222,12 +277,56 @@ public class SqlServerIntegrationTests
 
     [SqlServerFact]
     [Trait("Category", "SqlServer")]
+    public async Task ReintentoDeCobro_ClavesEquivalentes_NoDuplicaCobro()
+    {
+        await EnBaseTemporalAsync(async options =>
+        {
+            var actor = Guid.NewGuid();
+            var personaId = Guid.NewGuid();
+            var key = Guid.NewGuid();
+            var clientes = new Mock<IClientesApiClient>();
+            clientes.Setup(x => x.GetPersonaAsync(personaId)).ReturnsAsync(new PersonaSummaryDto
+            {
+                Id = personaId,
+                TipoPersona = TipoPersona.Natural,
+                NombreDisplay = "Cliente de test",
+                Activo = true
+            });
+            var dto = new CreateCobroDto
+            {
+                PersonaId = personaId,
+                TipoCobro = TipoCobro.Individual,
+                Descripcion = "Operación SQL aislada",
+                ValorTotal = 100m,
+                Moneda = "COP",
+                FechaVencimiento = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(60))
+            };
+            async Task<Guid> Register(string value)
+            {
+                await using var db = new CobrosDbContext(options, TenantTestScope.Default);
+                var service = new CobroService(new CobroRepository(db), new IdempotencyRepository(db),
+                    clientes.Object, new AllowModuleAdmissionForTest());
+                return (await service.CreateAsync(dto, actor, value)).Id;
+            }
+
+            var first = await Register(key.ToString("N"));
+            Assert.Equal(first, await Register(key.ToString("B")));
+            Assert.Equal(first, await Register(key.ToString("D")));
+            await using var db = new CobrosDbContext(options, TenantTestScope.Default);
+            Assert.Equal(first, (await db.Cobros.SingleAsync()).Id);
+            Assert.Equal(key.ToString("D"), (await db.IdempotencyRecords.SingleAsync()).Clave);
+            return true;
+        });
+    }
+
+    [SqlServerFact]
+    [Trait("Category", "SqlServer")]
     public async Task ReintentoDePago_NoDuplicaEvento()
     {
         await EnBaseTemporalAsync(async options =>
         {
             var (id, actor) = await CrearCobroAsync(options, 100m);
-            var key = Guid.NewGuid().ToString();
+            var key = Guid.NewGuid();
             var dto = new RegistrarPagoDto
             {
                 Monto = 30m,
@@ -235,14 +334,16 @@ public class SqlServerIntegrationTests
             };
             Guid paymentId;
             await using (var db = new CobrosDbContext(options, TenantTestScope.Default))
-                paymentId = (await new PagoService(new PagoRepository(db)).RegistrarAbonoAsync(id, dto, actor, key)).Id;
+                paymentId = (await new PagoService(new PagoRepository(db)).RegistrarAbonoAsync(id, dto, actor, key.ToString("N"))).Id;
             await using (var db = new CobrosDbContext(options, TenantTestScope.Default))
-                Assert.Equal(paymentId, (await new PagoService(new PagoRepository(db)).RegistrarAbonoAsync(id, dto, actor, key)).Id);
+                Assert.Equal(paymentId, (await new PagoService(new PagoRepository(db)).RegistrarAbonoAsync(id, dto, actor, key.ToString("B"))).Id);
+            await using (var db = new CobrosDbContext(options, TenantTestScope.Default))
+                Assert.Equal(paymentId, (await new PagoService(new PagoRepository(db)).RegistrarAbonoAsync(id, dto, actor, key.ToString("D"))).Id);
             await using (var db = new CobrosDbContext(options, TenantTestScope.Default))
             {
                 Assert.Equal(paymentId, (await db.OutboxEvents.SingleAsync()).Id);
                 Assert.Equal(70m, (await db.Cobros.SingleAsync()).SaldoPendiente);
-                Assert.Single(await db.Pagos.ToListAsync());
+                Assert.Equal(key.ToString("D"), (await db.Pagos.SingleAsync()).ClaveIdempotencia);
             }
             return true;
         });
@@ -277,6 +378,29 @@ public class SqlServerIntegrationTests
                 Assert.Empty(await db.OutboxEvents.ToListAsync());
                 Assert.Equal(auditBefore, await db.AuditoriaOperaciones.CountAsync());
             }
+            return true;
+        });
+    }
+
+    [SqlServerFact]
+    [Trait("Category", "SqlServer")]
+    public async Task ConsultasCanceladas_NoImpidenConsultarElCobroDespues()
+    {
+        await EnBaseTemporalAsync(async options =>
+        {
+            var (id, owner) = await CrearCobroAsync(options, 200m);
+            await using var db = new CobrosDbContext(options, TenantTestScope.Default);
+            var cobros = new CobroRepository(db);
+            var pagos = new PagoRepository(db);
+            using var canceled = new CancellationTokenSource();
+            canceled.Cancel();
+            var token = canceled.Token;
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cobros.GetByIdAsync(id, owner, token));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cobros.PageByPersonaAsync(new CobrosListRequestDto(), owner, false, token));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pagos.ObtenerCobroAutorizadoAsync(id, owner, token));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pagos.ObtenerHistorialAsync(id, new MovimientosListRequestDto(), token));
+            Assert.NotNull(await cobros.GetByIdAsync(id, owner));
+            Assert.Equal(200m, (await pagos.ObtenerCobroAutorizadoAsync(id, owner)).SaldoPendiente);
             return true;
         });
     }

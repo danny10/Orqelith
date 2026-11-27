@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using OrqelithCobros.Core;
@@ -17,23 +18,23 @@ public sealed class CobroRepository : ICobroRepository
     private readonly CobrosDbContext _db;
     public CobroRepository(CobrosDbContext db) => _db = db;
 
-    public Task<Cobro?> GetByIdAsync(Guid id, Guid usuarioId) =>
-        GetByIdAsync(id, usuarioId, false);
+    public Task<Cobro?> GetByIdAsync(Guid id, Guid usuarioId, CancellationToken cancellationToken = default) =>
+        GetByIdAsync(id, usuarioId, false, cancellationToken);
 
-    public Task<Cobro?> GetByIdAsync(Guid id, Guid usuarioId, bool esAdministrador) =>
+    public Task<Cobro?> GetByIdAsync(Guid id, Guid usuarioId, bool esAdministrador, CancellationToken cancellationToken = default) =>
         _db.Cobros.AsNoTracking().FirstOrDefaultAsync(c => c.Id == id &&
-            (esAdministrador || c.UsuarioId == usuarioId));
+            (esAdministrador || c.UsuarioId == usuarioId), cancellationToken);
 
-    public Task<IReadOnlyList<Cobro>> GetByPersonaAsync(Guid personaId, Guid usuarioId) =>
-        GetByPersonaAsync(personaId, usuarioId, false);
+    public Task<IReadOnlyList<Cobro>> GetByPersonaAsync(Guid personaId, Guid usuarioId, CancellationToken cancellationToken = default) =>
+        GetByPersonaAsync(personaId, usuarioId, false, cancellationToken);
 
-    public async Task<IReadOnlyList<Cobro>> GetByPersonaAsync(Guid personaId, Guid usuarioId, bool esAdministrador) =>
+    public async Task<IReadOnlyList<Cobro>> GetByPersonaAsync(Guid personaId, Guid usuarioId, bool esAdministrador, CancellationToken cancellationToken = default) =>
         await _db.Cobros.AsNoTracking()
             .Where(c => c.PersonaId == personaId && (esAdministrador || c.UsuarioId == usuarioId))
-            .OrderByDescending(c => c.FechaCreacionUtc).Take(100).ToListAsync();
+            .OrderByDescending(c => c.FechaCreacionUtc).Take(100).ToListAsync(cancellationToken);
 
     public async Task<(int Total, IReadOnlyList<Cobro> Registros)> PageByPersonaAsync(
-        CobrosListRequestDto request, Guid usuarioId, bool esAdministrador)
+        CobrosListRequestDto request, Guid usuarioId, bool esAdministrador, CancellationToken cancellationToken = default)
     {
         var (campo, asc) = ListRules.Validate(request, "fechacreacionutc",
             "fechaCreacionUtc", "fechaVencimiento", "valorTotal", "saldoPendiente", "estado", "nombreCliente");
@@ -52,7 +53,7 @@ public sealed class CobroRepository : ICobroRepository
             (!request.VencimientoHasta.HasValue || c.FechaVencimiento <= request.VencimientoHasta.Value));
         if (texto is not null)
             query = query.Where(c => c.Descripcion.Contains(texto) || c.NombreCliente.Contains(texto));
-        var total = await query.CountAsync();
+        var total = await query.CountAsync(cancellationToken);
         var ordered = campo switch
         {
             "fechavencimiento" => asc ? query.OrderBy(c => c.FechaVencimiento) : query.OrderByDescending(c => c.FechaVencimiento),
@@ -63,7 +64,7 @@ public sealed class CobroRepository : ICobroRepository
             _ => asc ? query.OrderBy(c => c.FechaCreacionUtc) : query.OrderByDescending(c => c.FechaCreacionUtc)
         };
         var items = await (asc ? ordered.ThenBy(c => c.Id) : ordered.ThenByDescending(c => c.Id))
-            .Skip((request.Pagina - 1) * request.TamanoPagina).Take(request.TamanoPagina).ToListAsync();
+            .Skip((request.Pagina - 1) * request.TamanoPagina).Take(request.TamanoPagina).ToListAsync(cancellationToken);
         return (total, items);
     }
 

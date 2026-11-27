@@ -4,6 +4,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -34,9 +35,7 @@ public sealed class CobroService : ICobroService
 
     public async Task<CobroResponseDto> CreateAsync(CreateCobroDto dto, Guid usuarioId, string idempotencyKey)
     {
-        if (string.IsNullOrWhiteSpace(idempotencyKey) || idempotencyKey.Length > 128 ||
-            !Guid.TryParse(idempotencyKey, out _))
-            throw new BusinessException("Idempotency-Key debe ser un UUID válido de máximo 128 caracteres.");
+        idempotencyKey = IdempotencyKey.Normalize(idempotencyKey);
         if (dto.PersonaId == Guid.Empty || dto.FechaVencimiento == default ||
             dto.ValorTotal <= 0 || decimal.Round(dto.ValorTotal, 2) != dto.ValorTotal)
             throw new BusinessException("Verifique el cliente, el vencimiento y el valor (máximo dos decimales).");
@@ -85,29 +84,29 @@ public sealed class CobroService : ICobroService
         return CobroMapper.ToResponse(cobro);
     }
 
-    public Task<CobroResponseDto> GetByIdAsync(Guid id, Guid usuarioId) =>
-        GetByIdAsync(id, usuarioId, false);
+    public Task<CobroResponseDto> GetByIdAsync(Guid id, Guid usuarioId, CancellationToken cancellationToken = default) =>
+        GetByIdAsync(id, usuarioId, false, cancellationToken);
 
-    public async Task<CobroResponseDto> GetByIdAsync(Guid id, Guid usuarioId, bool esAdministrador) =>
+    public async Task<CobroResponseDto> GetByIdAsync(Guid id, Guid usuarioId, bool esAdministrador, CancellationToken cancellationToken = default) =>
         CobroMapper.ToResponse((esAdministrador
-            ? await _cobros.GetByIdAsync(id, usuarioId, true)
-            : await _cobros.GetByIdAsync(id, usuarioId))
+            ? await _cobros.GetByIdAsync(id, usuarioId, true, cancellationToken)
+            : await _cobros.GetByIdAsync(id, usuarioId, cancellationToken))
             ?? throw new NotFoundException("Cobro no encontrado."));
 
-    public Task<IReadOnlyList<CobroResponseDto>> GetByPersonaAsync(Guid personaId, Guid usuarioId) =>
-        GetByPersonaAsync(personaId, usuarioId, false);
+    public Task<IReadOnlyList<CobroResponseDto>> GetByPersonaAsync(Guid personaId, Guid usuarioId, CancellationToken cancellationToken = default) =>
+        GetByPersonaAsync(personaId, usuarioId, false, cancellationToken);
 
-    public async Task<IReadOnlyList<CobroResponseDto>> GetByPersonaAsync(Guid personaId, Guid usuarioId, bool esAdministrador) =>
+    public async Task<IReadOnlyList<CobroResponseDto>> GetByPersonaAsync(Guid personaId, Guid usuarioId, bool esAdministrador, CancellationToken cancellationToken = default) =>
         (esAdministrador
-            ? await _cobros.GetByPersonaAsync(personaId, usuarioId, true)
-            : await _cobros.GetByPersonaAsync(personaId, usuarioId))
+            ? await _cobros.GetByPersonaAsync(personaId, usuarioId, true, cancellationToken)
+            : await _cobros.GetByPersonaAsync(personaId, usuarioId, cancellationToken))
         .Select(CobroMapper.ToResponse).ToList();
 
     public async Task<OrqelithCommon.Dto.PagedResponseDto<CobroResponseDto>> PageByPersonaAsync(
-        CobrosListRequestDto request, Guid usuarioId, bool esAdministrador)
+        CobrosListRequestDto request, Guid usuarioId, bool esAdministrador, CancellationToken cancellationToken = default)
     {
         OrqelithCommon.Dto.PageBounds.Validate(request.Pagina, request.TamanoPagina);
-        var (total, items) = await _cobros.PageByPersonaAsync(request, usuarioId, esAdministrador);
+        var (total, items) = await _cobros.PageByPersonaAsync(request, usuarioId, esAdministrador, cancellationToken);
         return OrqelithCommon.Dto.PagedResponseDto<CobroResponseDto>.Create(request.Pagina, request.TamanoPagina,
             total, items.Select(CobroMapper.ToResponse).ToList());
     }

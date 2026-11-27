@@ -32,9 +32,12 @@ public sealed class ClientesApiClient : IClientesApiClient
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer[7..].Trim());
         HttpResponseMessage response;
         var abort = _context.HttpContext?.RequestAborted ?? CancellationToken.None;
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(abort);
+        timeout.CancelAfter(_client.Timeout);
+        var cancellationToken = timeout.Token;
         try
         {
-            response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, abort);
+            response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
         }
         catch (HttpRequestException)
         {
@@ -56,7 +59,9 @@ public sealed class ClientesApiClient : IClientesApiClient
                 throw new DependencyException($"Clientes respondió con estado {(int)response.StatusCode}.");
             try
             {
-                var wrapper = await response.Content.ReadFromJsonAsync<ApiResponseDto<PersonaSummaryDto>>(cancellationToken: abort);
+                var wrapper = await response.Content.ReadFromJsonAsync<ApiResponseDto<PersonaSummaryDto>>(
+                    cancellationToken: cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
                 if (wrapper?.Success != true || wrapper.Data is null || wrapper.Data.Id != id)
                     throw new DependencyException("Clientes devolvió una respuesta inválida.");
                 return wrapper.Data;

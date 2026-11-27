@@ -24,6 +24,12 @@ public sealed class ExceptionHandlingMiddleware
         {
             await _next(context);
         }
+        catch (OperationCanceledException exception) when (context.RequestAborted.IsCancellationRequested &&
+            exception.CancellationToken == context.RequestAborted)
+        {
+            // The client disconnected; do not write an error response to an aborted request.
+            return;
+        }
         catch (Exception exception)
         {
             if (context.Response.HasStarted)
