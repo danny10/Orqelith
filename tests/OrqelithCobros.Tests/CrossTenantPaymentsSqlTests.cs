@@ -33,7 +33,11 @@ public sealed class CrossTenantPaymentsSqlTests
         await using var db = new CobrosDbContext(options, a);
         try
         {
-            await db.Database.EnsureCreatedAsync();
+            Assert.False(db.Database.HasPendingModelChanges());
+            await db.Database.MigrateAsync();
+            Assert.NotEmpty(db.Database.GetMigrations());
+            Assert.Empty(await db.Database.GetPendingMigrationsAsync());
+            Assert.Equal(db.Database.GetMigrations(), await db.Database.GetAppliedMigrationsAsync());
             db.Cobros.Add(new Cobro
             {
                 Id = id,

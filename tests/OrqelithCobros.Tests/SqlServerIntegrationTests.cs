@@ -87,11 +87,17 @@ public class SqlServerIntegrationTests
     {
         var conexion = NuevaConexionAislada();
         var options = Opciones(conexion);
-        await using (var db = new CobrosDbContext(options, TenantTestScope.Default))
-            await db.Database.EnsureCreatedAsync();
-
         try
         {
+            await using (var db = new CobrosDbContext(options, TenantTestScope.Default))
+            {
+                Assert.False(db.Database.HasPendingModelChanges());
+                await db.Database.MigrateAsync();
+                Assert.NotEmpty(db.Database.GetMigrations());
+                Assert.Empty(await db.Database.GetPendingMigrationsAsync());
+                Assert.Equal(db.Database.GetMigrations(), await db.Database.GetAppliedMigrationsAsync());
+            }
+
             return await trabajo(options);
         }
         finally

@@ -2,6 +2,8 @@
 
 ## Unreleased — Phase 4 hardening / Endurecimiento Fase 4
 
+- ORQ-AUD-007: run existing Clientes and Cobros SQL integration scenarios against schemas created by the real EF Core migrations, assert model consistency and migration history, and keep cleanup within the isolated database lifecycle. No production code, migration or CI workflow changes; execution pending. / Se ejecutan los escenarios SQL existentes de Clientes y Cobros sobre esquemas creados mediante migraciones reales de EF Core, con comprobación del modelo e historial y limpieza de bases aisladas. Sin cambios en código de producción, migraciones ni workflows; ejecución pendiente.
+
 - ORQ-AUD-006: complete obsolete non-auth HTTP requests without delivering their errors to local or global handlers, using the existing session/context comparison. Preserve auth endpoint handling and current-context retries. Added interceptor regression tests; execution pending. / Se descartan errores de solicitudes HTTP obsoletas ajenas a autenticación mediante la comparación existente de sesión y contexto. Se conservan los endpoints de autenticación y los reintentos del contexto vigente. Pruebas de regresión añadidas; ejecución pendiente.
 
 - ORQ-AUD-005: apply the existing Clientes HTTP timeout across headers and response body, preserving caller cancellation and dependency errors. Added regression tests for delayed headers, delayed body and caller cancellation. Execution pending. / Se aplica el timeout HTTP existente de Clientes a cabeceras y cuerpo, conservando la cancelación del solicitante y los errores de dependencia. Pruebas de regresión para cabeceras y cuerpo lentos y cancelación del solicitante; ejecución pendiente.

@@ -23,6 +23,8 @@ GitHub Actions ejecuta restore, build Release y pruebas xUnit no SQL con `Catego
 
 ## Integración SQL: habilitación explícita
 
+**ORQ-AUD-007:** las pruebas de integración de Clientes y Cobros crean el esquema temporal con `MigrateAsync()` en lugar de `EnsureCreatedAsync()`. Comprueban que el modelo no tenga cambios pendientes, que haya migraciones registradas, que no queden migraciones pendientes y que el historial aplicado coincida con las migraciones disponibles. Se conserva la prueba de actualización y reversión de ORQ-AUD-004. Auth y los workflows CI no cambian. La ejecución sigue siendo explícita y aislada.
+
 Las pruebas usan `[Trait("Category", "SqlServer")]` y atributos especiales que las omiten salvo `ORQELITH_ENABLE_SQL_TESTS=1`. Requieren `ORQELITH_TEST_SQL_CONNECTION` apuntando a una instancia **local controlada**. Generan bases temporales con prefijos `OrqelithAuthTests_*`, `OrqelithClientesTests_*` o `OrqelithCobrosTests_*` y las eliminan al finalizar.
 
 **Advertencia:** esas pruebas crean y eliminan bases de datos. No ejecutarlas sobre bases de trabajo, datos de terceros, servidores productivos ni remotos. Revisar primero la clase de prueba y los permisos de la conexión.

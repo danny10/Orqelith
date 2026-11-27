@@ -84,10 +84,17 @@ public sealed class ClientesOwnershipSqlTests
             RazonSocial = "Prueba SAS",
             Email = "empresa@demo.local"
         };
-        await using (var setup = new ClientesDbContext(opts, TenantTestScope.Default))
-            await setup.Database.EnsureCreatedAsync();
         try
         {
+            await using (var setup = new ClientesDbContext(opts, TenantTestScope.Default))
+            {
+                Assert.False(setup.Database.HasPendingModelChanges());
+                await setup.Database.MigrateAsync();
+                Assert.NotEmpty(setup.Database.GetMigrations());
+                Assert.Empty(await setup.Database.GetPendingMigrationsAsync());
+                Assert.Equal(setup.Database.GetMigrations(), await setup.Database.GetAppliedMigrationsAsync());
+            }
+
             await using (var db = new ClientesDbContext(opts, TenantTestScope.Default))
             {
                 db.Personas.AddRange(natural, sameDoc, company, legacy);

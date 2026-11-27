@@ -44,9 +44,13 @@ public sealed class TenantBoundarySqlTests
             PropietarioUsuarioId = Guid.NewGuid()
         };
         await using var setup = new ClientesDbContext(opts, orgA);
-        await setup.Database.EnsureCreatedAsync();
         try
         {
+            Assert.False(setup.Database.HasPendingModelChanges());
+            await setup.Database.MigrateAsync();
+            Assert.NotEmpty(setup.Database.GetMigrations());
+            Assert.Empty(await setup.Database.GetPendingMigrationsAsync());
+            Assert.Equal(setup.Database.GetMigrations(), await setup.Database.GetAppliedMigrationsAsync());
             setup.Personas.Add(person);
             var legal = new Persona
             {

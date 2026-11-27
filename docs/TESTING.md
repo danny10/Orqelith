@@ -23,6 +23,8 @@ The committed `.github/workflows/ci.yml` restores, builds Release and runs non-S
 
 ## SQL integration tests: explicit opt-in only
 
+**ORQ-AUD-007:** Clientes and Cobros integration tests create temporary schemas using `MigrateAsync()` instead of `EnsureCreatedAsync()`. They check that the model has no pending changes, migrations are present, no migrations are pending and applied history matches available migrations. The ORQ-AUD-004 upgrade/downgrade regression test remains intact. Auth and CI workflows are unchanged. Execution remains explicit and isolated.
+
 SQL-tagged tests are decorated with `[Trait("Category", "SqlServer")]`, and their custom fact attributes skip execution until `ORQELITH_ENABLE_SQL_TESTS=1`. They also require `ORQELITH_TEST_SQL_CONNECTION` for a **local SQL Server instance**. Tests replace the database/catalog name with a freshly generated `OrqelithAuthTests_*`, `OrqelithClientesTests_*` or `OrqelithCobrosTests_*` database and delete that temporary database in cleanup.
 
 **Warning:** running these tests creates and deletes SQL databases by design. Use only an isolated local instance you control, with a suitable account. Never run them against existing Orqelith working databases, client data, production or remote servers. Read the relevant test class before opting in.
