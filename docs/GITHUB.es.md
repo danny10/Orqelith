@@ -14,7 +14,7 @@ Orqelith puede publicarse como **repositorio de código fuente**, incluso si las
 
 1. Descomprimir el paquete de publicación en **una carpeta nueva** y conservar el proyecto local original sin reemplazarlo.
 2. Revisar el contenido de `.gitignore`, `appsettings.json` y archivos `.example`, y no trasladar `.env`, `appsettings.Development.json`, respaldos, claves JWT ni secretos del equipo.
-3. Desde la raíz, ejecutar `pwsh ./scripts/VERIFICAR_PUBLICACION.ps1` (PowerShell 7) o `./scripts/VERIFICAR_PUBLICACION.ps1` si ya existe una sesión PowerShell. Requiere .NET 10. **No** se conecta a SQL; solo verifica restore, compilación y pruebas no SQL.
+3. Desde la raíz, ejecutar `dotnet test Orqelith.sln --filter "Category!=SqlServer"` (PowerShell 7) o `dotnet test Orqelith.sln --filter "Category!=SqlServer"` si ya existe una sesión PowerShell. Requiere .NET 10. **No** se conecta a SQL; solo verifica restore, compilación y pruebas no SQL.
 4. Revisar los archivos a versionar con Git. Una vez inicializado el repositorio, ejecutar `./scripts/VERIFICAR_ANTES_GITHUB.ps1` y revisar el informe privado generado. El script no publica nada.
 5. Comprobar que no se ha incorporado código/datos privados de terceros y que se tienen derechos para publicar todo el contenido.
 6. Decidir la licencia. Sin un archivo de licencia explícito, otras personas no reciben automáticamente permiso para reutilizar o redistribuir el código.
@@ -45,3 +45,10 @@ Sustituir `USUARIO/REPOSITORIO` por el repo real creado en GitHub. No compartir 
 ## Verificación posterior
 
 En GitHub, abrir la pestaña **Actions** y comprobar el resultado del workflow. Si falla, leer los logs y corregir la causa, sin asumir que un archivo YAML válido garantiza una ejecución exitosa. El repositorio no aloja servicios ni bases SQL por el hecho de subirse; Swagger y Postman seguirán apuntando a localhost mientras no se despliegue deliberadamente una API.
+
+
+## Referencias vigentes
+
+[Setup](SETUP.es.md) · [Project structure](PROJECT-STRUCTURE.es.md) · [Postman](POSTMAN.es.md) · [HTTP route inventory](API-ROUTES.es.md) · [Backup and recovery](BACKUP-RECOVERY.es.md).
+
+Correo real pendiente; no exigir SMTP. Prevalece la guía de instalación y activación administrativa. PR #10 integrado; nueva revisión de Postman pendiente de ejecución.

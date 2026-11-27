@@ -6,7 +6,7 @@
 |---|---|---|
 | Base backend | Implementada | Identidad, Clientes, Cobros y pagos |
 | Fase 3 administrativa | Desarrollo y diseño aprobados localmente | Multiempresa, permisos, módulos, estructura, cuentas/espacio personal y aprobaciones |
-| Cierre de Fase 3 | En curso | Formato y traslado a validación confirmados; documentación, auditoría final, respaldo, traslado al original, regresión focalizada, PR y CI pendientes |
+| Cierre de Fase 3 | Integrada en main, PR #10 | 400adab; actualización documental y ejecución limpia pendientes |
 | Interfaces comerciales | Planificadas | Clientes, Cobros y Pagos sobre contratos existentes |
 | Operación comercial | Planificada | Ventas, CRM, compras, proveedores, inventario y logística |
 | Finanzas | Planificada | Finanzas personales, cuentas por pagar, gastos, reportes y facturación electrónica |

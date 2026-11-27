@@ -19,3 +19,10 @@ Audit reuses AuditoriaAuth and records entity/id, before/after, changed fields, 
 Import updated Postman collection and secret-free environment. Set fresh credentials in private local environment; confirm email and enroll Global MFA (optional for business roles). Run manual requests in dependency order; destructive/suspension tests only against test organizations. Validate all role/access boundaries, atomic onboarding rollback, duplicate tax IDs, state/membership changes, old context tokens, audit and optimistic concurrency. Run solution build, xUnit (including opt-in isolated SQL Server), Angular lint/build/Vitest and functional regression. Back up Auth database before applying migration. Down migration removes new columns and therefore new data; restore a backup if necessary. This source candidate was statically inspected, not compiled or executed against SQL Server in the generation environment. GitHub overlay is based on known local files, not a verified checkout of the latest remote. Review `git diff`, CI and secrets before publishing; no automatic push.
 
 **2026-11-24:** [Contrato vigente de gestión empresarial y aceptación](REVISION_GESTION_EMPRESARIAL_2026-11-24.md). Este documento prevalece sobre los detalles históricos en caso de conflicto.
+
+
+## Current references
+
+[Setup](SETUP.md) · [Project structure](PROJECT-STRUCTURE.md) · [Postman](POSTMAN.md) · [HTTP route inventory](API-ROUTES.md) · [Backup and recovery](BACKUP-RECOVERY.md).
+
+Real mail delivery pending; SMTP is not required. The setup and administrative activation guide supersede older instructions. PR #10 merged; new Postman review pending execution.

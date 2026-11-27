@@ -13,9 +13,12 @@
 | `403` para administrador | Comprueba rol, permisos, `org_id` y MFA verificado en la sesión vigente (máximo absoluto 8 h). |
 | `404` al acceder a persona de otra empresa | Puede ser resultado **esperado** por aislamiento tenant. |
 | `409` en idempotencia/sobrepago | Puede ser una prueba negativa **aprobada**; revisa el Test Results. |
-| Correo pendiente | Mailpit/SMTP no está ejecutándose o configurado; no inventar tokens desde SQL. |
+| Correo pendiente | Deshabilitado por defecto: usar activación administrativa sin invitación. |
 | Método 09-07 recibe `404` | `sesionId` debe ser un GUID de sesión real del usuario autenticado. |
 | Reset contraseña invalida token | Recuperación puede revocar sesiones; vuelve a iniciar sesión con credenciales actualizadas. |
 | Instalar Docker consume recursos | Docker es opcional; SQL Server local + `dotnet run` no requieren WSL 2. |
 
 Si usas un proyecto que ya tiene bases y configuraciones propias, no ejecutes scripts diseñados para **instancias nuevas** sin revisar los destinos.
+
+
+Para `DataSource`, variables SQL y creación del Global, seguir la ruta manual de [SETUP](SETUP.es.md). Nunca ejecutar el asistente fresco sobre bases existentes.

@@ -1,8 +1,8 @@
 {
   "info": {
     "_postman_id": "26e41dd4-52b4-4257-a2f6-787747ea4da3",
-    "name": "Orqelith | API profesional — Multiempresa, Seguridad y Finanzas",
-    "description": "Orqelith: colección acumulativa para desarrollo local. Ejecución manual por carpetas; no ejecutar operaciones de suspensión, revocación o recuperación sobre datos reales. MFA en login; cambiar contexto rota tokens e invalida contexto anterior. Leer docs/ORGANIZACIONES_ADMIN.es.md.",
+    "name": "Orqelith | API profesional — Fase 3",
+    "description": "Línea base 400adab. Ejecución manual por escenarios; nunca Run all. Importar entorno vacío, verificar bases SQL aisladas, configurar confirmarValidacion=BD_AISLADA_VERIFICADA. SMTP deshabilitado. Ver README y guía numerada. Las pruebas no se han ejecutado en esta revisión.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -15,7 +15,20 @@
       }
     ]
   },
-  "event": [],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const url = pm.variables.replaceIn(pm.request.url.toString());",
+          "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1):(5101|5102|5103)\\//.test(url)) { pm.execution.skipRequest(); throw new Error(\"Solo API local de validacion en puertos 5101–5103\"); }",
+          "if (pm.environment.get(\"confirmarValidacion\") !== \"BD_AISLADA_VERIFICADA\") { pm.execution.skipRequest(); throw new Error(\"Verifique las tres bases SQL aisladas y confirme el entorno antes de enviar.\"); }",
+          "// Manual execution only. Confirmation is not proof of the SQL destination."
+        ]
+      }
+    }
+  ],
   "variable": [
     {
       "key": "authUrl",
@@ -80,11 +93,10 @@
   ],
   "item": [
     {
-      "name": "00 · Estado de las APIs",
-      "description": "Sin autenticación. Ejecuta estas 3 solicitudes para verificar que Auth, Clientes y Cobros están iniciados.",
+      "name": "00 · Disponibilidad",
       "item": [
         {
-          "name": "31 Health Auth",
+          "name": "00.01 · 31 Health Auth",
           "request": {
             "method": "GET",
             "header": [],
@@ -99,7 +111,8 @@
             },
             "auth": {
               "type": "noauth"
-            }
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
           },
           "response": [],
           "event": [
@@ -115,7 +128,7 @@
           ]
         },
         {
-          "name": "32 Health Clientes",
+          "name": "00.02 · 32 Health Clientes",
           "request": {
             "method": "GET",
             "header": [],
@@ -130,7 +143,8 @@
             },
             "auth": {
               "type": "noauth"
-            }
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
           },
           "response": [],
           "event": [
@@ -146,7 +160,7 @@
           ]
         },
         {
-          "name": "33 Health Cobros",
+          "name": "00.03 · 33 Health Cobros",
           "request": {
             "method": "GET",
             "header": [],
@@ -161,9 +175,70 @@
             },
             "auth": {
               "type": "noauth"
-            }
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
           },
           "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "00.04 · Auth readiness SQL",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{authUrl}}/health/ready",
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "00.05 · Clientes readiness SQL y Auth",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{clientesUrl}}/health/ready",
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "00.06 · Cobros readiness y dependencias",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{cobrosUrl}}/health/ready",
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
+          },
           "event": [
             {
               "listen": "test",
@@ -179,11 +254,148 @@
       ]
     },
     {
-      "name": "01 · Autenticación del Administrador Global",
-      "description": "Inicia sesión con el administrador creado en PowerShell; MFA ya activado requiere código temporal. Si el endpoint administrativo responde 403 por MFA caducado (>10 min), vuelve a iniciar sesión.",
+      "name": "01 · Primer Global y MFA",
       "item": [
         {
-          "name": "01 · Login Administrador Global (guarda JWT)",
+          "name": "01.01 · 01 Login Global inicial (MFA aún no activa)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{authUrl}}/api/auth/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\",\n  \"codigoMfa\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Inicia sesión con el Administrador Global creado por consola. Si MFA está activo, escribe en el entorno el código actual de 6 dígitos antes de Send. No guardes la contraseña en la colección. Cambia también `accessToken` al JWT global."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Login 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  " const d=pm.response.json().data;",
+                  " pm.expect(d.accessToken).to.be.a('string').and.not.empty;",
+                  " pm.expect(d.refreshToken).to.be.a('string').and.not.empty;",
+                  " pm.environment.set('globalAccessToken',d.accessToken);",
+                  " pm.environment.set('globalRefreshToken',d.refreshToken);",
+                  " pm.environment.set('accessToken',d.accessToken);",
+                  " pm.environment.set('refreshToken',d.refreshToken);",
+                  " pm.environment.set('globalUserId',d.userId);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "01.02 · Preparar autenticador (solo si NO está activo)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{authUrl}}/api/auth/mfa/setup",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"password\": \"{{adminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Sólo si TwoFactorEnabled=false. Devuelve secret TOTP, no se guarda automáticamente. Si ya está habilitado, puede responder 409."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "01.03 · Activar MFA (solo una vez)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{authUrl}}/api/auth/mfa/enable",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo\": \"{{adminCodigoMfa}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Usa el código actual generado por tu aplicación autenticadora. Después debes volver a ejecutar login."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", function () { pm.response.to.have.status(204); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "01.04 · 04 Login Global con TOTP vigente",
           "request": {
             "method": "POST",
             "header": [
@@ -231,7 +443,7 @@
           ]
         },
         {
-          "name": "02 · Mi usuario actual",
+          "name": "01.05 · Mi usuario actual",
           "request": {
             "method": "GET",
             "header": [],
@@ -272,7 +484,7 @@
           ]
         },
         {
-          "name": "03 · Listar roles (Administrador Global)",
+          "name": "01.06 · Listar roles (Administrador Global)",
           "request": {
             "method": "POST",
             "header": [
@@ -317,7 +529,7 @@
           ]
         },
         {
-          "name": "04 · Validar sesión JWT",
+          "name": "01.07 · Validar sesión JWT",
           "request": {
             "method": "GET",
             "header": [],
@@ -331,7 +543,8 @@
                   "type": "string"
                 }
               ]
-            }
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
           },
           "event": [
             {
@@ -346,7 +559,7 @@
           ]
         },
         {
-          "name": "05 · Listar sesiones propias",
+          "name": "01.08 · Listar sesiones propias",
           "request": {
             "method": "POST",
             "header": [
@@ -375,7 +588,8 @@
                   "language": "json"
                 }
               }
-            }
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
           },
           "event": [
             {
@@ -392,107 +606,11 @@
       ]
     },
     {
-      "name": "02 · MFA (SOLO configuración inicial)",
-      "description": "Opcional: no vuelvas a ejecutar setup/enable si MFA ya está activado. Lee el secret solo en Postman; jamás lo copies a GitHub. Para activar: setup -> app autenticadora -> enable -> login nuevo.",
-      "item": [
-        {
-          "name": "01 · Preparar autenticador (solo si NO está activo)",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json",
-                "type": "text"
-              }
-            ],
-            "url": "{{authUrl}}/api/auth/mfa/setup",
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{globalAccessToken}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"password\": \"{{adminPassword}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "description": "Sólo si TwoFactorEnabled=false. Devuelve secret TOTP, no se guarda automáticamente. Si ya está habilitado, puede responder 409."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "02 · Activar MFA (solo una vez)",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json",
-                "type": "text"
-              }
-            ],
-            "url": "{{authUrl}}/api/auth/mfa/enable",
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{globalAccessToken}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"codigo\": \"{{adminCodigoMfa}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "description": "Usa el código actual generado por tu aplicación autenticadora. Después debes volver a ejecutar login."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 204\", function () { pm.response.to.have.status(204); });"
-                ]
-              }
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "name": "03 · Organizaciones y contexto (flujo principal)",
+      "name": "02 · Organizaciones y contexto (flujo principal)",
       "description": "Flujo: login global con MFA reciente -> crear organización -> guardar organizacionId automáticamente -> cambiar contexto (código MFA actual) -> probar Personas/Cobros con accessToken del contexto. El Global NO debe usar Clientes/Cobros sin seleccionar organización.",
       "item": [
         {
-          "name": "01 · Crear organización y administradores",
+          "name": "02.01 · Crear organización y administradores",
           "request": {
             "method": "POST",
             "url": "{{authUrl}}/api/organizaciones",
@@ -512,10 +630,10 @@
                 "value": "application/json"
               }
             ],
-            "description": "Alta transaccional con una colección de 1 a 50 administradores nuevos. Las cuentas existentes se asignan desde Usuarios. Los ejemplos negativos conservan sus campos incompatibles.\nConfigura identificaciones ficticias únicas en las variables antes de ejecutar. La confirmación debe coincidir y no se persiste.",
+            "description": "Alta transaccional con una colección de 1 a 50 administradores nuevos. Las cuentas existentes se asignan desde Usuarios. Los ejemplos negativos conservan sus campos incompatibles.\nConfigura identificaciones ficticias únicas en las variables antes de ejecutar. La confirmación debe coincidir y no se persiste. Activación administrativa: sin SMTP; cambiar contraseña inicial antes de acceder a recursos.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"datos\": {\n    \"nombre\": \"{{organizacionNombre}}\",\n    \"pais\": \"CO\",\n    \"moneda\": \"COP\",\n    \"zonaHoraria\": \"America/Bogota\",\n    \"idioma\": \"es-CO\",\n    \"razonSocial\": \"Organización de prueba SAS\",\n    \"tipoIdentificacion\": \"NIT\",\n    \"numeroIdentificacion\": \"{{organizacionNIT}}\"\n  },\n  \"activa\": true,\n  \"administradores\": [\n    {\n      \"email\": \"{{adminEmpresaEmail}}\",\n      \"nombreCompleto\": \"Usuario Prueba\",\n      \"password\": \"{{adminEmpresaPassword}}\",\n      \"enviarInvitacion\": true,\n      \"vincularExistente\": false,\n      \"datosPersonales\": {\n        \"primerNombre\": \"Usuario\",\n        \"primerApellido\": \"Prueba\",\n        \"paisDocumento\": \"CO\",\n        \"tipoDocumento\": \"CC\",\n        \"numeroDocumento\": \"{{adminEmpresaDocumento}}\",\n        \"fechaNacimiento\": \"1990-01-01\",\n        \"sexo\": \"NO_INDICA\"\n      },\n      \"confirmarPassword\": \"{{adminEmpresaPassword}}\"\n    }\n  ]\n}",
+              "raw": "{\n  \"datos\": {\n    \"nombre\": \"{{organizacionNombre}}\",\n    \"pais\": \"CO\",\n    \"moneda\": \"COP\",\n    \"zonaHoraria\": \"America/Bogota\",\n    \"idioma\": \"es-CO\",\n    \"razonSocial\": \"Organización de prueba SAS\",\n    \"tipoIdentificacion\": \"NIT\",\n    \"numeroIdentificacion\": \"{{organizacionNIT}}\"\n  },\n  \"activa\": true,\n  \"administradores\": [\n    {\n      \"email\": \"{{adminEmpresaEmail}}\",\n      \"nombreCompleto\": \"Usuario Prueba\",\n      \"password\": \"{{adminEmpresaPassword}}\",\n      \"enviarInvitacion\": false,\n      \"vincularExistente\": false,\n      \"datosPersonales\": {\n        \"primerNombre\": \"Usuario\",\n        \"primerApellido\": \"Prueba\",\n        \"paisDocumento\": \"CO\",\n        \"tipoDocumento\": \"CC\",\n        \"numeroDocumento\": \"{{adminEmpresaDocumento}}\",\n        \"fechaNacimiento\": \"1990-01-01\",\n        \"sexo\": \"NO_INDICA\"\n      },\n      \"confirmarPassword\": \"{{adminEmpresaPassword}}\"\n    }\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -537,7 +655,7 @@
           ]
         },
         {
-          "name": "02 · Listar todas las organizaciones",
+          "name": "02.02 · Listar todas las organizaciones",
           "request": {
             "method": "POST",
             "header": [
@@ -582,7 +700,7 @@
           ]
         },
         {
-          "name": "03 · Ingresar como Global (rota contexto)",
+          "name": "02.03 · Ingresar como Global (rota contexto)",
           "request": {
             "method": "POST",
             "url": "{{authUrl}}/api/auth/contexto/{{organizacionId}}",
@@ -602,7 +720,7 @@
                 "value": "application/json"
               }
             ],
-            "description": "",
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía.",
             "body": {
               "mode": "raw",
               "raw": "{}",
@@ -620,14 +738,15 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
-                  "if(pm.response.code===200){const d=pm.response.json().data;pm.environment.set('globalAccessToken',d.accessToken);pm.environment.set('globalRefreshToken',d.refreshToken);pm.environment.set('accessToken',d.accessToken);pm.environment.set('refreshToken',d.refreshToken);pm.environment.set('orgContextToken',d.accessToken);}"
+                  "if(pm.response.code===200){const d=pm.response.json().data;pm.environment.set('globalAccessToken',d.accessToken);pm.environment.set('globalRefreshToken',d.refreshToken);pm.environment.set('accessToken',d.accessToken);pm.environment.set('refreshToken',d.refreshToken);pm.environment.set('orgContextToken',d.accessToken);}",
+                  "if (pm.response.code === 200) { const d = pm.response.json().data; pm.environment.set(\"contextoId\",d.contextId); }"
                 ]
               }
             }
           ]
         },
         {
-          "name": "04 · Ver mis membresías",
+          "name": "02.04 · Ver mis membresías",
           "request": {
             "method": "POST",
             "header": [
@@ -672,7 +791,7 @@
           ]
         },
         {
-          "name": "05 · Auditoría de organización",
+          "name": "02.05 · Auditoría de organización",
           "request": {
             "method": "POST",
             "header": [
@@ -719,11 +838,11 @@
       ]
     },
     {
-      "name": "04 · Clientes: Personas y Empresas",
+      "name": "03 · Clientes: Personas y Empresas",
       "description": "Requiere 03/03 Cambiar contexto global. Son empresas CLIENTE registradas dentro de una organización, no organizaciones Orqelith.",
       "item": [
         {
-          "name": "01 · Crear persona natural y guardar personaId",
+          "name": "03.01 · Crear persona natural y guardar personaId",
           "request": {
             "method": "POST",
             "header": [
@@ -778,7 +897,7 @@
           ]
         },
         {
-          "name": "02 · Crear empresa cliente y guardar empresaId",
+          "name": "03.02 · Crear empresa cliente y guardar empresaId",
           "request": {
             "method": "POST",
             "header": [
@@ -833,7 +952,7 @@
           ]
         },
         {
-          "name": "03 · Listar personas",
+          "name": "03.03 · Listar personas",
           "request": {
             "method": "POST",
             "header": [
@@ -862,7 +981,8 @@
                   "language": "json"
                 }
               }
-            }
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
           },
           "response": [],
           "event": [
@@ -879,7 +999,7 @@
           ]
         },
         {
-          "name": "04 · Consultar persona",
+          "name": "03.04 · Consultar persona",
           "request": {
             "method": "GET",
             "header": [],
@@ -903,7 +1023,8 @@
                   "type": "string"
                 }
               ]
-            }
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
           },
           "response": [],
           "event": [
@@ -920,7 +1041,7 @@
           ]
         },
         {
-          "name": "05 · Actualizar persona",
+          "name": "03.05 · Actualizar persona",
           "request": {
             "method": "PUT",
             "header": [
@@ -959,7 +1080,8 @@
                   "type": "string"
                 }
               ]
-            }
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
           },
           "response": [],
           "event": [
@@ -975,7 +1097,7 @@
           ]
         },
         {
-          "name": "06 · Listar empresas cliente",
+          "name": "03.06 · Listar empresas cliente",
           "request": {
             "method": "POST",
             "header": [
@@ -1004,7 +1126,8 @@
                   "language": "json"
                 }
               }
-            }
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
           },
           "response": [],
           "event": [
@@ -1022,7 +1145,7 @@
           ]
         },
         {
-          "name": "07 · Consultar empresa cliente",
+          "name": "03.07 · Consultar empresa cliente",
           "request": {
             "method": "GET",
             "header": [],
@@ -1046,7 +1169,8 @@
                   "type": "string"
                 }
               ]
-            }
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
           },
           "response": [],
           "event": [
@@ -1063,7 +1187,7 @@
           ]
         },
         {
-          "name": "08 · Actualizar empresa cliente",
+          "name": "03.08 · Actualizar empresa cliente",
           "request": {
             "method": "PUT",
             "header": [
@@ -1102,7 +1226,8 @@
                   "type": "string"
                 }
               ]
-            }
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
           },
           "response": [],
           "event": [
@@ -1120,11 +1245,11 @@
       ]
     },
     {
-      "name": "05 · Cobros, pagos, abonos e idempotencia",
+      "name": "04 · Cobros, pagos, abonos e idempotencia",
       "description": "Flujo de prueba con datos ficticios: crea cobro $500000, abona $200000, comprueba $300000, registra pago total, saldo cero e idempotencia. Ejecuta EN ORDEN para mantener las variables.",
       "item": [
         {
-          "name": "01 · Crear cobro individual COP 500000",
+          "name": "04.01 · Crear cobro individual COP 500000",
           "request": {
             "method": "POST",
             "header": [
@@ -1196,7 +1321,7 @@
           ]
         },
         {
-          "name": "02 · Consultar cobro",
+          "name": "04.02 · Consultar cobro",
           "request": {
             "method": "GET",
             "header": [],
@@ -1237,7 +1362,7 @@
           ]
         },
         {
-          "name": "03 · Saldo inicial COP 500000",
+          "name": "04.03 · Saldo inicial COP 500000",
           "request": {
             "method": "GET",
             "header": [],
@@ -1262,7 +1387,8 @@
                   "type": "string"
                 }
               ]
-            }
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
           },
           "response": [],
           "event": [
@@ -1280,7 +1406,7 @@
           ]
         },
         {
-          "name": "04 · Abono COP 200000",
+          "name": "04.04 · Abono COP 200000",
           "request": {
             "method": "POST",
             "header": [
@@ -1354,7 +1480,7 @@
           ]
         },
         {
-          "name": "05 · Reintento mismo abono (idempotente)",
+          "name": "04.05 · Reintento mismo abono (idempotente)",
           "request": {
             "method": "POST",
             "header": [
@@ -1418,7 +1544,7 @@
           ]
         },
         {
-          "name": "06 · Saldo restante COP 300000",
+          "name": "04.06 · Saldo restante COP 300000",
           "request": {
             "method": "GET",
             "header": [],
@@ -1443,7 +1569,8 @@
                   "type": "string"
                 }
               ]
-            }
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
           },
           "response": [],
           "event": [
@@ -1461,7 +1588,7 @@
           ]
         },
         {
-          "name": "07 · Sobrepago: rechazo esperado 409",
+          "name": "04.07 · Sobrepago: rechazo esperado 409",
           "request": {
             "method": "POST",
             "header": [
@@ -1532,7 +1659,7 @@
           ]
         },
         {
-          "name": "08 · Clave idempotente con monto distinto: 409",
+          "name": "04.08 · Clave idempotente con monto distinto: 409",
           "request": {
             "method": "POST",
             "header": [
@@ -1594,7 +1721,7 @@
           ]
         },
         {
-          "name": "09 · Pago total COP 300000",
+          "name": "04.09 · Pago total COP 300000",
           "request": {
             "method": "POST",
             "header": [
@@ -1668,7 +1795,7 @@
           ]
         },
         {
-          "name": "10 · Saldo final cero",
+          "name": "04.10 · Saldo final cero",
           "request": {
             "method": "GET",
             "header": [],
@@ -1693,7 +1820,8 @@
                   "type": "string"
                 }
               ]
-            }
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
           },
           "response": [],
           "event": [
@@ -1711,7 +1839,7 @@
           ]
         },
         {
-          "name": "11 · Reintento del pago (idempotencia)",
+          "name": "04.11 · Reintento del pago (idempotencia)",
           "request": {
             "method": "POST",
             "header": [
@@ -1775,7 +1903,7 @@
           ]
         },
         {
-          "name": "12 · Historial: dos movimientos",
+          "name": "04.12 · Historial: dos movimientos",
           "request": {
             "method": "POST",
             "header": [
@@ -1824,7 +1952,7 @@
           ]
         },
         {
-          "name": "13 · Intento de nuevo abono tras pago: 409",
+          "name": "04.13 · Intento de nuevo abono tras pago: 409",
           "request": {
             "method": "POST",
             "header": [
@@ -1895,7 +2023,7 @@
           ]
         },
         {
-          "name": "14 · Consultar cobro pagado",
+          "name": "04.14 · Consultar cobro pagado",
           "request": {
             "method": "GET",
             "header": [],
@@ -1919,7 +2047,8 @@
                   "type": "string"
                 }
               ]
-            }
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
           },
           "response": [],
           "event": [
@@ -1937,7 +2066,7 @@
           ]
         },
         {
-          "name": "15 · Listar cobros por persona",
+          "name": "04.15 · Listar cobros por persona",
           "request": {
             "method": "POST",
             "header": [
@@ -1966,7 +2095,8 @@
                   "language": "json"
                 }
               }
-            }
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
           },
           "response": [],
           "event": [
@@ -1984,7 +2114,7 @@
           ]
         },
         {
-          "name": "16 · Crear cobro empresarial pendiente",
+          "name": "04.16 · Crear cobro empresarial pendiente",
           "request": {
             "method": "POST",
             "header": [
@@ -2056,7 +2186,7 @@
           ]
         },
         {
-          "name": "17 · Actualizar cobro empresarial",
+          "name": "04.17 · Actualizar cobro empresarial",
           "request": {
             "method": "PUT",
             "header": [
@@ -2112,7 +2242,7 @@
           ]
         },
         {
-          "name": "18 · Consultar cobro empresarial",
+          "name": "04.18 · Consultar cobro empresarial",
           "request": {
             "method": "GET",
             "header": [],
@@ -2136,7 +2266,8 @@
                   "type": "string"
                 }
               ]
-            }
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
           },
           "response": [],
           "event": [
@@ -2155,11 +2286,11 @@
       ]
     },
     {
-      "name": "06 · Onboarding: Admin Empresa y Operador (requiere confirmación de correo)",
+      "name": "05 · Onboarding administrativo sin correo",
       "description": "Estos dos usuarios de prueba se registran con rol provisional sin membresía. Antes de asignarles una organización deben confirmar su correo por SMTP o mediante script local 05_CONFIRMAR_EMAIL_SOLO_DEV.ps1 (¡nunca producción!). Se generan credenciales DEMO únicamente en tu entorno actual. No ejecutes los registros repetidamente sin limpiar variables.",
       "item": [
         {
-          "name": "01 · Crear Operador asociado a organización",
+          "name": "05.01 · Crear Operador asociado a organización",
           "request": {
             "method": "POST",
             "url": "{{authUrl}}/api/organizaciones/{{organizacionId}}/usuarios",
@@ -2179,10 +2310,10 @@
                 "value": "application/json"
               }
             ],
-            "description": "El administrador de empresa inicial ya se creó en carpeta 03. Antes del login, confirma el correo de cada usuario con los códigos enviados.\nConfigura identificaciones ficticias únicas en las variables antes de ejecutar. La confirmación debe coincidir y no se persiste.",
+            "description": "El administrador de empresa inicial ya se creó en carpeta 03. Antes del login, confirma el correo de cada usuario con los códigos enviados.\nConfigura identificaciones ficticias únicas en las variables antes de ejecutar. La confirmación debe coincidir y no se persiste. Activación administrativa: sin SMTP; cambiar contraseña inicial antes de acceder a recursos.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"usuario\": {\n    \"email\": \"{{demoUserEmail}}\",\n    \"nombreCompleto\": \"Usuario Prueba\",\n    \"password\": \"{{demoUserPassword}}\",\n    \"enviarInvitacion\": true,\n    \"datosPersonales\": {\n      \"primerNombre\": \"Usuario\",\n      \"primerApellido\": \"Prueba\",\n      \"paisDocumento\": \"CO\",\n      \"tipoDocumento\": \"CC\",\n      \"numeroDocumento\": \"{{demoUserDocumento}}\",\n      \"fechaNacimiento\": \"1990-01-01\",\n      \"sexo\": \"NO_INDICA\"\n    },\n    \"confirmarPassword\": \"{{demoUserPassword}}\"\n  },\n  \"rol\": \"Operador\",\n  \"permisos\": [\n    \"clientes.read\",\n    \"cobros.read\",\n    \"cobros.write\",\n    \"pagos.read\",\n    \"pagos.write\"\n  ]\n}",
+              "raw": "{\n  \"usuario\": {\n    \"email\": \"{{demoUserEmail}}\",\n    \"nombreCompleto\": \"Usuario Prueba\",\n    \"password\": \"{{demoUserPassword}}\",\n    \"enviarInvitacion\": false,\n    \"datosPersonales\": {\n      \"primerNombre\": \"Usuario\",\n      \"primerApellido\": \"Prueba\",\n      \"paisDocumento\": \"CO\",\n      \"tipoDocumento\": \"CC\",\n      \"numeroDocumento\": \"{{demoUserDocumento}}\",\n      \"fechaNacimiento\": \"1990-01-01\",\n      \"sexo\": \"NO_INDICA\"\n    },\n    \"confirmarPassword\": \"{{demoUserPassword}}\"\n  },\n  \"rol\": \"Operador\",\n  \"permisos\": [\n    \"clientes.read\",\n    \"cobros.read\",\n    \"cobros.create\",\n    \"pagos.read\",\n    \"pagos.abono\",\n    \"flujos.solicitar\",\n    \"flujos.resolver\"\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2204,7 +2335,175 @@
           ]
         },
         {
-          "name": "05 · Login Administrador de Empresa",
+          "name": "05.02 · Login inicial Admin Empresa",
+          "request": {
+            "method": "POST",
+            "url": "{{authUrl}}/api/auth/login",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Login de cuenta propia. Si MFA está activa, proporcionar TOTP vigente.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmpresaEmail}}\",\n  \"password\": \"{{adminEmpresaPassword}}\",\n  \"codigoMfa\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) { const d = pm.response.json().data; pm.environment.set(\"adminInitialToken\",d.accessToken);pm.environment.set(\"adminInitialTokenRefresh\",d.refreshToken);pm.environment.set(\"adminInitialTokenUserId\",d.userId); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05.03 · Cambio obligatorio Admin Empresa",
+          "request": {
+            "method": "POST",
+            "url": "{{authUrl}}/api/auth/password/change",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminInitialToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Cambio obligatorio. Revoca sesiones; volver a iniciar sesión con la nueva contraseña.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"contrasenaActual\": \"{{adminEmpresaPassword}}\",\n  \"nuevaContrasena\": \"{{adminEmpresaNewPassword}}\",\n  \"confirmarContrasena\": \"{{adminEmpresaNewPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05.04 · Login inicial Operador",
+          "request": {
+            "method": "POST",
+            "url": "{{authUrl}}/api/auth/login",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Login de cuenta propia. Si MFA está activa, proporcionar TOTP vigente.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{demoUserEmail}}\",\n  \"password\": \"{{demoUserPassword}}\",\n  \"codigoMfa\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) { const d = pm.response.json().data; pm.environment.set(\"operatorInitialToken\",d.accessToken);pm.environment.set(\"operatorInitialTokenRefresh\",d.refreshToken);pm.environment.set(\"operatorInitialTokenUserId\",d.userId); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05.05 · Cambio obligatorio Operador",
+          "request": {
+            "method": "POST",
+            "url": "{{authUrl}}/api/auth/password/change",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operatorInitialToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Cambio obligatorio. Revoca sesiones; volver a iniciar sesión con la nueva contraseña.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"contrasenaActual\": \"{{demoUserPassword}}\",\n  \"nuevaContrasena\": \"{{demoUserNewPassword}}\",\n  \"confirmarContrasena\": \"{{demoUserNewPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05.06 · Login Administrador de Empresa",
           "request": {
             "method": "POST",
             "header": [
@@ -2220,14 +2519,14 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"{{adminEmpresaEmail}}\",\n  \"password\": \"{{adminEmpresaPassword}}\",\n  \"codigoMfa\": \"{{adminEmpresaCodigoMfa}}\"\n}",
+              "raw": "{\n  \"email\": \"{{adminEmpresaEmail}}\",\n  \"password\": \"{{adminEmpresaNewPassword}}\",\n  \"codigoMfa\": \"{{adminEmpresaCodigoMfa}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
             },
-            "description": "Una vez tenga membresía y confirme correo. Si MFA está activo, usa su código actual. Sin MFA podría iniciar sesión, pero las políticas administrativas exigen MFA verificado al inicio de la sesión para gestionar datos."
+            "description": "Después del cambio obligatorio de contraseña inicial. Activar MFA propia en los siguientes pasos."
           },
           "event": [
             {
@@ -2248,7 +2547,7 @@
           ]
         },
         {
-          "name": "06 · MFA setup Admin Empresa (solo si no activo)",
+          "name": "05.07 · MFA setup Admin Empresa (solo si no activo)",
           "request": {
             "method": "POST",
             "header": [
@@ -2271,7 +2570,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"password\": \"{{adminEmpresaPassword}}\"\n}",
+              "raw": "{\n  \"password\": \"{{adminEmpresaNewPassword}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2293,7 +2592,7 @@
           ]
         },
         {
-          "name": "07 · MFA enable Admin Empresa (solo una vez)",
+          "name": "05.08 · MFA enable Admin Empresa (solo una vez)",
           "request": {
             "method": "POST",
             "header": [
@@ -2338,7 +2637,7 @@
           ]
         },
         {
-          "name": "08 · Nuevo login Admin Empresa con MFA",
+          "name": "05.09 · Nuevo login Admin Empresa con MFA",
           "request": {
             "method": "POST",
             "header": [
@@ -2354,7 +2653,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"{{adminEmpresaEmail}}\",\n  \"password\": \"{{adminEmpresaPassword}}\",\n  \"codigoMfa\": \"{{adminEmpresaCodigoMfa}}\"\n}",
+              "raw": "{\n  \"email\": \"{{adminEmpresaEmail}}\",\n  \"password\": \"{{adminEmpresaNewPassword}}\",\n  \"codigoMfa\": \"{{adminEmpresaCodigoMfa}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2382,7 +2681,7 @@
           ]
         },
         {
-          "name": "09 · Contexto Admin Empresa",
+          "name": "05.10 · Contexto Admin Empresa",
           "request": {
             "method": "POST",
             "header": [
@@ -2426,14 +2725,15 @@
                   " pm.environment.set('adminEmpresaToken',d.accessToken);",
                   " pm.environment.set('adminEmpresaRefreshToken',d.refreshToken);",
                   " pm.environment.set('adminEmpresaUserId',d.userId);",
-                  "}"
+                  "}",
+                  "if (pm.response.code === 200) { const d = pm.response.json().data; pm.environment.set(\"responsable1Contexto\",d.contextId); }"
                 ]
               }
             }
           ]
         },
         {
-          "name": "10 · Login Operador",
+          "name": "05.11 · Login Operador",
           "request": {
             "method": "POST",
             "header": [
@@ -2449,7 +2749,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"{{demoUserEmail}}\",\n  \"password\": \"{{demoUserPassword}}\"\n}",
+              "raw": "{\n  \"email\": \"{{demoUserEmail}}\",\n  \"password\": \"{{demoUserNewPassword}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2477,7 +2777,7 @@
           ]
         },
         {
-          "name": "11 · Contexto Operador",
+          "name": "05.12 · Contexto Operador",
           "request": {
             "method": "POST",
             "header": [
@@ -2521,14 +2821,15 @@
                   " pm.environment.set('operadorToken',d.accessToken);",
                   " pm.environment.set('operadorRefreshToken',d.refreshToken);",
                   " pm.environment.set('operadorUserId',d.userId);",
-                  "}"
+                  "}",
+                  "if (pm.response.code === 200) { const d = pm.response.json().data; pm.environment.set(\"responsable2Contexto\",d.contextId); }"
                 ]
               }
             }
           ]
         },
         {
-          "name": "12 · Mis organizaciones como Operador",
+          "name": "05.13 · Mis organizaciones como Operador",
           "request": {
             "method": "POST",
             "header": [
@@ -2557,7 +2858,8 @@
                   "language": "json"
                 }
               }
-            }
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
           },
           "event": [
             {
@@ -2574,11 +2876,1400 @@
       ]
     },
     {
-      "name": "07 · Seguridad y aislamiento: casos negativos",
+      "name": "06 · Estructura empresarial (Global en organización A)",
+      "item": [
+        {
+          "name": "06.01 · Listar sucursales",
+          "request": {
+            "method": "GET",
+            "url": "{{authUrl}}/api/estructura/unidades?tipo=sucursal&pagina=1&tamanoPagina=50",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06.02 · Crear sucursal de prueba",
+          "request": {
+            "method": "POST",
+            "url": "{{authUrl}}/api/estructura/unidades",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"organizacionId\": \"{{organizacionId}}\",\n  \"contextoId\": \"{{contextoId}}\",\n  \"tipo\": \"sucursal\",\n  \"codigo\": \"QA-{{runSuffix}}\",\n  \"nombre\": \"Sucursal de prueba\",\n  \"motivo\": \"Validacion aislada de Orqelith\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) { const d = pm.response.json(); pm.environment.set(\"sucursalId\",d.id);pm.environment.set(\"sucursalVersion\",d.version); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06.03 · Editar sucursal de prueba",
+          "request": {
+            "method": "PUT",
+            "url": "{{authUrl}}/api/estructura/unidades/{{sucursalId}}",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"organizacionId\": \"{{organizacionId}}\",\n  \"contextoId\": \"{{contextoId}}\",\n  \"version\": \"{{sucursalVersion}}\",\n  \"nombre\": \"Sucursal de prueba actualizada\",\n  \"activa\": true,\n  \"motivo\": \"Validacion aislada de Orqelith\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) { const d = pm.response.json(); pm.environment.set(\"sucursalVersion\",d.version); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06.04 · Listar asignaciones",
+          "request": {
+            "method": "GET",
+            "url": "{{authUrl}}/api/estructura/sucursales/{{sucursalId}}/asignaciones?pagina=1&tamanoPagina=25",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code===200) { const m=pm.response.json().miembros.find(x=>x.usuarioId===pm.environment.get(\"demoUserId\")); if(m) pm.environment.set(\"asignacionVersion\", JSON.stringify(m.version)); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06.05 · Asignar operador (versión de listado; null para nueva)",
+          "request": {
+            "method": "PUT",
+            "url": "{{authUrl}}/api/estructura/sucursales/{{sucursalId}}/asignaciones/{{demoUserId}}",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Ejecutar listado anterior. La versión se usa como JSON null o GUID entre comillas.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"organizacionId\": \"{{organizacionId}}\",\n  \"contextoId\": \"{{contextoId}}\",\n  \"version\": {{asignacionVersion}},\n  \"activa\": true,\n  \"motivo\": \"Validacion aislada de Orqelith\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06.06 · Operador lista sucursales propias",
+          "request": {
+            "method": "GET",
+            "url": "{{authUrl}}/api/estructura/sucursales/propias?pagina=1&tamanoPagina=25",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operadorToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06.07 · Operador comprueba asignación propia",
+          "request": {
+            "method": "GET",
+            "url": "{{authUrl}}/api/estructura/sucursales/{{sucursalId}}/asignaciones/propia",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operadorToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "07 · Módulos y conciliación (Global en A)",
+      "item": [
+        {
+          "name": "07.01 · Catálogo y versiones",
+          "request": {
+            "method": "GET",
+            "url": "{{authUrl}}/api/modulos/actual",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){ const d=pm.response.json(); pm.environment.set(\"contextoId\",d.contextoId); const m=d.modulos.find(x=>x.codigo===\"cobros\" || x.code===\"cobros\"); if(m) pm.environment.set(\"moduloVersion\", JSON.stringify(m.version)); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "07.02 · Admisión Cobros habilitada",
+          "request": {
+            "method": "GET",
+            "url": "{{authUrl}}/api/modulos/admision/cobros",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "07.03 · Conciliación del cobro de A",
+          "request": {
+            "method": "GET",
+            "url": "{{cobrosUrl}}/api/cobros/{{cobroId}}/conciliacion",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "07.04 · Pausar altas de Cobros",
+          "request": {
+            "method": "PUT",
+            "url": "{{authUrl}}/api/modulos/cobros/admision",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Releer catálogo y versión inmediatamente antes. No ejecutar en organización real.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"organizacionId\": \"{{organizacionId}}\",\n  \"contextoId\": \"{{contextoId}}\",\n  \"admiteAltas\": false,\n  \"version\": {{moduloVersion}},\n  \"motivo\": \"Validacion aislada de Orqelith\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "07.05 · Admisión durante pausa",
+          "request": {
+            "method": "GET",
+            "url": "{{authUrl}}/api/modulos/admision/cobros",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "07.06 · Catálogo y versiones",
+          "request": {
+            "method": "GET",
+            "url": "{{authUrl}}/api/modulos/actual",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){ const d=pm.response.json(); pm.environment.set(\"contextoId\",d.contextoId); const m=d.modulos.find(x=>x.codigo===\"cobros\" || x.code===\"cobros\"); if(m) pm.environment.set(\"moduloVersion\", JSON.stringify(m.version)); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "07.07 · Reanudar altas de Cobros",
+          "request": {
+            "method": "PUT",
+            "url": "{{authUrl}}/api/modulos/cobros/admision",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Releer catálogo y versión inmediatamente antes. No ejecutar en organización real.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"organizacionId\": \"{{organizacionId}}\",\n  \"contextoId\": \"{{contextoId}}\",\n  \"admiteAltas\": true,\n  \"version\": {{moduloVersion}},\n  \"motivo\": \"Validacion aislada de Orqelith\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "07.08 · Admisión tras reanudar",
+          "request": {
+            "method": "GET",
+            "url": "{{authUrl}}/api/modulos/admision/cobros",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "08 · Flujos de aprobación (Global en A; tres cuentas distintas)",
+      "item": [
+        {
+          "name": "08.01 · Listar reglas",
+          "request": {
+            "method": "GET",
+            "url": "{{authUrl}}/api/flujos/reglas?pagina=1&tamanoPagina=50",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08.02 · Listar responsables elegibles",
+          "request": {
+            "method": "GET",
+            "url": "{{authUrl}}/api/flujos/responsables?pagina=1&tamanoPagina=50",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Comprobar que aparecen adminEmpresaUserId y demoUserId, cuentas elegibles creadas en 05. El Global solicitante es distinto."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08.03 · Guardar regla de dos etapas",
+          "request": {
+            "method": "PUT",
+            "url": "{{authUrl}}/api/flujos/reglas",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"organizacionId\": \"{{organizacionId}}\",\n  \"contextoId\": \"{{contextoId}}\",\n  \"codigo\": \"QA-{{runSuffix}}\",\n  \"nombre\": \"Regla de prueba dos etapas\",\n  \"responsableId\": \"{{adminEmpresaUserId}}\",\n  \"segundoResponsableId\": \"{{demoUserId}}\",\n  \"activa\": true,\n  \"version\": null,\n  \"motivo\": \"Validacion aislada de Orqelith\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) { const d = pm.response.json(); pm.environment.set(\"reglaCodigo\",d.codigo);pm.environment.set(\"reglaVersion\",d.version); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08.04 · Crear solicitud",
+          "request": {
+            "method": "POST",
+            "url": "{{authUrl}}/api/flujos/solicitudes",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"organizacionId\": \"{{organizacionId}}\",\n  \"contextoId\": \"{{contextoId}}\",\n  \"id\": \"{{solicitudId}}\",\n  \"reglaCodigo\": \"{{reglaCodigo}}\",\n  \"reglaVersion\": \"{{reglaVersion}}\",\n  \"titulo\": \"Solicitud de prueba\",\n  \"motivo\": \"Validacion aislada de Orqelith\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) { const d = pm.response.json(); pm.environment.set(\"solicitudVersion\",d.version); }"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get(\"solicitudId\")) pm.environment.set(\"solicitudId\",pm.variables.replaceIn(\"{{$guid}}\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08.05 · Listar solicitudes",
+          "request": {
+            "method": "GET",
+            "url": "{{authUrl}}/api/flujos/solicitudes?pagina=1&tamanoPagina=50",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08.06 · Aprobar etapa 1 (sesión responsable 1)",
+          "request": {
+            "method": "PUT",
+            "url": "{{authUrl}}/api/flujos/solicitudes/{{solicitudId}}/decision",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminEmpresaToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"organizacionId\": \"{{organizacionId}}\",\n  \"contextoId\": \"{{responsable1Contexto}}\",\n  \"version\": \"{{solicitudVersion}}\",\n  \"accion\": \"aprobar\",\n  \"motivo\": \"Validacion aislada de Orqelith\",\n  \"responsableId\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) { const d = pm.response.json(); pm.environment.set(\"solicitudVersion\",d.version); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08.07 · Aprobar etapa 2 (sesión responsable 2)",
+          "request": {
+            "method": "PUT",
+            "url": "{{authUrl}}/api/flujos/solicitudes/{{solicitudId}}/decision",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operadorToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"organizacionId\": \"{{organizacionId}}\",\n  \"contextoId\": \"{{responsable2Contexto}}\",\n  \"version\": \"{{solicitudVersion}}\",\n  \"accion\": \"aprobar\",\n  \"motivo\": \"Validacion aislada de Orqelith\",\n  \"responsableId\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) { const d = pm.response.json(); pm.environment.set(\"solicitudVersion\",d.version); }"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "09 · Cuenta personal (Global sin contexto; sesión personal separada)",
+      "item": [
+        {
+          "name": "09.01 · Salir de A (Global)",
+          "request": {
+            "method": "POST",
+            "url": "{{authUrl}}/api/auth/contexto/salir",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía.",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) { const d = pm.response.json().data; pm.environment.set(\"globalAccessToken\",d.accessToken);pm.environment.set(\"globalRefreshToken\",d.refreshToken);pm.environment.set(\"accessToken\",d.accessToken);pm.environment.set(\"refreshToken\",d.refreshToken); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "09.02 · Listar cuentas personales",
+          "request": {
+            "method": "GET",
+            "url": "{{authUrl}}/api/personal/cuentas?pagina=1&tamanoPagina=20",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "09.03 · Crear cuenta personal",
+          "request": {
+            "method": "POST",
+            "url": "{{authUrl}}/api/personal/cuentas",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"usuario\": {\n    \"email\": \"{{personalEmail}}\",\n    \"nombreCompleto\": \"Usuario Prueba\",\n    \"password\": \"{{personalPassword}}\",\n    \"enviarInvitacion\": false,\n    \"datosPersonales\": {\n      \"primerNombre\": \"Usuario\",\n      \"primerApellido\": \"Prueba\",\n      \"paisDocumento\": \"CO\",\n      \"tipoDocumento\": \"CC\",\n      \"numeroDocumento\": \"{{personalDocumento}}\",\n      \"fechaNacimiento\": \"1990-01-01\",\n      \"sexo\": \"NO_INDICA\"\n    },\n    \"confirmarPassword\": \"{{personalPassword}}\"\n  },\n  \"motivo\": \"Validacion aislada de Orqelith\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) { const d = pm.response.json(); pm.environment.set(\"personalId\",d.usuarioId);pm.environment.set(\"personalVersion\",d.version); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "09.04 · Login inicial personal",
+          "request": {
+            "method": "POST",
+            "url": "{{authUrl}}/api/auth/login",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Login de cuenta propia. Si MFA está activa, proporcionar TOTP vigente.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{personalEmail}}\",\n  \"password\": \"{{personalPassword}}\",\n  \"codigoMfa\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) { const d = pm.response.json().data; pm.environment.set(\"personalInitialToken\",d.accessToken);pm.environment.set(\"personalInitialTokenRefresh\",d.refreshToken);pm.environment.set(\"personalInitialTokenUserId\",d.userId); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "09.05 · Cambiar contraseña inicial personal",
+          "request": {
+            "method": "POST",
+            "url": "{{authUrl}}/api/auth/password/change",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{personalInitialToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Cambio obligatorio. Revoca sesiones; volver a iniciar sesión con la nueva contraseña.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"contrasenaActual\": \"{{personalPassword}}\",\n  \"nuevaContrasena\": \"{{personalNewPassword}}\",\n  \"confirmarContrasena\": \"{{personalNewPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "09.06 · Login personal definitivo",
+          "request": {
+            "method": "POST",
+            "url": "{{authUrl}}/api/auth/login",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Login de cuenta propia. Si MFA está activa, proporcionar TOTP vigente.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{personalEmail}}\",\n  \"password\": \"{{personalNewPassword}}\",\n  \"codigoMfa\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) { const d = pm.response.json().data; pm.environment.set(\"personalToken\",d.accessToken);pm.environment.set(\"personalTokenRefresh\",d.refreshToken);pm.environment.set(\"personalTokenUserId\",d.userId); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "09.07 · Consultar espacio propio",
+          "request": {
+            "method": "GET",
+            "url": "{{authUrl}}/api/personal/espacio",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{personalToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "09.08 · Crear espacio propio",
+          "request": {
+            "method": "POST",
+            "url": "{{authUrl}}/api/personal/espacio",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{personalToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Espacio de prueba\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) { const d = pm.response.json(); pm.environment.set(\"espacioVersion\",d.espacio.version); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "09.09 · Actualizar espacio propio",
+          "request": {
+            "method": "PUT",
+            "url": "{{authUrl}}/api/personal/espacio",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{personalToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Espacio actualizado\",\n  \"version\": \"{{espacioVersion}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) { const d = pm.response.json(); pm.environment.set(\"espacioVersion\",d.espacio.version); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "09.10 · Desactivar cuenta personal de prueba",
+          "request": {
+            "method": "PUT",
+            "url": "{{authUrl}}/api/personal/cuentas/{{personalId}}/estado",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"activo\": false,\n  \"version\": \"{{personalVersion}}\",\n  \"motivo\": \"Validacion aislada de Orqelith\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) { const d = pm.response.json(); pm.environment.set(\"personalVersion\",d.version); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "09.11 · Reactivar cuenta personal de prueba",
+          "request": {
+            "method": "PUT",
+            "url": "{{authUrl}}/api/personal/cuentas/{{personalId}}/estado",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"activo\": true,\n  \"version\": \"{{personalVersion}}\",\n  \"motivo\": \"Validacion aislada de Orqelith\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) { const d = pm.response.json(); pm.environment.set(\"personalVersion\",d.version); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "09.12 · Ingresar como Global (rota contexto)",
+          "request": {
+            "method": "POST",
+            "url": "{{authUrl}}/api/auth/contexto/{{organizacionId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{globalAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía.",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){const d=pm.response.json().data;pm.environment.set('globalAccessToken',d.accessToken);pm.environment.set('globalRefreshToken',d.refreshToken);pm.environment.set('accessToken',d.accessToken);pm.environment.set('refreshToken',d.refreshToken);pm.environment.set('orgContextToken',d.accessToken);}",
+                  "if (pm.response.code === 200) { const d = pm.response.json().data; pm.environment.set(\"contextoId\",d.contextId); }"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "10 · Actividad de sesión",
+      "item": [
+        {
+          "name": "10.01 · Actividad explícita de sesión propia",
+          "request": {
+            "method": "POST",
+            "url": "{{authUrl}}/api/auth/session/activity",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "11 · Seguridad y aislamiento: casos negativos",
       "description": "Solicitudes negativas: 401/403 y acceso entre organizaciones. No utilices un token global para demostrar aislamiento de operadores. Los casos de otra organización requieren preparar una segunda organización/usuario para una prueba completa.",
       "item": [
         {
-          "name": "01 · /usuarios/me sin JWT → 401 esperado",
+          "name": "11.01 · /usuarios/me sin JWT → 401 esperado",
           "request": {
             "method": "GET",
             "header": [],
@@ -2612,7 +4303,7 @@
           ]
         },
         {
-          "name": "02 · Operador no puede listar roles → 403",
+          "name": "11.02 · Operador no puede listar roles → 403",
           "request": {
             "method": "POST",
             "header": [
@@ -2658,7 +4349,7 @@
           ]
         },
         {
-          "name": "03 · Operador no puede crear organización → 403",
+          "name": "11.03 · Operador no puede crear organización → 403",
           "request": {
             "method": "POST",
             "header": [
@@ -2703,7 +4394,7 @@
           ]
         },
         {
-          "name": "04 · Operador no puede administrar membresías → 403",
+          "name": "11.04 · Operador no puede administrar membresías → 403",
           "request": {
             "method": "PUT",
             "header": [
@@ -2732,7 +4423,8 @@
                   "language": "json"
                 }
               }
-            }
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
           },
           "event": [
             {
@@ -2747,7 +4439,7 @@
           ]
         },
         {
-          "name": "05 · Operador no puede crear empresa cliente → 403",
+          "name": "11.05 · Operador no puede crear empresa cliente → 403",
           "request": {
             "method": "POST",
             "header": [
@@ -2776,7 +4468,8 @@
                   "language": "json"
                 }
               }
-            }
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
           },
           "event": [
             {
@@ -2791,7 +4484,7 @@
           ]
         },
         {
-          "name": "06 · Operador lee persona autorizada → 200",
+          "name": "11.06 · Operador lee persona autorizada → 200",
           "request": {
             "method": "GET",
             "header": [],
@@ -2821,7 +4514,7 @@
           ]
         },
         {
-          "name": "07 · Admin Empresa no puede crear organización → 403",
+          "name": "11.07 · Admin Empresa no puede crear organización → 403",
           "request": {
             "method": "POST",
             "header": [
@@ -2866,7 +4559,7 @@
           ]
         },
         {
-          "name": "08 · Sesión sin JWT → 401",
+          "name": "11.08 · Sesión sin JWT → 401",
           "request": {
             "method": "POST",
             "header": [
@@ -2888,7 +4581,8 @@
                   "language": "json"
                 }
               }
-            }
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
           },
           "event": [
             {
@@ -2905,11 +4599,11 @@
       ]
     },
     {
-      "name": "08 · Aislamiento entre dos organizaciones (MANUAL)",
+      "name": "12 · Aislamiento entre dos organizaciones (MANUAL)",
       "description": "Prueba de aislamiento real: crear organización B, cambiar contexto global SOLO para el token B, crear persona B, y consultar esa persona desde una cuenta limitada a organización A. No se modifica accessToken de la organización A.",
       "item": [
         {
-          "name": "01 · Crear organización B con administrador",
+          "name": "12.01 · Crear organización B con administrador",
           "request": {
             "method": "POST",
             "url": "{{authUrl}}/api/organizaciones",
@@ -2929,10 +4623,10 @@
                 "value": "application/json"
               }
             ],
-            "description": "Alta transaccional con una colección de 1 a 50 administradores nuevos. Las cuentas existentes se asignan desde Usuarios. Los ejemplos negativos conservan sus campos incompatibles.\nConfigura identificaciones ficticias únicas en las variables antes de ejecutar. La confirmación debe coincidir y no se persiste.",
+            "description": "Alta transaccional con una colección de 1 a 50 administradores nuevos. Las cuentas existentes se asignan desde Usuarios. Los ejemplos negativos conservan sus campos incompatibles.\nConfigura identificaciones ficticias únicas en las variables antes de ejecutar. La confirmación debe coincidir y no se persiste. Activación administrativa: sin SMTP; cambiar contraseña inicial antes de acceder a recursos.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"datos\": {\n    \"nombre\": \"Empresa Demo Orqelith B\",\n    \"razonSocial\": \"Organización de prueba SAS\",\n    \"pais\": \"CO\",\n    \"tipoIdentificacion\": \"NIT\",\n    \"numeroIdentificacion\": \"{{organizacionBNIT}}\"\n  },\n  \"activa\": true,\n  \"administradores\": [\n    {\n      \"email\": \"{{adminEmpresaBEmail}}\",\n      \"nombreCompleto\": \"Usuario Prueba\",\n      \"password\": \"{{adminEmpresaBPassword}}\",\n      \"enviarInvitacion\": true,\n      \"vincularExistente\": false,\n      \"datosPersonales\": {\n        \"primerNombre\": \"Usuario\",\n        \"primerApellido\": \"Prueba\",\n        \"paisDocumento\": \"CO\",\n        \"tipoDocumento\": \"CC\",\n        \"numeroDocumento\": \"{{adminEmpresaBDocumento}}\",\n        \"fechaNacimiento\": \"1990-01-01\",\n        \"sexo\": \"NO_INDICA\"\n      },\n      \"confirmarPassword\": \"{{adminEmpresaBPassword}}\"\n    }\n  ]\n}",
+              "raw": "{\n  \"datos\": {\n    \"nombre\": \"Empresa Demo Orqelith B\",\n    \"razonSocial\": \"Organización de prueba SAS\",\n    \"pais\": \"CO\",\n    \"tipoIdentificacion\": \"NIT\",\n    \"numeroIdentificacion\": \"{{organizacionBNIT}}\"\n  },\n  \"activa\": true,\n  \"administradores\": [\n    {\n      \"email\": \"{{adminEmpresaBEmail}}\",\n      \"nombreCompleto\": \"Usuario Prueba\",\n      \"password\": \"{{adminEmpresaBPassword}}\",\n      \"enviarInvitacion\": false,\n      \"vincularExistente\": false,\n      \"datosPersonales\": {\n        \"primerNombre\": \"Usuario\",\n        \"primerApellido\": \"Prueba\",\n        \"paisDocumento\": \"CO\",\n        \"tipoDocumento\": \"CC\",\n        \"numeroDocumento\": \"{{adminEmpresaBDocumento}}\",\n        \"fechaNacimiento\": \"1990-01-01\",\n        \"sexo\": \"NO_INDICA\"\n      },\n      \"confirmarPassword\": \"{{adminEmpresaBPassword}}\"\n    }\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2954,7 +4648,7 @@
           ]
         },
         {
-          "name": "02 · Global ingresa a B (invalida contexto anterior)",
+          "name": "12.02 · Global ingresa a B (invalida contexto anterior)",
           "request": {
             "method": "POST",
             "url": "{{authUrl}}/api/auth/contexto/{{organizacionBId}}",
@@ -2974,7 +4668,7 @@
                 "value": "application/json"
               }
             ],
-            "description": "",
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía.",
             "body": {
               "mode": "raw",
               "raw": "{}",
@@ -2992,14 +4686,15 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
-                  "if(pm.response.code===200){const d=pm.response.json().data;pm.environment.set('globalAccessToken',d.accessToken);pm.environment.set('globalRefreshToken',d.refreshToken);pm.environment.set('accessToken',d.accessToken);pm.environment.set('refreshToken',d.refreshToken);pm.environment.set('orgBToken',d.accessToken);}"
+                  "if(pm.response.code===200){const d=pm.response.json().data;pm.environment.set('globalAccessToken',d.accessToken);pm.environment.set('globalRefreshToken',d.refreshToken);pm.environment.set('accessToken',d.accessToken);pm.environment.set('refreshToken',d.refreshToken);pm.environment.set('orgBToken',d.accessToken);}",
+                  "if (pm.response.code === 200) { const d = pm.response.json().data; pm.environment.set(\"contextoId\",d.contextId); }"
                 ]
               }
             }
           ]
         },
         {
-          "name": "03 · Crear persona solo de organización B",
+          "name": "12.03 · Crear persona solo de organización B",
           "request": {
             "method": "POST",
             "header": [
@@ -3049,7 +4744,134 @@
           ]
         },
         {
-          "name": "04 · Operador organización A no ve persona B (404)",
+          "name": "12.04 · Crear empresa cliente B",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{clientesUrl}}/api/empresas",
+              "host": [
+                "{{clientesUrl}}"
+              ],
+              "path": [
+                "api",
+                "empresas"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipoDocumento\": \"NIT\",\n  \"numeroDocumento\": \"{{$timestamp}}02\",\n  \"razonSocial\": \"Empresa Ejemplo SAS\",\n  \"email\": \"contacto@empresa.example\",\n  \"telefono\": \"3005550101\",\n  \"direccion\": \"Calle 72 # 40-20\",\n  \"ciudad\": \"Barranquilla\",\n  \"departamento\": \"Atlántico\",\n  \"pais\": \"Colombia\",\n  \"nombreComercial\": \"Ejemplo Negocios\",\n  \"representanteLegal\": \"Laura Pérez\",\n  \"actividadEconomicaCiiu\": \"6201\",\n  \"matriculaMercantil\": \"M-123456\",\n  \"digitoVerificacion\": \"5\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Empresa cliente (no organización). Guarda empresaId.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set(\"empresaBId\", pm.response.json().data.id);",
+                  "pm.test(\"Empresa 201\", () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12.05 · Crear cobro B",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{cobroBCreateKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{cobrosUrl}}/api/cobros",
+              "host": [
+                "{{cobrosUrl}}"
+              ],
+              "path": [
+                "api",
+                "cobros"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"personaId\": \"{{personaBId}}\",\n  \"tipoCobro\": 1,\n  \"descripcion\": \"Cobro individual - escenario de abonos y pago total\",\n  \"valorTotal\": 500000.0,\n  \"moneda\": \"COP\",\n  \"fechaVencimiento\": \"{{fechaVencimiento}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Solicitud original de la colección Orqelith, conservada y actualizada para el flujo integrado.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set(\"cobroBCreateKey\", pm.variables.replaceIn(\"{{$guid}}\"));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Cobro individual 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Datos devueltos\", () => {",
+                  "  const data = pm.response.json().data;",
+                  "  pm.expect(data.id).to.be.a(\"string\").and.not.empty;",
+                  "});",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) pm.environment.set(\"cobroBId\", pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12.06 · Operador organización A no ve persona B (404)",
           "request": {
             "method": "GET",
             "header": [],
@@ -3079,7 +4901,7 @@
           ]
         },
         {
-          "name": "05 · Admin Empresa A no ve persona B (404)",
+          "name": "12.07 · Admin Empresa A no ve persona B (404)",
           "request": {
             "method": "GET",
             "header": [],
@@ -3109,7 +4931,7 @@
           ]
         },
         {
-          "name": "06 · Global con contexto B sí ve persona B",
+          "name": "12.08 · Global con contexto B sí ve persona B",
           "request": {
             "method": "GET",
             "header": [],
@@ -3141,11 +4963,11 @@
       ]
     },
     {
-      "name": "09 · Seguridad de cuenta: sesiones, correo y recuperación (MANUAL)",
+      "name": "13 · Seguridad de cuenta: sesiones, correo y recuperación (MANUAL)",
       "description": "Operaciones administrativas o disruptivas, no las incluyas en un Collection Runner. Logout y revocación invalidan JWT; Recovery requiere SMTP y token real recibido por email. No se guardan secretos automáticamente.",
       "item": [
         {
-          "name": "01 · Consultar sesiones propias",
+          "name": "13.01 · Consultar sesiones propias",
           "request": {
             "method": "POST",
             "header": [
@@ -3174,7 +4996,8 @@
                   "language": "json"
                 }
               }
-            }
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
           },
           "event": [
             {
@@ -3189,7 +5012,7 @@
           ]
         },
         {
-          "name": "02 · Refresh token de contexto (rotación)",
+          "name": "13.02 · Refresh token de contexto (rotación)",
           "request": {
             "method": "POST",
             "header": [
@@ -3230,7 +5053,7 @@
           ]
         },
         {
-          "name": "03 · Enviar confirmación de correo al usuario actual",
+          "name": "13.03 · Enviar confirmación de correo al usuario actual [correo deshabilitado: 403]",
           "request": {
             "method": "POST",
             "header": [],
@@ -3245,7 +5068,7 @@
                 }
               ]
             },
-            "description": "Si el correo ya está confirmado puede devolver 204. Requiere SMTP configurado. No retorna el token en el JSON."
+            "description": "Prueba negativa con Mail:SecurityFlowsEnabled=false; no se entrega correo. No habilitar SMTP para esta guía."
           },
           "event": [
             {
@@ -3253,14 +5076,14 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Correo 202 o 204 si ya está confirmado\",()=>pm.expect([202,204]).to.include(pm.response.code));"
+                  "pm.test(\"Correo deshabilitado: HTTP 403\", () => pm.response.to.have.status(403));"
                 ]
               }
             }
           ]
         },
         {
-          "name": "04 · Confirmar correo con token recibido",
+          "name": "13.04 · Confirmar correo con token recibido [token inválido: 401]",
           "request": {
             "method": "POST",
             "header": [
@@ -3276,14 +5099,14 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"usuarioId\": \"{{emailConfirmUserId}}\",\n  \"token\": \"{{emailConfirmToken}}\"\n}",
+              "raw": "{\n  \"usuarioId\": \"{{globalUserId}}\",\n  \"token\": \"invalid-test-token\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
             },
-            "description": "Rellena emailConfirmUserId y emailConfirmToken SOLO en tu entorno privado; se obtienen del mensaje SMTP."
+            "description": "La confirmación todavía valida tokens Identity. Usar deliberadamente un token inválido, no un correo real."
           },
           "event": [
             {
@@ -3291,14 +5114,14 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"HTTP 204\", function () { pm.response.to.have.status(204); });"
+                  "pm.test(\"Token inválido: HTTP 401\", () => pm.response.to.have.status(401));"
                 ]
               }
             }
           ]
         },
         {
-          "name": "05 · Solicitar recuperación de contraseña",
+          "name": "13.05 · Solicitar recuperación de contraseña [correo deshabilitado: 403]",
           "request": {
             "method": "POST",
             "header": [
@@ -3314,14 +5137,14 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"{{recoveryEmail}}\"\n}",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
             },
-            "description": "SMTP real obligatorio. Respuesta 202 incluso si el correo no existe."
+            "description": "Prueba negativa con Mail:SecurityFlowsEnabled=false; no se entrega correo. No habilitar SMTP para esta guía."
           },
           "event": [
             {
@@ -3329,14 +5152,14 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"HTTP 202\", function () { pm.response.to.have.status(202); });"
+                  "pm.test(\"Correo deshabilitado: HTTP 403\", () => pm.response.to.have.status(403));"
                 ]
               }
             }
           ]
         },
         {
-          "name": "06 · Confirmar recuperación de contraseña",
+          "name": "13.06 · Confirmar recuperación de contraseña [correo deshabilitado: 403]",
           "request": {
             "method": "POST",
             "header": [
@@ -3352,14 +5175,14 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"usuarioId\": \"{{recoveryUserId}}\",\n  \"token\": \"{{recoveryToken}}\",\n  \"nuevaContrasena\": \"{{recoveryNewPassword}}\"\n}",
+              "raw": "{\n  \"usuarioId\": \"{{globalUserId}}\",\n  \"token\": \"invalid-test-token\",\n  \"nuevaContrasena\": \"{{recoveryNewPassword}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
             },
-            "description": "Cambia contraseña y revoca sesiones. Uso manual exclusivo; utiliza credenciales de prueba."
+            "description": "Prueba negativa con Mail:SecurityFlowsEnabled=false; no se entrega correo. No habilitar SMTP para esta guía."
           },
           "event": [
             {
@@ -3367,14 +5190,14 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"HTTP 204\", function () { pm.response.to.have.status(204); });"
+                  "pm.test(\"Correo deshabilitado: HTTP 403\", () => pm.response.to.have.status(403));"
                 ]
               }
             }
           ]
         },
         {
-          "name": "07 · Revocar una sesión propia",
+          "name": "13.07 · Revocar una sesión propia",
           "request": {
             "method": "DELETE",
             "header": [],
@@ -3404,7 +5227,7 @@
           ]
         },
         {
-          "name": "08 · Logout sesión actual",
+          "name": "13.08 · Logout sesión actual",
           "request": {
             "method": "POST",
             "header": [],
@@ -3434,7 +5257,7 @@
           ]
         },
         {
-          "name": "09 · Cerrar todas las sesiones",
+          "name": "13.09 · Cerrar todas las sesiones",
           "request": {
             "method": "POST",
             "header": [],
@@ -3466,11 +5289,11 @@
       ]
     },
     {
-      "name": "10 · Paginación y disponibilidad (nuevo)",
+      "name": "14 · Paginación y disponibilidad (nuevo)",
       "description": "Requiere token de contexto activo. Los readiness comprueban SQL Server y Auth/Clientes.",
       "item": [
         {
-          "name": "01 · Personas página 1",
+          "name": "14.01 · Personas página 1",
           "request": {
             "method": "POST",
             "header": [
@@ -3499,7 +5322,8 @@
                   "language": "json"
                 }
               }
-            }
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
           },
           "event": [
             {
@@ -3515,7 +5339,7 @@
           ]
         },
         {
-          "name": "02 · Personas página 2",
+          "name": "14.02 · Personas página 2",
           "request": {
             "method": "POST",
             "header": [
@@ -3544,7 +5368,8 @@
                   "language": "json"
                 }
               }
-            }
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
           },
           "event": [
             {
@@ -3560,7 +5385,7 @@
           ]
         },
         {
-          "name": "03 · Empresas página 1",
+          "name": "14.03 · Empresas página 1",
           "request": {
             "method": "POST",
             "header": [
@@ -3589,7 +5414,8 @@
                   "language": "json"
                 }
               }
-            }
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
           },
           "event": [
             {
@@ -3605,7 +5431,7 @@
           ]
         },
         {
-          "name": "04 · Cobros por cliente paginados",
+          "name": "14.04 · Cobros por cliente paginados",
           "request": {
             "method": "POST",
             "header": [
@@ -3634,7 +5460,8 @@
                   "language": "json"
                 }
               }
-            }
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
           },
           "event": [
             {
@@ -3650,7 +5477,7 @@
           ]
         },
         {
-          "name": "05 · Personas tamaño inválido 101",
+          "name": "14.05 · Personas tamaño inválido 101",
           "request": {
             "method": "POST",
             "header": [
@@ -3679,7 +5506,8 @@
                   "language": "json"
                 }
               }
-            }
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
           },
           "event": [
             {
@@ -3692,71 +5520,14 @@
               }
             }
           ]
-        },
-        {
-          "name": "06 · Auth readiness SQL",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{authUrl}}/health/ready"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "07 · Clientes readiness SQL y Auth",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{clientesUrl}}/health/ready"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "08 · Cobros readiness y dependencias",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{cobrosUrl}}/health/ready"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
-                ]
-              }
-            }
-          ]
         }
       ]
     },
     {
-      "name": "11 · Organizaciones: administración y seguridad (MANUAL)",
+      "name": "15 · Organizaciones: administración y seguridad (MANUAL)",
       "item": [
         {
-          "name": "01 · Detalle administrativo / captura RowVersion",
+          "name": "15.01 · Detalle administrativo / captura RowVersion",
           "request": {
             "method": "GET",
             "url": "{{authUrl}}/api/organizaciones/{{organizacionId}}",
@@ -3771,7 +5542,7 @@
               ]
             },
             "header": [],
-            "description": ""
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
           },
           "event": [
             {
@@ -3787,7 +5558,7 @@
           ]
         },
         {
-          "name": "02 · Actualizar ficha (concurrencia optimista)",
+          "name": "15.02 · Actualizar ficha (concurrencia optimista)",
           "request": {
             "method": "PUT",
             "url": "{{authUrl}}/api/organizaciones/{{organizacionId}}",
@@ -3807,7 +5578,7 @@
                 "value": "application/json"
               }
             ],
-            "description": "",
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"datos\": {\n    \"nombre\": \"{{organizacionNombre}}\",\n    \"pais\": \"CO\",\n    \"moneda\": \"COP\",\n    \"zonaHoraria\": \"America/Bogota\",\n    \"idioma\": \"es-CO\"\n  },\n  \"rowVersion\": \"{{rowVersion}}\"\n}",
@@ -3832,7 +5603,7 @@
           ]
         },
         {
-          "name": "03 · Listar usuarios",
+          "name": "15.03 · Listar usuarios",
           "request": {
             "method": "POST",
             "url": "{{authUrl}}/api/organizaciones/{{organizacionId}}/usuarios/listar",
@@ -3852,7 +5623,7 @@
                 "value": "application/json"
               }
             ],
-            "description": "",
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"pagina\": 1,\n  \"tamanoPagina\": 20,\n  \"ordenCampo\": \"nombre\",\n  \"ordenDireccion\": \"asc\"\n}",
@@ -3876,7 +5647,7 @@
           ]
         },
         {
-          "name": "04 · Actualizar membresía operador",
+          "name": "15.04 · Actualizar membresía operador",
           "request": {
             "method": "PUT",
             "url": "{{authUrl}}/api/organizaciones/{{organizacionId}}/usuarios/{{demoUserId}}",
@@ -3896,7 +5667,7 @@
                 "value": "application/json"
               }
             ],
-            "description": "",
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"rol\": \"Operador\",\n  \"permisos\": [\n    \"clientes.read\"\n  ],\n  \"activa\": true\n}",
@@ -3920,7 +5691,7 @@
           ]
         },
         {
-          "name": "05 · Reenviar invitación pendiente",
+          "name": "15.05 · Reenviar invitación pendiente (correo deshabilitado: 403)",
           "request": {
             "method": "POST",
             "url": "{{authUrl}}/api/organizaciones/{{organizacionId}}/usuarios/{{demoUserId}}/invitacion",
@@ -3940,7 +5711,7 @@
                 "value": "application/json"
               }
             ],
-            "description": "Solo usuario activo con correo no confirmado.",
+            "description": "Correo deshabilitado: reenvío no disponible.",
             "body": {
               "mode": "raw",
               "raw": "{}",
@@ -3957,14 +5728,14 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
                 ]
               }
             }
           ]
         },
         {
-          "name": "06 · Auditoría filtrada",
+          "name": "15.06 · Auditoría filtrada",
           "request": {
             "method": "POST",
             "url": "{{authUrl}}/api/organizaciones/{{organizacionId}}/auditoria",
@@ -4008,7 +5779,7 @@
           ]
         },
         {
-          "name": "07 · Salir de organización (guardar JWT anterior para prueba)",
+          "name": "15.07 · Salir de organización (guardar JWT anterior para prueba)",
           "request": {
             "method": "POST",
             "url": "{{authUrl}}/api/auth/contexto/salir",
@@ -4046,14 +5817,15 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
-                  "if(pm.response.code===200){const d=pm.response.json().data;pm.environment.set('globalAccessToken',d.accessToken);pm.environment.set('globalRefreshToken',d.refreshToken);pm.environment.set('accessToken',d.accessToken);pm.environment.set('refreshToken',d.refreshToken);}"
+                  "if(pm.response.code===200){const d=pm.response.json().data;pm.environment.set('globalAccessToken',d.accessToken);pm.environment.set('globalRefreshToken',d.refreshToken);pm.environment.set('accessToken',d.accessToken);pm.environment.set('refreshToken',d.refreshToken);}",
+                  "if (pm.response.code === 200) { const d = pm.response.json().data; pm.environment.set(\"contextoId\",d.contextId); }"
                 ]
               }
             }
           ]
         },
         {
-          "name": "08 · Clientes sin organización: 403",
+          "name": "15.08 · Clientes sin organización: 403",
           "request": {
             "method": "POST",
             "url": "{{clientesUrl}}/api/personas/listar",
@@ -4073,7 +5845,7 @@
                 "value": "application/json"
               }
             ],
-            "description": "",
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"pagina\": 1,\n  \"tamanoPagina\": 20\n}",
@@ -4097,7 +5869,7 @@
           ]
         },
         {
-          "name": "09 · Reingresar a organización",
+          "name": "15.09 · Reingresar a organización",
           "request": {
             "method": "POST",
             "url": "{{authUrl}}/api/auth/contexto/{{organizacionId}}",
@@ -4117,7 +5889,7 @@
                 "value": "application/json"
               }
             ],
-            "description": "",
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía.",
             "body": {
               "mode": "raw",
               "raw": "{}",
@@ -4135,14 +5907,15 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
-                  "if(pm.response.code===200){const d=pm.response.json().data;pm.environment.set('globalAccessToken',d.accessToken);pm.environment.set('globalRefreshToken',d.refreshToken);pm.environment.set('accessToken',d.accessToken);pm.environment.set('refreshToken',d.refreshToken);}"
+                  "if(pm.response.code===200){const d=pm.response.json().data;pm.environment.set('globalAccessToken',d.accessToken);pm.environment.set('globalRefreshToken',d.refreshToken);pm.environment.set('accessToken',d.accessToken);pm.environment.set('refreshToken',d.refreshToken);}",
+                  "if (pm.response.code === 200) { const d = pm.response.json().data; pm.environment.set(\"contextoId\",d.contextId); }"
                 ]
               }
             }
           ]
         },
         {
-          "name": "10 · JWT de contexto antiguo: 401",
+          "name": "15.10 · JWT de contexto antiguo: 401",
           "request": {
             "method": "GET",
             "url": "{{authUrl}}/api/auth/session/validate",
@@ -4157,7 +5930,7 @@
               ]
             },
             "header": [],
-            "description": ""
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
           },
           "event": [
             {
@@ -4172,7 +5945,7 @@
           ]
         },
         {
-          "name": "11 · Operador consulta su organización",
+          "name": "15.11 · Operador consulta su organización",
           "request": {
             "method": "GET",
             "url": "{{authUrl}}/api/organizaciones/actual",
@@ -4187,7 +5960,7 @@
               ]
             },
             "header": [],
-            "description": ""
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
           },
           "event": [
             {
@@ -4203,7 +5976,7 @@
           ]
         },
         {
-          "name": "12 · Operador intenta editar: 403",
+          "name": "15.12 · Operador intenta editar: 403",
           "request": {
             "method": "PUT",
             "url": "{{authUrl}}/api/organizaciones/{{organizacionId}}",
@@ -4223,7 +5996,7 @@
                 "value": "application/json"
               }
             ],
-            "description": "",
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"datos\": {\n    \"nombre\": \"{{organizacionNombre}}\",\n    \"pais\": \"CO\",\n    \"moneda\": \"COP\",\n    \"zonaHoraria\": \"America/Bogota\",\n    \"idioma\": \"es-CO\"\n  },\n  \"rowVersion\": \"{{rowVersion}}\"\n}",
@@ -4247,7 +6020,7 @@
           ]
         },
         {
-          "name": "13 · Operador intenta consultar otra empresa: 404",
+          "name": "15.13 · Operador intenta consultar otra empresa: 404",
           "request": {
             "method": "GET",
             "url": "{{authUrl}}/api/organizaciones/{{organizacionBId}}",
@@ -4262,7 +6035,7 @@
               ]
             },
             "header": [],
-            "description": ""
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
           },
           "event": [
             {
@@ -4277,7 +6050,7 @@
           ]
         },
         {
-          "name": "14 · Registro público cerrado: 403",
+          "name": "15.14 · Registro público cerrado: 403",
           "request": {
             "method": "POST",
             "url": "{{authUrl}}/api/auth/register",
@@ -4290,7 +6063,7 @@
                 "value": "application/json"
               }
             ],
-            "description": "",
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"nombreCompleto\": \"No crear\",\n  \"email\": \"{{demoUserEmail}}\",\n  \"password\": \"{{demoUserPassword}}\"\n}",
@@ -4317,10 +6090,10 @@
       "description": "Ejecutar individualmente en una base de pruebas. Requiere tokens frescos, IDs y RowVersion del entorno."
     },
     {
-      "name": "12 · Suspensión y reactivación (MANUAL, disruptivo)",
+      "name": "16 · Suspensión y reactivación (MANUAL, disruptivo)",
       "item": [
         {
-          "name": "01 · Suspender organización de prueba",
+          "name": "16.01 · Suspender organización de prueba",
           "request": {
             "method": "PATCH",
             "url": "{{authUrl}}/api/organizaciones/{{organizacionId}}/estado",
@@ -4365,7 +6138,7 @@
           ]
         },
         {
-          "name": "02 · Validar sesión operador revocada",
+          "name": "16.02 · Validar sesión operador revocada",
           "request": {
             "method": "GET",
             "url": "{{authUrl}}/api/auth/session/validate",
@@ -4380,7 +6153,7 @@
               ]
             },
             "header": [],
-            "description": ""
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
           },
           "event": [
             {
@@ -4395,7 +6168,7 @@
           ]
         },
         {
-          "name": "03 · Reactivar organización",
+          "name": "16.03 · Reactivar organización",
           "request": {
             "method": "PATCH",
             "url": "{{authUrl}}/api/organizaciones/{{organizacionId}}/estado",
@@ -4415,7 +6188,7 @@
                 "value": "application/json"
               }
             ],
-            "description": "",
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"activa\": true,\n  \"motivo\": \"Fin de prueba controlada\",\n  \"rowVersion\": \"{{rowVersion}}\"\n}",
@@ -4440,7 +6213,7 @@
           ]
         },
         {
-          "name": "04 · RowVersion anterior: 409",
+          "name": "16.04 · RowVersion anterior: 409",
           "request": {
             "method": "PUT",
             "url": "{{authUrl}}/api/organizaciones/{{organizacionId}}",
@@ -4486,11 +6259,11 @@
       ]
     },
     {
-      "name": "13 · Browser cookie transport (MANUAL, same origin / local Development)",
+      "name": "17 · Browser cookie transport (MANUAL, same origin / local Development)",
       "description": "Run sequentially with cookie jar enabled. Set organization variable to an active organization. Direct legacy requests work only in Development. Do not export filled credentials.",
       "item": [
         {
-          "name": "Browser login — cookie jar enabled",
+          "name": "17.01 · Browser login — cookie jar enabled",
           "request": {
             "method": "POST",
             "header": [
@@ -4520,7 +6293,8 @@
             "body": {
               "mode": "raw",
               "raw": "{\"email\": \"{{adminEmail}}\", \"password\": \"{{adminPassword}}\", \"codigoMfa\": \"{{adminCodigoMfa}}\"}"
-            }
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
           },
           "response": [],
           "event": [
@@ -4546,7 +6320,7 @@
           ]
         },
         {
-          "name": "Browser refresh — no body credential",
+          "name": "17.02 · Browser refresh — no body credential",
           "request": {
             "method": "POST",
             "header": [
@@ -4576,7 +6350,8 @@
             "body": {
               "mode": "raw",
               "raw": "{}"
-            }
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
           },
           "response": [],
           "event": [
@@ -4593,7 +6368,7 @@
           ]
         },
         {
-          "name": "Browser enter organization",
+          "name": "17.03 · Browser enter organization",
           "request": {
             "method": "POST",
             "header": [
@@ -4623,7 +6398,8 @@
                   "type": "string"
                 }
               ]
-            }
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
           },
           "response": [],
           "event": [
@@ -4640,7 +6416,7 @@
           ]
         },
         {
-          "name": "Browser exit organization",
+          "name": "17.04 · Browser exit organization",
           "request": {
             "method": "POST",
             "header": [
@@ -4670,7 +6446,8 @@
                   "type": "string"
                 }
               ]
-            }
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
           },
           "response": [],
           "event": [
@@ -4687,7 +6464,7 @@
           ]
         },
         {
-          "name": "Reject foreign origin",
+          "name": "17.05 · Reject foreign origin",
           "request": {
             "method": "POST",
             "header": [
@@ -4721,7 +6498,8 @@
             "body": {
               "mode": "raw",
               "raw": "{}"
-            }
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
           },
           "response": [],
           "event": [
@@ -4737,7 +6515,7 @@
           ]
         },
         {
-          "name": "Browser logout",
+          "name": "17.06 · Browser logout",
           "request": {
             "method": "POST",
             "header": [
@@ -4766,7 +6544,8 @@
                   "type": "string"
                 }
               ]
-            }
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
           },
           "response": [],
           "event": [
@@ -4783,7 +6562,7 @@
           ]
         },
         {
-          "name": "Reject refresh after logout",
+          "name": "17.07 · Reject refresh after logout",
           "request": {
             "method": "POST",
             "header": [
@@ -4813,7 +6592,8 @@
             "body": {
               "mode": "raw",
               "raw": "{}"
-            }
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
           },
           "response": [],
           "event": [
@@ -4831,11 +6611,11 @@
       ]
     },
     {
-      "name": "14 · Seguridad reforzada (MANUAL, solo local)",
+      "name": "18 · Seguridad reforzada (MANUAL, solo local)",
       "description": "Pruebas negativas y controladas. Preparar dos organizaciones y cuentas de demostración. No usar estas operaciones contra datos reales.",
       "item": [
         {
-          "name": "Rate limit auth: sondeo local (200/429)",
+          "name": "18.01 · Rate limit auth: sondeo local (200/429)",
           "request": {
             "method": "GET",
             "header": [],
@@ -4860,7 +6640,7 @@
           "response": []
         },
         {
-          "name": "Rate limit clientes: sondeo local (200/429)",
+          "name": "18.02 · Rate limit clientes: sondeo local (200/429)",
           "request": {
             "method": "GET",
             "header": [],
@@ -4885,7 +6665,7 @@
           "response": []
         },
         {
-          "name": "Rate limit cobros: sondeo local (200/429)",
+          "name": "18.03 · Rate limit cobros: sondeo local (200/429)",
           "request": {
             "method": "GET",
             "header": [],
@@ -4910,7 +6690,7 @@
           "response": []
         },
         {
-          "name": "Admin A no modifica persona B",
+          "name": "18.04 · Admin A no modifica persona B",
           "request": {
             "method": "PUT",
             "header": [
@@ -4955,7 +6735,7 @@
           "response": []
         },
         {
-          "name": "Admin A no consulta empresa cliente B",
+          "name": "18.05 · Admin A no consulta empresa cliente B",
           "request": {
             "method": "GET",
             "header": [],
@@ -4986,7 +6766,7 @@
           "response": []
         },
         {
-          "name": "Admin A no consulta cobro B",
+          "name": "18.06 · Admin A no consulta cobro B",
           "request": {
             "method": "GET",
             "header": [],
@@ -5017,7 +6797,7 @@
           "response": []
         },
         {
-          "name": "Admin A no abona cobro B",
+          "name": "18.07 · Admin A no abona cobro B",
           "request": {
             "method": "POST",
             "header": [
@@ -5066,7 +6846,7 @@
           "response": []
         },
         {
-          "name": "Admin A no consulta auditoría de B",
+          "name": "18.08 · Admin A no consulta auditoría de B",
           "request": {
             "method": "POST",
             "header": [
@@ -5111,7 +6891,7 @@
           "response": []
         },
         {
-          "name": "Recuperación expirada o de proveedor antiguo",
+          "name": "18.09 · Recuperación expirada o de proveedor antiguo [correo deshabilitado: 403]",
           "request": {
             "method": "POST",
             "header": [
@@ -5121,13 +6901,13 @@
               }
             ],
             "url": "{{authUrl}}/api/auth/email/recuperacion/confirmar",
-            "description": "MANUAL: usar token de recuperación de cuenta de prueba emitido hace más de 30 min o con el proveedor anterior. No usar token vigente.",
+            "description": "Prueba negativa con Mail:SecurityFlowsEnabled=false; no se entrega correo. No habilitar SMTP para esta guía.",
             "auth": {
               "type": "noauth"
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"usuarioId\": \"{{recoveryUserId}}\",\n  \"token\": \"{{recoveryExpiredToken}}\",\n  \"nuevaContrasena\": \"{{recoveryNewPassword}}\"\n}",
+              "raw": "{\n  \"usuarioId\": \"{{globalUserId}}\",\n  \"token\": \"invalid-test-token\",\n  \"nuevaContrasena\": \"{{recoveryNewPassword}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -5141,7 +6921,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Estado esperado [401]\", function () { pm.expect(pm.response.code).to.be.oneOf([401]); });"
+                  "pm.test(\"Correo deshabilitado: HTTP 403\", () => pm.response.to.have.status(403));"
                 ]
               }
             }
@@ -5151,10 +6931,10 @@
       ]
     },
     {
-      "name": "15 · Regresión de seguridad (MANUAL, no ejecutar como runner)",
+      "name": "19 · Regresión de seguridad (MANUAL, no ejecutar como runner)",
       "item": [
         {
-          "name": "Vinculación rechaza nombreCompleto",
+          "name": "19.01 · Vinculación rechaza nombreCompleto",
           "request": {
             "method": "POST",
             "url": "{{authUrl}}/api/organizaciones",
@@ -5198,7 +6978,7 @@
           ]
         },
         {
-          "name": "Vinculación rechaza password",
+          "name": "19.02 · Vinculación rechaza password",
           "request": {
             "method": "POST",
             "url": "{{authUrl}}/api/organizaciones",
@@ -5242,7 +7022,7 @@
           ]
         },
         {
-          "name": "Vinculación rechaza enviarInvitacion",
+          "name": "19.03 · Vinculación rechaza enviarInvitacion",
           "request": {
             "method": "POST",
             "url": "{{authUrl}}/api/organizaciones",
@@ -5286,7 +7066,7 @@
           ]
         },
         {
-          "name": "Vinculación rechaza twoFactorEnabled",
+          "name": "19.04 · Vinculación rechaza twoFactorEnabled",
           "request": {
             "method": "POST",
             "url": "{{authUrl}}/api/organizaciones",
@@ -5330,7 +7110,7 @@
           ]
         },
         {
-          "name": "Global no puede desactivar MFA",
+          "name": "19.05 · Global no puede desactivar MFA",
           "request": {
             "method": "POST",
             "url": "{{authUrl}}/api/auth/mfa/disable",
@@ -5374,7 +7154,7 @@
           ]
         },
         {
-          "name": "Admin Empresa desactiva MFA",
+          "name": "19.06 · Admin Empresa desactiva MFA",
           "request": {
             "method": "POST",
             "url": "{{authUrl}}/api/auth/mfa/disable",
@@ -5420,11 +7200,11 @@
       ]
     },
     {
-      "name": "Gestión empresarial nueva — ejecutar manualmente en validación",
+      "name": "20 · Gestión empresarial nueva — ejecutar manualmente en validación",
       "description": "Requiere variables existentes y credenciales Global; las peticiones mutan datos de prueba. No ejecutar la carpeta automáticamente en producción.",
       "item": [
         {
-          "name": "Listar usuarios por membresía",
+          "name": "20.01 · Listar usuarios por membresía",
           "request": {
             "method": "POST",
             "header": [
@@ -5469,7 +7249,7 @@
           ]
         },
         {
-          "name": "Buscar destinos autorizados",
+          "name": "20.02 · Buscar destinos autorizados",
           "request": {
             "method": "POST",
             "header": [
@@ -5514,7 +7294,7 @@
           ]
         },
         {
-          "name": "Asignar membresía (selección explícita)",
+          "name": "20.03 · Asignar membresía (selección explícita)",
           "request": {
             "method": "POST",
             "header": [
@@ -5559,7 +7339,7 @@
           ]
         },
         {
-          "name": "Desactivar membresía",
+          "name": "20.04 · Desactivar membresía",
           "request": {
             "method": "POST",
             "header": [
@@ -5604,7 +7384,7 @@
           ]
         },
         {
-          "name": "Editar datos de cuenta",
+          "name": "20.05 · Editar datos de cuenta",
           "request": {
             "method": "PUT",
             "header": [
@@ -5649,7 +7429,7 @@
           ]
         },
         {
-          "name": "Desactivar cuenta completa (Global)",
+          "name": "20.06 · Desactivar cuenta completa (Global)",
           "request": {
             "method": "POST",
             "header": [
@@ -5694,7 +7474,7 @@
           ]
         },
         {
-          "name": "Reactivar cuenta completa (Global)",
+          "name": "20.07 · Reactivar cuenta completa (Global)",
           "request": {
             "method": "POST",
             "header": [
@@ -5739,7 +7519,7 @@
           ]
         },
         {
-          "name": "Auditoría global",
+          "name": "20.08 · Auditoría global",
           "request": {
             "method": "POST",
             "header": [
@@ -5784,7 +7564,7 @@
           ]
         },
         {
-          "name": "Editar acceso con verificación de versión lógica",
+          "name": "20.09 · Editar acceso con verificación de versión lógica",
           "request": {
             "method": "PUT",
             "header": [
@@ -5828,7 +7608,7 @@
           ]
         },
         {
-          "name": "Admin Empresa no consulta auditoría propia",
+          "name": "20.10 · Admin Empresa no consulta auditoría propia",
           "request": {
             "method": "POST",
             "header": [
@@ -5856,7 +7636,8 @@
                   "language": "json"
                 }
               }
-            }
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
           },
           "event": [
             {
@@ -5873,10 +7654,10 @@
       ]
     },
     {
-      "name": "Activación administrativa y contraseña",
+      "name": "21 · Activación administrativa y contraseña",
       "item": [
         {
-          "name": "Cambiar contraseña propia (requiere JWT actual)",
+          "name": "21.01 · Cambiar contraseña propia (requiere JWT actual)",
           "request": {
             "method": "POST",
             "header": [
@@ -5905,7 +7686,7 @@
           ]
         },
         {
-          "name": "Catálogo geográfico por país",
+          "name": "21.02 · Catálogo geográfico por país",
           "request": {
             "method": "GET",
             "header": [],
@@ -5914,7 +7695,7 @@
           }
         },
         {
-          "name": "Recuperación deshabilitada (403)",
+          "name": "21.03 · Recuperación deshabilitada (403) [correo deshabilitado: 403]",
           "request": {
             "method": "POST",
             "auth": {
@@ -5928,19 +7709,31 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\"email\":\"demo@example.test\"}"
+              "raw": "{\n  \"email\": \"{{adminEmail}}\"\n}"
             },
-            "url": "{{authUrl}}/api/auth/email/recuperacion/solicitar"
-          }
+            "url": "{{authUrl}}/api/auth/email/recuperacion/solicitar",
+            "description": "Prueba negativa con Mail:SecurityFlowsEnabled=false; no se entrega correo. No habilitar SMTP para esta guía."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Correo deshabilitado: HTTP 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
     {
-      "name": "16 · Estado empresarial individual y masivo (MANUAL, solo validación)",
+      "name": "22 · Estado empresarial individual y masivo (MANUAL, solo validación)",
       "description": "Usar desde contexto global con MFA, sin organización seleccionada. Obtener IDs y RowVersion vigentes de /api/organizaciones/listar antes de cada operación. El impacto es una consulta, el lote es transaccional. No ejecutar como runner global.",
       "item": [
         {
-          "name": "01 · Consultar impacto de desactivación",
+          "name": "22.01 · Consultar impacto de desactivación",
           "request": {
             "method": "POST",
             "url": "{{authUrl}}/api/organizaciones/estado/impacto",
@@ -5984,7 +7777,7 @@
           ]
         },
         {
-          "name": "02 · Desactivar lote confirmado",
+          "name": "22.02 · Desactivar lote confirmado",
           "request": {
             "method": "POST",
             "url": "{{authUrl}}/api/organizaciones/estado/lote",
@@ -6028,7 +7821,7 @@
           ]
         },
         {
-          "name": "03 · Consultar impacto de reactivación",
+          "name": "22.03 · Consultar impacto de reactivación",
           "request": {
             "method": "POST",
             "url": "{{authUrl}}/api/organizaciones/estado/impacto",
@@ -6072,7 +7865,7 @@
           ]
         },
         {
-          "name": "04 · Reactivar lote confirmado",
+          "name": "22.04 · Reactivar lote confirmado",
           "request": {
             "method": "POST",
             "url": "{{authUrl}}/api/organizaciones/estado/lote",
@@ -6110,6 +7903,724 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "23 · Regresión aislada — 01 · Negativas 401 / 403",
+      "item": [
+        {
+          "name": "23.01 · Auth POST roles sin JWT -> 401",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{authUrl}}/api/roles",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pagina\": 1,\n  \"tamanoPagina\": 20\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "23.02 · Clientes POST personas/listar sin JWT -> 401",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{clientesUrl}}/api/personas/listar",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pagina\": 1,\n  \"tamanoPagina\": 20\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "23.03 · Cobros POST cobros/listar JWT malformado -> 401",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{cobrosUrl}}/api/cobros/listar",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pagina\": 1,\n  \"tamanoPagina\": 20\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "xxx.invalid.token",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "23.04 · Operador A no puede listar roles -> 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{authUrl}}/api/roles",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{operadorToken}}"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pagina\": 1,\n  \"tamanoPagina\": 20\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "23.05 · Operador A no puede listar organizaciones globales -> 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{authUrl}}/api/organizaciones/listar",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{operadorToken}}"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pagina\": 1,\n  \"tamanoPagina\": 20\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "24 · Regresión aislada — 02 · Aislamiento POST Personas",
+      "item": [
+        {
+          "name": "24.01 · Administrador A lista personas A -> 200",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{clientesUrl}}/api/personas/listar",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{adminEmpresaToken}}"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pagina\": 1,\n  \"tamanoPagina\": 20\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const response = pm.response.json();",
+                  "const data = response.data || response;",
+                  "pm.test(\"Pagina y registros\", () => { pm.expect(data.pagina).to.eql(1); pm.expect(data.registros).to.be.an(\"array\"); pm.expect(data.totalRegistros).to.be.a(\"number\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "24.02 · Operador A lista personas autorizadas -> 200",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{clientesUrl}}/api/personas/listar",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{operadorToken}}"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pagina\": 1,\n  \"tamanoPagina\": 20\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const response = pm.response.json();",
+                  "const data = response.data || response;",
+                  "pm.test(\"Pagina y registros\", () => { pm.expect(data.pagina).to.eql(1); pm.expect(data.registros).to.be.an(\"array\"); pm.expect(data.totalRegistros).to.be.a(\"number\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "24.03 · Organización B consulta persona B y captura documento -> 200",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{clientesUrl}}/api/personas/{{personaBId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{orgBToken}}"
+                }
+              ]
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const p = pm.response.json().data;",
+                  "pm.test(\"Coincide persona B\", () => pm.expect(p.id).to.eql(pm.environment.get(\"personaBId\")));",
+                  "if (p && p.numeroDocumento) pm.environment.set(\"__auditDocumentoB\", p.numeroDocumento);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "24.04 · Organización B filtra su documento (POST) -> 200 con registro",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{clientesUrl}}/api/personas/listar",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{orgBToken}}"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pagina\": 1,\n  \"tamanoPagina\": 20,\n  \"numeroDocumento\": \"{{__auditDocumentoB}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const response = pm.response.json();",
+                  "const data = response.data || response;",
+                  "pm.test(\"Pagina y registros\", () => { pm.expect(data.pagina).to.eql(1); pm.expect(data.registros).to.be.an(\"array\"); pm.expect(data.totalRegistros).to.be.a(\"number\"); });",
+                  "pm.test(\"Registro esperado en su organizacion\", () => pm.expect(data.registros.some(x => x.id === pm.environment.get(\"personaBId\"))).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "24.05 · Administrador A filtra documento B (POST) -> 200 vacío",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{clientesUrl}}/api/personas/listar",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{adminEmpresaToken}}"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pagina\": 1,\n  \"tamanoPagina\": 20,\n  \"numeroDocumento\": \"{{__auditDocumentoB}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const response = pm.response.json();",
+                  "const data = response.data || response;",
+                  "pm.test(\"Pagina y registros\", () => { pm.expect(data.pagina).to.eql(1); pm.expect(data.registros).to.be.an(\"array\"); pm.expect(data.totalRegistros).to.be.a(\"number\"); });",
+                  "pm.test(\"Ningun registro de otra empresa\", () => { pm.expect(data.totalRegistros).to.eql(0); pm.expect(data.registros.length).to.eql(0); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "24.06 · Administrador A no consulta persona B -> 404",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{clientesUrl}}/api/personas/{{personaBId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{adminEmpresaToken}}"
+                }
+              ]
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "24.07 · Organización B no consulta persona A -> 404",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{clientesUrl}}/api/personas/{{personaId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{orgBToken}}"
+                }
+              ]
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "25 · Regresión aislada — 03 · Aislamiento POST Cobros y validaciones",
+      "item": [
+        {
+          "name": "25.01 · Administrador A lista cobros suyos (POST) -> 200",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{cobrosUrl}}/api/cobros/listar",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{adminEmpresaToken}}"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pagina\": 1,\n  \"tamanoPagina\": 100,\n  \"personaId\": \"{{empresaId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const response = pm.response.json();",
+                  "const data = response.data || response;",
+                  "pm.test(\"Pagina y registros\", () => { pm.expect(data.pagina).to.eql(1); pm.expect(data.registros).to.be.an(\"array\"); pm.expect(data.totalRegistros).to.be.a(\"number\"); });",
+                  "pm.test(\"Registro esperado en su organizacion\", () => pm.expect(data.registros.some(x => x.id === pm.environment.get(\"cobroEmpresaId\"))).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "25.02 · Organización B lista cobros de persona A (POST) -> 200 vacío",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{cobrosUrl}}/api/cobros/listar",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{orgBToken}}"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pagina\": 1,\n  \"tamanoPagina\": 20,\n  \"personaId\": \"{{empresaId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const response = pm.response.json();",
+                  "const data = response.data || response;",
+                  "pm.test(\"Pagina y registros\", () => { pm.expect(data.pagina).to.eql(1); pm.expect(data.registros).to.be.an(\"array\"); pm.expect(data.totalRegistros).to.be.a(\"number\"); });",
+                  "pm.test(\"Ningun registro de otra empresa\", () => { pm.expect(data.totalRegistros).to.eql(0); pm.expect(data.registros.length).to.eql(0); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "25.03 · Organización B no consulta cobro A -> 404",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{cobrosUrl}}/api/cobros/{{cobroEmpresaId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{orgBToken}}"
+                }
+              ]
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "25.04 · Cobros POST tamaño de página 101 -> 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{cobrosUrl}}/api/cobros/listar",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{adminEmpresaToken}}"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pagina\": 1,\n  \"tamanoPagina\": 101\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "25.05 · Clientes POST ordenar por campo no permitido -> 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{clientesUrl}}/api/personas/listar",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{adminEmpresaToken}}"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pagina\": 1,\n  \"tamanoPagina\": 20,\n  \"ordenCampo\": \"OrganizacionId\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
                 ]
               }
             }

@@ -7,7 +7,7 @@ Identity, authorization, cookies, MFA data upgrade, session limits, CSP, rate li
 
 ## Phase 3 cutoff
 
-15-minute JWT, 30-minute inactivity and 8-hour absolute session; MFA mandatory for Global and at session start when enabled. Rotating HttpOnly refresh and in-memory access token. Each service validates context and permissions; branch assignment grants no privileges. Module admissions may be paused without revoking authorized existing operations. Personal accounts and private space are separate from memberships. Approval decisions do not execute payments. Payments require idempotency and transactional persistence. See [testing](TESTING.md). Dependency audits on 2026-11-27 detected no known vulnerabilities. Final secret scanning, CORS/header and production configuration verification remain pending; rate limits must be tuned before production to avoid false positives.
+15-minute JWT, 30-minute inactivity and 8-hour absolute session; MFA mandatory for Global and at session start when enabled. Rotating HttpOnly refresh and in-memory access token. Each service validates context and permissions; branch assignment grants no privileges. Module admissions may be paused without revoking authorized existing operations. Personal accounts and private space are separate from memberships. Approval decisions do not execute payments. Payments require idempotency and transactional persistence. See [testing](TESTING.md). Dependency audits on 2026-11-27 detected no known vulnerabilities. Final secret scan reported no leaks; CORS/header and production configuration verification remain pending; rate limits must be tuned before production to avoid false positives.
 
 ## JWT cryptographic validation
 

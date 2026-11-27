@@ -14,7 +14,7 @@ Orqelith can be shared as a **source-code repository** even when all three SQL S
 
 1. Extract this publication package into **a new folder**; do not overwrite the original local development project.
 2. Review `.gitignore`, `appsettings.json`, example configurations, and keep `.env`, private `appsettings.Development.json`, backups, tokens and local secrets out of the repository.
-3. From the root, run `pwsh ./scripts/VERIFICAR_PUBLICACION.ps1` on PowerShell 7 (or `./scripts/VERIFICAR_PUBLICACION.ps1` inside PowerShell). .NET 10 is required. This executes restore, Release build and **non-SQL tests only**.
+3. From the root, run `dotnet test Orqelith.sln --filter "Category!=SqlServer"` on PowerShell 7 (or `dotnet test Orqelith.sln --filter "Category!=SqlServer"` inside PowerShell). .NET 10 is required. This executes restore, Release build and **non-SQL tests only**.
 4. Inspect every file being added to Git. After Git initialization, execute `./scripts/VERIFICAR_ANTES_GITHUB.ps1` and inspect its local report. It never pushes content.
 5. Confirm ownership/publication rights for every included file and exclude third-party private data or code.
 6. Decide on a license. Without an explicit license, visitors do not automatically receive a right to reuse or redistribute the source.
@@ -45,3 +45,10 @@ Replace `USER/REPOSITORY` with the real repo created in the owner's GitHub accou
 ## After publishing
 
 Visit the **Actions** tab on GitHub and review the workflow status. Successful YAML parsing is not proof of a successful CI run. Uploading source code does not host your API or databases; Swagger and Postman continue using localhost until an API is explicitly deployed elsewhere.
+
+
+## Current references
+
+[Setup](SETUP.md) · [Project structure](PROJECT-STRUCTURE.md) · [Postman](POSTMAN.md) · [HTTP route inventory](API-ROUTES.md) · [Backup and recovery](BACKUP-RECOVERY.md).
+
+Real mail delivery pending; SMTP is not required. The setup and administrative activation guide supersede older instructions. PR #10 merged; new Postman review pending execution.

@@ -1,5 +1,7 @@
-# Postman / API testing
+# Postman — Orqelith
 
-Import `Orqelith.postman_collection.json` (84 requests), `Orqelith.postman_environment.example.json` (empty placeholder values) and optionally `Orqelith_Regresion_POST_Seguridad.postman_collection.json` (17 regression scenarios). Never upload a filled local Postman environment or JWTs.
+197 requests / solicitudes; 26 folders / carpetas.
 
-[Español](../docs/POSTMAN.es.md) · [English](../docs/POSTMAN.md)
+Import `Orqelith.postman_collection.json` and `Orqelith.postman_environment.example.json`. Use isolated validation databases only. The earlier regression collection remains a historical reference, now included in the consolidated collection. Never run the full collection or publish a used environment.
+
+[Setup](../docs/SETUP.md) · [Postman guide](../docs/POSTMAN.md) · [Request index](TESTING-GUIDE.md)

@@ -1,4 +1,4 @@
-> **Current cutoff: 2026-11-27, local validation.** 260 non-SQL xUnit and 104 Vitest tests passed; final audit, publication and hosted CI remain pending. [Evidence and limitations](TESTING.md).
+> **Cutoff: 2026-11-27, Phase 3 merged into `main` via PR #10 (`400adab`).** 368 cumulative tests and 49 focused regressions passed; 30/30 original migrations. Executed CI checks passed; SQL/CodeQL skipped. Documentation static review; fresh installation and new collection not yet run. [Evidence](TESTING.md).
 
 > **Current security update:** [Security and acceptance guide](SECURITY-HARDENING.md). Includes general rate limiting, CSP, 30-minute recovery, 24-hour email confirmation, MFA data protection, Gitleaks, CodeQL and CI evidence. Conflicting historical instructions are superseded.
 
@@ -42,3 +42,10 @@ See [hardening and acceptance](HARDENING.md). JSON refresh is Development-only f
 - [November 27 evidence](TESTING.md)
 
 Dated reviews are historical evidence, not current status. Older specification documents may contain superseded plans; consult the current references first.
+
+
+## Current references
+
+[Setup](SETUP.md) · [Project structure](PROJECT-STRUCTURE.md) · [Postman](POSTMAN.md) · [HTTP route inventory](API-ROUTES.md) · [Backup and recovery](BACKUP-RECOVERY.md).
+
+Real mail delivery pending; SMTP is not required. The setup and administrative activation guide supersede older instructions. PR #10 merged; new Postman review pending execution.

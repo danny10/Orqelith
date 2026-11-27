@@ -114,3 +114,10 @@ Consulta [seguridad y criterios de aceptación](HARDENING.es.md). El refresh JSO
 | GET | `/api/cobros/{cobroId}/conciliacion` | Conciliación; admin y permisos CobrosRead/PagosRead |
 
 Las nuevas listas administrativas pueden usar GET y query string (`pagina`, `tamanoPagina`, etc.). Los DTO y Swagger Development son autoridad para campos, validación y respuestas; no se promete un envelope único para todas las API. `404` puede representar recurso fuera de alcance; `429` se aplica según políticas de limitación.
+
+
+## Referencias vigentes
+
+[Setup](SETUP.es.md) · [Project structure](PROJECT-STRUCTURE.es.md) · [Postman](POSTMAN.es.md) · [HTTP route inventory](API-ROUTES.es.md) · [Backup and recovery](BACKUP-RECOVERY.es.md).
+
+Correo real pendiente; no exigir SMTP. Prevalece la guía de instalación y activación administrativa. PR #10 integrado; nueva revisión de Postman pendiente de ejecución.

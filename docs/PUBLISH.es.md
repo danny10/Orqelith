@@ -12,3 +12,10 @@ La Fase 3 todavía no se ha publicado. La última base confirmada de GitHub en l
 6. Registrar commit, PR, resultados de CI, migraciones y versión final. No publicar un snapshot antiguo ni declarar el proyecto desplegado. Requisitos productivos y correo real permanecen independientes.
 
 [Pruebas](TESTING.es.md) · [Seguridad](SECURITY.es.md).
+
+
+## Referencias vigentes
+
+[Setup](SETUP.es.md) · [Project structure](PROJECT-STRUCTURE.es.md) · [Postman](POSTMAN.es.md) · [HTTP route inventory](API-ROUTES.es.md) · [Backup and recovery](BACKUP-RECOVERY.es.md).
+
+Correo real pendiente; no exigir SMTP. Prevalece la guía de instalación y activación administrativa. PR #10 integrado; nueva revisión de Postman pendiente de ejecución.

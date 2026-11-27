@@ -47,7 +47,7 @@ Limpiar variables de entorno después. No incluir contraseñas en ejemplos o cap
 | Prettier y ESLint | Correctos |
 | Traslado de fuentes a validación | 450/450 hashes coincidentes |
 
-Total: 364 pruebas aprobadas, cero fallidas. El aviso experimental de `localStorage` no impidió el éxito. El 26/11 constan 24/24 pruebas SQL aisladas (15 Auth, 2 Clientes, 7 Cobros), 30 migraciones verificadas y casos manuales 001–109. Son ejecuciones anteriores, no se suman a las 364. Casos 110–112 sin evidencia específica. Ver [aceptación histórica](ACCEPTANCE-2026-11-25.es.md). No repetir por defecto. El CI del commit definitivo y el escaneo final de secretos siguen pendientes. La auditoría de dependencias y la aceptación local del original fueron satisfactorias. No se afirma producción certificada.
+Total: 364 pruebas aprobadas, cero fallidas. El aviso experimental de `localStorage` no impidió el éxito. El 26/11 constan 24/24 pruebas SQL aisladas (15 Auth, 2 Clientes, 7 Cobros), 30 migraciones verificadas y casos manuales 001–109. Son ejecuciones anteriores, no se suman a las 364. Casos 110–112 sin evidencia específica. Ver [aceptación histórica](ACCEPTANCE-2026-11-25.es.md). No repetir por defecto. El CI y escaneo final se confirmaron después; ver cierre a continuación. La auditoría de dependencias y la aceptación local del original fueron satisfactorias. No se afirma producción certificada.
 
 Para desarrollo: `npm.cmd run format:check`, `npm.cmd run lint`, `npm.cmd run build`, `npm.cmd test` en frontend. Las auditorías NuGet/npm se registran por fecha, no se hereda un resultado anterior.
 
@@ -61,4 +61,10 @@ Para desarrollo: `npm.cmd run format:check`, `npm.cmd run lint`, `npm.cmd run bu
 - Migraciones originales: Auth 17/17, Clientes 6/6, Cobros 7/7.
 - Aceptacion funcional local del original confirmada.
 - Las 49 pruebas de regresion no se suman como casos nuevos.
-- CI remoto, escaneo definitivo y controles productivos pendientes.
+- CI remoto ejecutado y escaneo definitivo aprobados; controles productivos pendientes.
+
+
+## Cierre PR #10
+
+> **Corte: 27/11/2026, Fase 3 integrada en `main` mediante PR #10 (`400adab`).** 368 pruebas acumuladas y 49 regresiones focalizadas aprobadas; 30/30 migraciones del original. CI ejecutado aprobado; SQL/CodeQL omitidos. Revisión documental estática; instalación limpia y colección nueva pendientes de ejecución. [Evidencia](TESTING.es.md).
+No sumar 49 regresiones a los 368 casos acumulados. Casos manuales 110–112 sin evidencia específica; prueba de restauración SQL, CodeQL omitido, ejecución limpia de Postman y controles de producción pendientes.

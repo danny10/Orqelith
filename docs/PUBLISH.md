@@ -12,3 +12,10 @@ Phase 3 has not been published. The last confirmed GitHub base in continuity was
 6. Record commit, PR, CI results, migrations and final version. Do not publish an old snapshot or claim deployment. Production requirements and real email remain separate.
 
 [Testing](TESTING.md) · [Security](SECURITY.md).
+
+
+## Current references
+
+[Setup](SETUP.md) · [Project structure](PROJECT-STRUCTURE.md) · [Postman](POSTMAN.md) · [HTTP route inventory](API-ROUTES.md) · [Backup and recovery](BACKUP-RECOVERY.md).
+
+Real mail delivery pending; SMTP is not required. The setup and administrative activation guide supersede older instructions. PR #10 merged; new Postman review pending execution.

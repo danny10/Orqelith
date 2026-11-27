@@ -28,7 +28,7 @@ Base `/api/organizaciones`; JSON camelCase. Listados POST con `pagina`, `tamanoP
 
 `POST /api/auth/contexto/{id}` y `/api/auth/contexto/salir` (solo Global para salir) devuelven tokens nuevos; cuerpo `{}`. Registro público `/api/auth/register` devuelve 403. El bootstrap offline inicial sigue reservado para Global. Los usuarios previos sin membresía no pueden iniciar sesión; no se borran. El login de una cuenta con correo por confirmar solo permite acciones de cuenta sin contexto. Una sola membresía activa y correo confirmado habilitan contexto automáticamente; varias requieren selección.
 
-Datos empresariales: nombre, razón social, nombre comercial, tipo/número identificación, correo, teléfono, sitio web HTTPS, país, departamento, ciudad, dirección, código postal, representante, URL HTTPS del logotipo, moneda, zona horaria, idioma. Campos nuevos opcionales para compatibilidad. La configuración fiscal avanzada y almacenamiento de archivos pertenecen a fases futuras. El administrador de empresa puede editar los campos corporativos, no cambiar el estado. Las cuentas existentes solo se vinculan con confirmación explícita, si están activas, correo confirmado y no son Global. Envío de correo tras commit: si falla, se conserva la cuenta y se ofrece reenvío; no se informa un éxito de envío falso. Configurar Mailpit/SMTP. La contraseña inicial no sustituye la confirmación del correo. No se guarda secreto en auditoría.
+Datos empresariales: nombre, razón social, nombre comercial, tipo/número identificación, correo, teléfono, sitio web HTTPS, país, departamento, ciudad, dirección, código postal, representante, URL HTTPS del logotipo, moneda, zona horaria, idioma. Campos nuevos opcionales para compatibilidad. La configuración fiscal avanzada y almacenamiento de archivos pertenecen a fases futuras. El administrador de empresa puede editar los campos corporativos, no cambiar el estado. Las cuentas existentes solo se vinculan con confirmación explícita y las condiciones vigentes del servicio; correo confirmado o acceso administrativo habilitado, no Global. Envío de correo tras commit: si falla, se conserva la cuenta y se ofrece reenvío; no se informa un éxito de envío falso. Correo deshabilitado por defecto. Usar activación administrativa (`enviarInvitacion=false`) y cambio obligatorio de contraseña inicial; no se necesita confirmar correo para esta modalidad. No se guarda secreto en auditoría.
 
 ## Seguridad y auditoría
 
@@ -40,8 +40,15 @@ AuditoriaAuth se amplía con entidad, entidadId, valores anteriores/nuevos, camp
 
 ## Validación y publicación
 
-Importa colección Postman y entorno local. Introduce valores propios en entorno privado. Ejecuta manualmente el flujo por dependencias; las carpetas 11 y 12 son casos manuales, no una ejecución masiva. Confirma el correo de cuentas invitadas. MFA es obligatorio para Global y opcional para roles empresariales. Tras cada cambio de contexto conserva exclusivamente el JWT vigente; un JWT anterior solo se retiene temporalmente para prueba negativa. Antes de aplicar migración crea copia de la BD. El rollback de columnas elimina información nueva; preferir restaurar respaldo si ya hubo escrituras.
+Importa colección Postman y entorno local. Introduce valores propios en entorno privado. Ejecuta manualmente el flujo por dependencias; las carpetas 11 y 12 son casos manuales, no una ejecución masiva. La ruta vigente es activación administrativa sin invitación; después cambiar contraseña inicial. MFA es obligatorio para Global y opcional para roles empresariales. Tras cada cambio de contexto conserva exclusivamente el JWT vigente; un JWT anterior solo se retiene temporalmente para prueba negativa. Antes de aplicar migración crea copia de la BD. El rollback de columnas elimina información nueva; preferir restaurar respaldo si ya hubo escrituras.
 
 Prueba los tres roles; CRUD corporativo, duplicados, filtro/paginación, alta atómica ante fallo, vinculación explícita, invitación/reenvío, suspensión con otra empresa activa, última membresía administrativa, acceso cruzado, JWT antiguo tras reentrada, revocación, auditoría, 409, Ctrl+R, MFA, refresh e inactividad. Ejecutar xUnit, pruebas SQL aisladas y lint/build/Vitest Angular. Las pruebas nuevas y Postman no se han ejecutado contra SQL Server en el entorno de generación. No publicar sin superar estas puertas. El parche GitHub se verifica contra archivos conocidos y debe revisarse con git diff; no es una comparación con el remoto actual.
 
 **2026-11-24:** [Contrato vigente de gestión empresarial y aceptación](REVISION_GESTION_EMPRESARIAL_2026-11-24.es.md). Este documento prevalece sobre los detalles históricos en caso de conflicto.
+
+
+## Referencias vigentes
+
+[Setup](SETUP.es.md) · [Project structure](PROJECT-STRUCTURE.es.md) · [Postman](POSTMAN.es.md) · [HTTP route inventory](API-ROUTES.es.md) · [Backup and recovery](BACKUP-RECOVERY.es.md).
+
+Correo real pendiente; no exigir SMTP. Prevalece la guía de instalación y activación administrativa. PR #10 integrado; nueva revisión de Postman pendiente de ejecución.

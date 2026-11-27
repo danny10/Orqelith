@@ -31,6 +31,6 @@ Access token en memoria y refresh HttpOnly. Los guards son UX; las API validan s
 
 ## Desarrollo y formato
 
-Desde `frontend`: `npm.cmd ci` solo para instalación limpia; `npm.cmd start` (4200). APIs en 5101–5103. Formato de fuente: dos espacios, `printWidth: 100`, comilla simple, coma final `all`, sensibilidad HTML `strict`, formato embebido `off`. Proteger catálogos generados y lockfile. `npm.cmd run format:check`, `npm.cmd run lint`, `npm.cmd run build`, `npm.cmd test`. Configuración permanente de Prettier confirmada localmente el 27/11; hooks, formato al guardar y control de formato CI pendientes de integración. Las plantillas embebidas pueden conservar líneas largas.
+Desde `frontend`: `npm.cmd ci` solo para instalación limpia; `npm.cmd start` (4200). APIs en 5101–5103. Formato de fuente: dos espacios, `printWidth: 100`, comilla simple, coma final `all`, sensibilidad HTML `strict`, formato embebido `off`. Proteger catálogos generados y lockfile. `npm.cmd run format:check`, `npm.cmd run lint`, `npm.cmd run build`, `npm.cmd test`. Configuración permanente de Prettier confirmada localmente el 27/11; hooks y control de formato CI presentes; comprobar configuración de editor local. Las plantillas embebidas pueden conservar líneas largas.
 
 Ver [pruebas](TESTING.es.md) y [desarrollo](DEVELOPMENT.es.md).

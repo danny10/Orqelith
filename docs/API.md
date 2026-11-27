@@ -114,3 +114,10 @@ See [hardening and acceptance](HARDENING.md). JSON refresh is Development-only f
 | GET | `/api/cobros/{cobroId}/conciliacion` | Reconciliation; admin and CobrosRead/PagosRead permissions |
 
 New administrative lists may use GET query parameters (`pagina`, `tamanoPagina`, etc.). DTOs and Development Swagger are authoritative for fields, validation and responses; no universal response envelope is promised. `404` can represent an out-of-scope resource; `429` follows rate-limit policies.
+
+
+## Current references
+
+[Setup](SETUP.md) · [Project structure](PROJECT-STRUCTURE.md) · [Postman](POSTMAN.md) · [HTTP route inventory](API-ROUTES.md) · [Backup and recovery](BACKUP-RECOVERY.md).
+
+Real mail delivery pending; SMTP is not required. The setup and administrative activation guide supersede older instructions. PR #10 merged; new Postman review pending execution.

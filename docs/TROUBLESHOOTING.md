@@ -19,3 +19,6 @@
 | Docker resource concerns | Docker is optional; SQL Server + `dotnet run` do not require WSL 2. |
 
 Do not use fresh-instance automation against an existing configured project without reviewing target connections and databases.
+
+
+For DataSource errors, SQL variables and Global bootstrap, follow the manual [SETUP](SETUP.md). Never run fresh setup on existing databases.
