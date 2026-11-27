@@ -1,25 +1,270 @@
 <section class="content detail-page">
- <div class="page-heading heading"><div><span class="eyebrow">{{isGlobal()?'ADMINISTRACIÓN GLOBAL':'MI ORGANIZACIÓN'}}</span><h1>{{creating?'Nueva organización':'Información empresarial'}}</h1><p>{{creating?'Registra la organización y sus administradores en una única operación.':'Consulta la información autorizada de la organización.'}}</p></div>
- @if(!creating && info()?.puedeEditar && !editing()){<button mat-flat-button (click)="startEdit()"><app-icon name="edit"/> Editar</button>} @if(isGlobal()){<a mat-stroked-button routerLink="/organizaciones">Volver al listado</a>}
- </div>
- @if(error()){<p class="form-error" role="alert">{{error()}}</p>@if(!creating && !editing()){<button mat-button (click)="reload()">Reintentar</button>}}
- @if(conflict()){<div class="notice" role="alert">Otra operación modificó este registro. Guarda tus datos fuera del formulario antes de recargar.<button mat-stroked-button (click)="cancel()">Recargar versión actual</button></div>}
- @if(notice()){<div class="notice" role="status">{{notice()}}</div>}
- @if(loading()){<app-skeleton label="Consultando organización"/>}
- @if(info(); as item){<div class="banner"><span class="building"><app-icon name="building"/></span><div><h2>{{item.datos.nombre}}</h2><p>{{item.datos.activa?'Organización activa':'Organización inactiva'}} · {{item.puedeEditar?'Administración':'Solo lectura'}}</p></div></div>}
- @if(creating || info()){<form [formGroup]="companyForm" (ngSubmit)="save()" class="company-form">
- @if(creating){<app-form-stepper [labels]="['Organización','Administradores','Confirmación']" [step]="step" [busy]="saving()" (stepChange)="go($event)"/>}
- @if(!creating||step===1){@for(section of sections; track section.title){<section class="panel"><h2>{{section.title}}</h2><div class="fields" [class.company-fields]="section.title==='Información empresarial'" [class.location-fields]="section.title==='Contacto y ubicación'">
- @for(field of section.fields; track field.key){@if(!field.restricted || creating || info()?.puedeEditar){@if(editing()){<label>{{field.label}}{{required(field.key)?' *':''}}@if(options(field.key);as choices){<app-catalog-select [label]="field.label" [options]="choices" [value]="companyForm.controls[field.key].value" [invalid]="companyForm.controls[field.key].invalid&&companyForm.controls[field.key].touched" [disabled]="(field.key==='departamento'&&!companyForm.controls['pais'].value)||(field.key==='ciudad'&&(!companyForm.controls['pais'].value||!companyForm.controls['departamento'].value))" (valueChange)="selectField(field.key,$event)" (blurred)="companyForm.controls[field.key].markAsTouched()"/>}@else{<input [formControlName]="field.key" [type]="field.type || 'text'" [maxlength]="field.max" [required]="required(field.key)" (change)="fieldChanged(field.key)">}@if(companyForm.controls[field.key]?.invalid && companyForm.controls[field.key]?.touched){<small class="field-error" role="alert">{{companyForm.controls[field.key].hasError('required')?'Campo obligatorio.':'Revisa el formato de este campo.'}}</small>}</label>}@else{<div><small>{{field.label}}</small><strong>{{displayField(field.key,info()?.datos?.[field.key])}}</strong></div>}}}
- </div>@if(geo.errors()[companyForm.controls['pais'].value]){<button type="button" mat-button (click)="geo.load(companyForm.controls['pais'].value)">Reintentar catálogo geográfico</button>}</section>}
- @if(creating){<section class="panel"><h2>Estado de la organización</h2><label class="checkbox"><input type="checkbox" name="active" [(ngModel)]="active" [ngModelOptions]="{standalone:true}" (ngModelChange)="provisionChanged()"> Organización activa</label></section>}}
- @if(creating&&step===2){<section class="panel"><h2>Administradores de la empresa ({{admins.length}})</h2><p>Registra al menos un administrador nuevo. Los campos con * son obligatorios.</p>
- @for(admin of admins;track admin;let i=$index){<div class="admin-entry"><div class="buttons admin-heading"><button type="button" class="admin-toggle" [attr.aria-expanded]="expanded===i" (click)="expanded=expanded===i?-1:i"><strong>{{fullName(admin.datosPersonales)||'Administrador '+(i+1)}}</strong><small>{{admin.email||'Administrador Empresa'}}</small><span>{{expanded===i?'⌃':'⌄'}}</span></button><button mat-stroked-button type="button" [disabled]="saving() || admins.length===1" (click)="removeAdmin(i)">− Quitar</button></div>
- @if(expanded===i){<app-provision-fields [allowExisting]="false" [model]="admin" [showErrors]="showErrors" (changed)="provisionChanged()"/>}</div>}
- <button mat-stroked-button type="button" (click)="addAdmin()" [disabled]="saving() || admins.length>=50">+ Agregar administrador</button>
- @if(showErrors&&!validAdmin()){<p class="field-error" role="alert">Completa los campos obligatorios, verifica las contraseñas y utiliza correos y documentos diferentes.</p>}</section>}
- @if(creating&&step===3){<section class="panel"><div class="buttons admin-heading"><h2>Revisar organización</h2><button mat-stroked-button type="button" [disabled]="saving()" (click)="go(1)">Editar</button></div><div class="fields">@for(section of sections;track section.title){@for(field of section.fields;track field.key){@if(summary()[field.key]){<div><small>{{field.label}}</small><strong>{{summary()[field.key]}}</strong></div>}}}<div><small>Estado</small><strong>{{active?'Activa':'Inactiva'}}</strong></div></div></section><section class="panel"><div class="buttons admin-heading"><h2>Administradores ({{admins.length}})</h2><button mat-stroked-button type="button" [disabled]="saving()" (click)="go(2)">Editar</button></div>@for(admin of admins;track admin){<div class="admin-entry"><strong>{{fullName(admin.datosPersonales)}}</strong><p>{{admin.email}} · Administrador Empresa</p><small>{{admin.enviarInvitacion?'Enviar invitación':'Activación administrativa · cambio inicial obligatorio'}}</small></div>}<p>La organización y todos sus administradores se guardarán en una única operación. Las contraseñas no se muestran en esta revisión.</p></section>}
- @if(editing()){<div class="buttons"><button mat-stroked-button type="button" (click)="cancel()" [disabled]="saving()">Cancelar</button>@if(creating&&step>1){<button mat-stroked-button type="button" [disabled]="saving()" (click)="go(step-1)">Anterior</button>}@if(creating&&step<3){<button mat-flat-button type="button" [disabled]="saving()" (click)="go(step+1)">Continuar</button>}@else{<button mat-flat-button type="submit" [disabled]="saving() || companyForm.invalid || (creating && !validAdmin())">{{saving()?'Guardando…':creating?'Crear organización y administradores':'Guardar cambios'}}</button>}</div>}
- </form>}
- @if(!creating && !editing()){<div class="buttons secondary">@if(info()?.puedeEditar){<a mat-stroked-button [routerLink]="['/organizaciones', info()?.datos?.id, 'usuarios']">Administrar usuarios</a>@if(isGlobal()){<a mat-stroked-button [routerLink]="['/organizaciones',info()?.datos?.id,'auditoria']">Historial de cambios</a>}}@if(!isGlobal() && (info()?.organizacionesDisponibles ?? 0)>1){<a mat-stroked-button routerLink="/seleccionar-organizacion">Cambiar organización</a>}</div>}
+  <div class="page-heading heading"
+    ><div
+      ><span class="eyebrow">{{isGlobal()?'ADMINISTRACIÓN GLOBAL':'MI ORGANIZACIÓN'}}</span
+      ><h1>{{creating?'Nueva organización':'Información empresarial'}}</h1
+      ><p
+        >{{creating?'Registra la organización y sus administradores en una única operación.':'Consulta la información autorizada de la organización.'}}</p
+      ></div
+    >
+    @if (!creating && info()?.puedeEditar && !editing()) {
+      <button mat-flat-button (click)="startEdit()"><app-icon name="edit" /> Editar</button>
+    }
+    @if (isGlobal()) {
+      <a mat-stroked-button routerLink="/organizaciones">Volver al listado</a>
+    }
+  </div>
+  @if (error()) {
+    <p class="form-error" role="alert">{{error()}}</p>
+    @if (!creating && !editing()) {
+      <button mat-button (click)="reload()">Reintentar</button>
+    }
+  }
+  @if (conflict()) {
+    <div class="notice" role="alert"
+      >Otra operación modificó este registro. Guarda tus datos fuera del formulario antes de
+      recargar.<button mat-stroked-button (click)="cancel()">Recargar versión actual</button></div
+    >
+  }
+  @if (notice()) {
+    <div class="notice" role="status">{{notice()}}</div>
+  }
+  @if (loading()) {
+    <app-skeleton label="Consultando organización" />
+  }
+  @if (info(); as item) {
+    <div class="banner"
+      ><span class="building"><app-icon name="building" /></span
+      ><div
+        ><h2>{{item.datos.nombre}}</h2
+        ><p
+          >{{item.datos.activa?'Organización activa':'Organización inactiva'}} ·
+          {{item.puedeEditar?'Administración':'Solo lectura'}}</p
+        ></div
+      ></div
+    >
+  }
+  @if (creating || info()) {
+    <form [formGroup]="companyForm" (ngSubmit)="save()" class="company-form">
+      @if (creating) {
+        <app-form-stepper
+          [labels]="['Organización','Administradores','Confirmación']"
+          [step]="step"
+          [busy]="saving()"
+          (stepChange)="go($event)"
+        />
+      }
+      @if (!creating||step===1) {
+        @for (section of sections; track section.title) {
+          <section class="panel"
+            ><h2>{{section.title}}</h2
+            ><div
+              class="fields"
+              [class.company-fields]="section.title==='Información empresarial'"
+              [class.location-fields]="section.title==='Contacto y ubicación'"
+            >
+              @for (field of section.fields; track field.key) {
+                @if (!field.restricted || creating || info()?.puedeEditar) {
+                  @if (editing()) {
+                    <label
+                      >{{field.label}}{{required(field.key)?' *':''}}
+                      @if (options(field.key); as choices) {
+                        <app-catalog-select
+                          [label]="field.label"
+                          [options]="choices"
+                          [value]="companyForm.controls[field.key].value"
+                          [invalid]="companyForm.controls[field.key].invalid&&companyForm.controls[field.key].touched"
+                          [disabled]="(field.key==='departamento'&&!companyForm.controls['pais'].value)||(field.key==='ciudad'&&(!companyForm.controls['pais'].value||!companyForm.controls['departamento'].value))"
+                          (valueChange)="selectField(field.key,$event)"
+                          (blurred)="companyForm.controls[field.key].markAsTouched()"
+                        />
+                      } @else {
+                        <input
+                          [formControlName]="field.key"
+                          [type]="field.type || 'text'"
+                          [maxlength]="field.max"
+                          [required]="required(field.key)"
+                          (change)="fieldChanged(field.key)"
+                        />
+                      }
+                      @if (
+                        companyForm.controls[field.key]?.invalid && companyForm.controls[field.key]?.touched
+                      ) {
+                        <small
+                          class="field-error"
+                          role="alert"
+                          >{{companyForm.controls[field.key].hasError('required')?'Campo obligatorio.':'Revisa el formato de este campo.'}}</small
+                        >
+                      }
+                    </label>
+                  } @else {
+                    <div
+                      ><small>{{field.label}}</small
+                      ><strong>{{displayField(field.key,info()?.datos?.[field.key])}}</strong></div
+                    >
+                  }
+                }
+              }
+            </div>
+            @if (geo.errors()[companyForm.controls['pais'].value]) {
+              <button
+                type="button"
+                mat-button
+                (click)="geo.load(companyForm.controls['pais'].value)"
+                >Reintentar catálogo geográfico</button
+              >
+            }
+          </section>
+        }
+        @if (creating) {
+          <section class="panel"
+            ><h2>Estado de la organización</h2
+            ><label class="checkbox"
+              ><input
+                type="checkbox"
+                name="active"
+                [(ngModel)]="active"
+                [ngModelOptions]="{standalone:true}"
+                (ngModelChange)="provisionChanged()"
+              />
+              Organización activa</label
+            ></section
+          >
+        }
+      }
+      @if (creating&&step===2) {
+        <section class="panel"
+          ><h2>Administradores de la empresa ({{admins.length}})</h2
+          ><p>Registra al menos un administrador nuevo. Los campos con * son obligatorios.</p>
+          @for (admin of admins; track admin; let i=$index) {
+            <div class="admin-entry"
+              ><div class="buttons admin-heading"
+                ><button
+                  type="button"
+                  class="admin-toggle"
+                  [attr.aria-expanded]="expanded===i"
+                  (click)="expanded=expanded===i?-1:i"
+                  ><strong>{{fullName(admin.datosPersonales)||'Administrador '+(i+1)}}</strong
+                  ><small>{{admin.email||'Administrador Empresa'}}</small
+                  ><span>{{expanded===i?'⌃':'⌄'}}</span></button
+                ><button
+                  mat-stroked-button
+                  type="button"
+                  [disabled]="saving() || admins.length===1"
+                  (click)="removeAdmin(i)"
+                  >− Quitar</button
+                ></div
+              >
+              @if (expanded===i) {
+                <app-provision-fields
+                  [allowExisting]="false"
+                  [model]="admin"
+                  [showErrors]="showErrors"
+                  (changed)="provisionChanged()"
+                />
+              }
+            </div>
+          }
+          <button
+            mat-stroked-button
+            type="button"
+            (click)="addAdmin()"
+            [disabled]="saving() || admins.length>=50"
+            >+ Agregar administrador</button
+          >
+          @if (showErrors&&!validAdmin()) {
+            <p class="field-error" role="alert"
+              >Completa los campos obligatorios, verifica las contraseñas y utiliza correos y
+              documentos diferentes.</p
+            >
+          }
+        </section>
+      }
+      @if (creating&&step===3) {
+        <section class="panel"
+          ><div class="buttons admin-heading"
+            ><h2>Revisar organización</h2
+            ><button mat-stroked-button type="button" [disabled]="saving()" (click)="go(1)"
+              >Editar</button
+            ></div
+          ><div class="fields">
+            @for (section of sections; track section.title) {
+              @for (field of section.fields; track field.key) {
+                @if (summary()[field.key]) {
+                  <div
+                    ><small>{{field.label}}</small
+                    ><strong>{{summary()[field.key]}}</strong></div
+                  >
+                }
+              }
+            }
+            <div
+              ><small>Estado</small><strong>{{active?'Activa':'Inactiva'}}</strong></div
+            ></div
+          ></section
+        ><section class="panel"
+          ><div class="buttons admin-heading"
+            ><h2>Administradores ({{admins.length}})</h2
+            ><button mat-stroked-button type="button" [disabled]="saving()" (click)="go(2)"
+              >Editar</button
+            ></div
+          >
+          @for (admin of admins; track admin) {
+            <div class="admin-entry"
+              ><strong>{{fullName(admin.datosPersonales)}}</strong
+              ><p>{{admin.email}} · Administrador Empresa</p
+              ><small
+                >{{admin.enviarInvitacion?'Enviar invitación':'Activación administrativa · cambio inicial obligatorio'}}</small
+              ></div
+            >
+          }
+          <p
+            >La organización y todos sus administradores se guardarán en una única operación. Las
+            contraseñas no se muestran en esta revisión.</p
+          ></section
+        >
+      }
+      @if (editing()) {
+        <div class="buttons"
+          ><button mat-stroked-button type="button" (click)="cancel()" [disabled]="saving()"
+            >Cancelar</button
+          >
+          @if (creating&&step>1) {
+            <button mat-stroked-button type="button" [disabled]="saving()" (click)="go(step-1)"
+              >Anterior</button
+            >
+          }
+          @if (creating&&step<3) {
+            <button mat-flat-button type="button" [disabled]="saving()" (click)="go(step+1)"
+              >Continuar</button
+            >
+          } @else {
+            <button
+              mat-flat-button
+              type="submit"
+              [disabled]="saving() || companyForm.invalid || (creating && !validAdmin())"
+              >{{saving()?'Guardando…':creating?'Crear organización y administradores':'Guardar cambios'}}</button
+            >
+          }
+        </div>
+      }
+    </form>
+  }
+  @if (!creating && !editing()) {
+    <div class="buttons secondary">
+      @if (info()?.puedeEditar) {
+        <a mat-stroked-button [routerLink]="['/organizaciones', info()?.datos?.id, 'usuarios']"
+          >Administrar usuarios</a
+        >
+        @if (isGlobal()) {
+          <a mat-stroked-button [routerLink]="['/organizaciones',info()?.datos?.id,'auditoria']"
+            >Historial de cambios</a
+          >
+        }
+      }
+      @if (!isGlobal() && (info()?.organizacionesDisponibles ?? 0)>1) {
+        <a mat-stroked-button routerLink="/seleccionar-organizacion">Cambiar organización</a>
+      }
+    </div>
+  }
 </section>

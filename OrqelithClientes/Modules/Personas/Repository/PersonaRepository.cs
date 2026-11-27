@@ -50,14 +50,18 @@ public sealed class PersonaRepository : IPersonaRepository
             (esAdministrador || x.PropietarioUsuarioId == propietarioUsuarioId) &&
             (!request.Tipo.HasValue || x.TipoPersona == request.Tipo.Value) &&
             (!request.Activo.HasValue || x.Activo == request.Activo.Value));
-        if (texto is not null) query = query.Where(x =>
+        if (texto is not null)
+            query = query.Where(x =>
             (x.Nombres != null && x.Nombres.Contains(texto)) ||
             (x.Apellidos != null && x.Apellidos.Contains(texto)) ||
             (x.RazonSocial != null && x.RazonSocial.Contains(texto)) ||
             x.NumeroDocumento.Contains(texto));
-        if (doc is not null) query = query.Where(x => x.NumeroDocumento.Contains(doc));
-        if (tipoDoc is not null) query = query.Where(x => x.TipoDocumento == tipoDoc);
-        if (email is not null) query = query.Where(x => x.Email.Contains(email));
+        if (doc is not null)
+            query = query.Where(x => x.NumeroDocumento.Contains(doc));
+        if (tipoDoc is not null)
+            query = query.Where(x => x.TipoDocumento == tipoDoc);
+        if (email is not null)
+            query = query.Where(x => x.Email.Contains(email));
         var total = await query.CountAsync();
         var ordered = campo switch
         {

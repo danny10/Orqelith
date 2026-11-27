@@ -18,32 +18,59 @@ public sealed class CrearEmpresaDto
     public string Email { get; set; } = string.Empty;
 
     [StringLength(30)]
-    public string? Telefono { get; set; }
+    public string? Telefono
+    {
+        get; set;
+    }
 
     [StringLength(250)]
-    public string? Direccion { get; set; }
+    public string? Direccion
+    {
+        get; set;
+    }
 
     [StringLength(100)]
-    public string? Ciudad { get; set; }
+    public string? Ciudad
+    {
+        get; set;
+    }
 
     [StringLength(100)]
-    public string? Departamento { get; set; }
+    public string? Departamento
+    {
+        get; set;
+    }
 
     [Required, StringLength(80)]
     public string Pais { get; set; } = "Colombia";
 
     [StringLength(240)]
-    public string? NombreComercial { get; set; }
+    public string? NombreComercial
+    {
+        get; set;
+    }
 
     [StringLength(180)]
-    public string? RepresentanteLegal { get; set; }
+    public string? RepresentanteLegal
+    {
+        get; set;
+    }
 
     [StringLength(10)]
-    public string? ActividadEconomicaCiiu { get; set; }
+    public string? ActividadEconomicaCiiu
+    {
+        get; set;
+    }
 
     [StringLength(50)]
-    public string? MatriculaMercantil { get; set; }
+    public string? MatriculaMercantil
+    {
+        get; set;
+    }
 
     [RegularExpression("^[0-9]$", ErrorMessage = "El dígito de verificación debe estar entre 0 y 9.")]
-    public string? DigitoVerificacion { get; set; }
+    public string? DigitoVerificacion
+    {
+        get; set;
+    }
 }

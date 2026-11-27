@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using OrqelithAuth.Core;
 namespace OrqelithAuth.Modules.Auth.Services;
+
 internal static class AccountSecurityLock
 {
     internal static async Task AcquireAsync(AuthDbContext db, string normalizedEmail)

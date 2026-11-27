@@ -12,8 +12,8 @@ foreach ($service in @('OrqelithAuth','OrqelithClientes','OrqelithCobros')) {
 $escapedRoot = $root.Replace("'","''")
 foreach ($service in @('OrqelithAuth','OrqelithClientes','OrqelithCobros')) {
     $command = "Set-Location -LiteralPath '$escapedRoot'; dotnet run --project $service --launch-profile http"
-    $argumentLine = '-NoExit -NoProfile -Command `"' + $command + '`"'
-    Start-Process -FilePath 'powershell.exe' -ArgumentList $argumentLine | Out-Null
+    $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($command))
+    Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoExit','-NoProfile','-EncodedCommand',$encoded) | Out-Null
     Write-Host "Iniciando $service en su terminal (verifica la ventana por errores)."
 }
 Write-Host 'Swagger: http://localhost:5101/swagger | :5102/swagger | :5103/swagger'

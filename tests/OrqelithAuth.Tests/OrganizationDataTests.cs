@@ -7,15 +7,23 @@ using OrqelithCommon.Exceptions;
 using Xunit;
 
 namespace OrqelithAuth.Tests;
+
 public sealed class OrganizationDataTests
 {
     [Fact]
     public void NormalizaIdentificacionYNoExponeDatosAdministrativosAlOperador()
     {
         var org = new Organizacion();
-        OrganizacionDatos.Apply(org, new DatosOrganizacionDto { Nombre = " Demo ", Pais = "co",
-            TipoIdentificacion = "nit", NumeroIdentificacion = "900.123-4", RazonSocial = "Razón de prueba",
-            RepresentanteLegal = "Persona de prueba", Moneda = "cop" });
+        OrganizacionDatos.Apply(org, new DatosOrganizacionDto
+        {
+            Nombre = " Demo ",
+            Pais = "co",
+            TipoIdentificacion = "nit",
+            NumeroIdentificacion = "900.123-4",
+            RazonSocial = "Razón de prueba",
+            RepresentanteLegal = "Persona de prueba",
+            Moneda = "cop"
+        });
         Assert.Equal("Demo", org.Nombre);
         Assert.Equal("9001234", org.NumeroIdentificacion);
         Assert.Equal("CO", org.Pais);
@@ -28,17 +36,29 @@ public sealed class OrganizationDataTests
     [Fact]
     public void TypedDetail_OnlyAdministrativeProjectionContainsRestrictedFields()
     {
-        var org = new Organizacion { Nombre="Demo", NumeroIdentificacion="123" };
-        var admin = JsonSerializer.Serialize(new OrganizacionDetalleDto(OrganizacionDatos.Administrative(org),true));
-        var viewer = JsonSerializer.Serialize(new OrganizacionDetalleDto(OrganizacionDatos.Public(org),false));
-        Assert.Contains("NumeroIdentificacion",admin);
-        Assert.DoesNotContain("NumeroIdentificacion",viewer);
+        var org = new Organizacion
+        {
+            Nombre = "Demo",
+            NumeroIdentificacion = "123"
+        };
+        var admin = JsonSerializer.Serialize(new OrganizacionDetalleDto(OrganizacionDatos.Administrative(org), true));
+        var viewer = JsonSerializer.Serialize(new OrganizacionDetalleDto(OrganizacionDatos.Public(org), false));
+        Assert.Contains("NumeroIdentificacion", admin);
+        Assert.DoesNotContain("NumeroIdentificacion", viewer);
     }
     [Fact]
     public void IdentificacionSinPaisYUrlNoSeguraSeRechazan()
     {
-        Assert.Throws<BusinessException>(() => OrganizacionDatos.Apply(new Organizacion(), new DatosOrganizacionDto { Nombre = "Demo", NumeroIdentificacion = "123" }));
-        Assert.Throws<BusinessException>(() => OrganizacionDatos.Apply(new Organizacion(), new DatosOrganizacionDto { Nombre = "Demo", SitioWeb = "javascript:alert(1)" }));
+        Assert.Throws<BusinessException>(() => OrganizacionDatos.Apply(new Organizacion(), new DatosOrganizacionDto
+        {
+            Nombre = "Demo",
+            NumeroIdentificacion = "123"
+        }));
+        Assert.Throws<BusinessException>(() => OrganizacionDatos.Apply(new Organizacion(), new DatosOrganizacionDto
+        {
+            Nombre = "Demo",
+            SitioWeb = "javascript:alert(1)"
+        }));
     }
     [Fact]
     public void AuditoriaDetectaCambiosNoVersionTecnica()

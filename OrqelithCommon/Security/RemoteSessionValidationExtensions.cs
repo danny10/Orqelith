@@ -44,6 +44,9 @@ public static class RemoteSessionValidationExtensions
             http.Timeout = TimeSpan.FromSeconds(5);
         }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 
+        services.AddScoped<IModuleAdmission, RemoteModuleAdmission>();
+        services.AddScoped<IBranchAssignmentScope, RemoteBranchAssignmentScope>();
+
         services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, jwt =>
         {
             jwt.Events = new JwtBearerEvents
@@ -51,7 +54,8 @@ public static class RemoteSessionValidationExtensions
                 OnMessageReceived = RealtimeTokenReader.OnMessageReceived,
                 OnChallenge = async context =>
                 {
-                    if (!context.HttpContext.Items.ContainsKey(DependencyUnavailable)) return;
+                    if (!context.HttpContext.Items.ContainsKey(DependencyUnavailable))
+                        return;
                     context.HandleResponse();
                     context.Response.Headers.CacheControl = "no-store";
                     await Results.Problem(statusCode: 503, title: "Validación de sesión no disponible",
@@ -60,7 +64,10 @@ public static class RemoteSessionValidationExtensions
                 OnTokenValidated = async context =>
                 {
                     if (PasswordChangeRestriction.IsRequired(context.Principal))
-                    { context.Fail("Cambio de contraseña pendiente."); return; }
+                    {
+                        context.Fail("Cambio de contraseña pendiente.");
+                        return;
+                    }
                     var sid = context.Principal?.FindFirst("sid")?.Value;
                     var subject = context.Principal?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
                     if (!Guid.TryParse(sid, out _) || !Guid.TryParse(subject, out _))

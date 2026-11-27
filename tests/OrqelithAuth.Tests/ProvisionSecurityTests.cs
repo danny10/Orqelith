@@ -4,6 +4,7 @@ using OrqelithAuth.Modules.Organizaciones.Dto;
 using Xunit;
 
 namespace OrqelithAuth.Tests;
+
 public sealed class ProvisionSecurityTests
 {
     [Theory]
@@ -13,14 +14,25 @@ public sealed class ProvisionSecurityTests
     [InlineData("", null, false)]
     public void Link_RejectsFieldsThatCanAlterExistingAccount(string? name, string? password, bool invitation)
     {
-        var dto = new AltaUsuarioOrganizacionDto { Email = "test@example.test", VincularExistente = true,
-            NombreCompleto = name, Password = password, EnviarInvitacion = invitation };
+        var dto = new AltaUsuarioOrganizacionDto
+        {
+            Email = "test@example.test",
+            VincularExistente = true,
+            NombreCompleto = name,
+            Password = password,
+            EnviarInvitacion = invitation
+        };
         Assert.False(Validator.TryValidateObject(dto, new ValidationContext(dto), new List<ValidationResult>(), true));
     }
     [Fact]
     public void Link_OnlyEmailAndExplicitModeIsValid()
     {
-        var dto = new AltaUsuarioOrganizacionDto { Email = "test@example.test", VincularExistente = true, EnviarInvitacion = false };
+        var dto = new AltaUsuarioOrganizacionDto
+        {
+            Email = "test@example.test",
+            VincularExistente = true,
+            EnviarInvitacion = false
+        };
         Assert.True(Validator.TryValidateObject(dto, new ValidationContext(dto), new List<ValidationResult>(), true));
     }
     [Fact]

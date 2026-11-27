@@ -11,6 +11,7 @@ using OrqelithCobros.Modules.Pagos.Dto;
 using OrqelithCommon.Dto;
 using OrqelithCommon.Exceptions;
 using OrqelithCommon.Auditing;
+using OrqelithCobros.Modules.Eventos.Entities;
 
 namespace OrqelithCobros.Modules.Pagos.Repository;
 
@@ -89,8 +90,14 @@ public sealed class PagoRepository : IPagoRepository
             {
                 OrganizacionId = _db.TenantId ?? throw new UnauthorizedAppException("Falta organización del pago."),
                 ActorId = _db.ActorId,
-                TipoRegistro = "COBRO", RegistroId = cobro.Id, Operacion = "PAGO_APLICADO"
+                TipoRegistro = "COBRO",
+                RegistroId = cobro.Id,
+                Operacion = "PAGO_APLICADO"
             });
+            // El evento y la auditoría se guardan antes del COMMIT del pago.
+            // Si falla el Outbox, también se revierte el descuento y el movimiento.
+            _db.OutboxEvents.Add(OutboxEvent.FromPayment(pago,
+                _db.TenantId ?? throw new UnauthorizedAppException("Falta organización del pago."), cobro.Moneda));
             await _db.SaveChangesAsync();
             await transaction.CommitAsync();
             return pago;
@@ -115,7 +122,8 @@ public sealed class PagoRepository : IPagoRepository
             (!request.MontoMaximo.HasValue || p.Monto <= request.MontoMaximo.Value) &&
             (!request.DesdeUtc.HasValue || p.FechaCreacionUtc >= request.DesdeUtc.Value) &&
             (!request.HastaUtc.HasValue || p.FechaCreacionUtc <= request.HastaUtc.Value));
-        if (metodo is not null) consulta = consulta.Where(p => p.MetodoPago.Contains(metodo));
+        if (metodo is not null)
+            consulta = consulta.Where(p => p.MetodoPago.Contains(metodo));
         var total = await consulta.CountAsync();
         var ordered = campo switch
         {

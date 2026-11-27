@@ -35,12 +35,14 @@ public sealed class BrowserSessionTransport(IHostEnvironment environment, IConfi
         }
         if (!request.Headers.TryGetValue(HandleHeader, out var raw))
         {
-            if (Development && origins.Count == 0 && fetchSite.Length == 0 && configuration.GetValue("BrowserSession:AllowDevelopmentBody", true)) return null;
+            if (Development && origins.Count == 0 && fetchSite.Length == 0 && configuration.GetValue("BrowserSession:AllowDevelopmentBody", true))
+                return null;
             throw new ForbiddenAppException("Se requiere el contexto seguro del navegador.");
         }
         if (raw.Count != 1 || !Guid.TryParseExact(raw.ToString(), "N", out var handle) || handle == Guid.Empty)
             throw new ForbiddenAppException("Contexto de navegador inválido.");
-        if (!Development && !request.IsHttps) throw new ForbiddenAppException("Se requiere HTTPS.");
+        if (!Development && !request.IsHttps)
+            throw new ForbiddenAppException("Se requiere HTTPS.");
         return handle.ToString("N");
     }
 
@@ -49,8 +51,11 @@ public sealed class BrowserSessionTransport(IHostEnvironment environment, IConfi
 
     private CookieOptions Options(HttpContext context) => new()
     {
-        HttpOnly = true, Secure = !Development || context.Request.IsHttps,
-        SameSite = SameSiteMode.Strict, Path = "/", IsEssential = true
+        HttpOnly = true,
+        Secure = !Development || context.Request.IsHttps,
+        SameSite = SameSiteMode.Strict,
+        Path = "/",
+        IsEssential = true
     };
 
     public string RequireRefresh(HttpContext context, string handle)
@@ -67,7 +72,8 @@ public sealed class BrowserSessionTransport(IHostEnvironment environment, IConfi
     // A stolen old refresh token + public request id is insufficient to recover delivery.
     public void StartBrowserSession(HttpContext context, string? handle)
     {
-        if (handle is null) return;
+        if (handle is null)
+            return;
         var proof = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
         context.Response.Cookies.Append(ProofName(context, handle), proof, Options(context));
     }
@@ -75,7 +81,8 @@ public sealed class BrowserSessionTransport(IHostEnvironment environment, IConfi
     public BrowserRefreshAttempt? ReadAttempt(HttpContext context, string handle)
     {
         // Old browser clients without an attempt header remain strictly single-use.
-        if (!context.Request.Headers.TryGetValue(AttemptHeader, out var raw)) return null;
+        if (!context.Request.Headers.TryGetValue(AttemptHeader, out var raw))
+            return null;
         if (raw.Count != 1 || !Guid.TryParseExact(raw.ToString(), "N", out var id) || id == Guid.Empty)
             throw new ForbiddenAppException("Identificador de renovación inválido.");
         if (!context.Request.Cookies.TryGetValue(ProofName(context, handle), out var proof) ||
@@ -87,12 +94,16 @@ public sealed class BrowserSessionTransport(IHostEnvironment environment, IConfi
     public AuthResponseDto Write(HttpContext context, string? handle, AuthResponseDto result)
     {
         context.Response.Headers.CacheControl = "no-store";
-        if (handle is null) return result;
+        if (handle is null)
+            return result;
         var options = Options(context);
         // Browser lifetime is only a ceiling. SQL remains authoritative for idle and absolute limits.
         // Session cookies avoid persistence after closing the browser; no sliding MaxAge is issued.
         context.Response.Cookies.Append(Name(context, handle), result.RefreshToken, options);
-        return result with { RefreshToken = string.Empty };
+        return result with
+        {
+            RefreshToken = string.Empty
+        };
     }
 
     public void Clear(HttpContext context, string? handle)

@@ -25,21 +25,29 @@ public sealed class MfaSecretProtector(IDataProtectionProvider provider)
     {
         if (!value.StartsWith(Prefix, StringComparison.Ordinal))
             throw new DependencyException("Protección MFA pendiente de actualización. Contacta al administrador.");
-        try { return For(user, name).Unprotect(value[Prefix.Length..]); }
+        try
+        {
+            return For(user, name).Unprotect(value[Prefix.Length..]);
+        }
         catch (Exception ex) when (ex is CryptographicException or FormatException)
-        { throw new DependencyException("No fue posible verificar la protección MFA. Contacta al administrador."); }
+        {
+            throw new DependencyException("No fue posible verificar la protección MFA. Contacta al administrador.");
+        }
     }
     public static MfaSecretProtector Create(IConfiguration configuration, IHostEnvironment environment)
     {
         var path = configuration["Security:MfaKeyDirectory"];
         if (string.IsNullOrWhiteSpace(path))
         {
-            if (!environment.IsDevelopment()) throw new InvalidOperationException("Configure Security:MfaKeyDirectory fuera del repositorio.");
+            if (!environment.IsDevelopment())
+                throw new InvalidOperationException("Configure Security:MfaKeyDirectory fuera del repositorio.");
             var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            if (string.IsNullOrWhiteSpace(local)) throw new InvalidOperationException("Configure Security:MfaKeyDirectory.");
+            if (string.IsNullOrWhiteSpace(local))
+                throw new InvalidOperationException("Configure Security:MfaKeyDirectory.");
             path = Path.Combine(local, "Orqelith", "MfaKeys");
         }
-        if (!Path.IsPathFullyQualified(path)) throw new InvalidOperationException("Security:MfaKeyDirectory requiere una ruta absoluta.");
+        if (!Path.IsPathFullyQualified(path))
+            throw new InvalidOperationException("Security:MfaKeyDirectory requiere una ruta absoluta.");
         var directory = new DirectoryInfo(path);
         var content = Path.GetFullPath(environment.ContentRootPath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
@@ -50,7 +58,8 @@ public sealed class MfaSecretProtector(IDataProtectionProvider provider)
         var source = root.FullName.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         if (directory.FullName.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Equals(source, comparison) || directory.FullName.StartsWith(source + Path.DirectorySeparatorChar, comparison))
             throw new InvalidOperationException("El almacén MFA debe estar fuera del código fuente.");
-        if (OperatingSystem.IsWindows()) directory.Create();
+        if (OperatingSystem.IsWindows())
+            directory.Create();
         else
         {
             Directory.CreateDirectory(directory.FullName, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
@@ -63,7 +72,8 @@ public sealed class MfaSecretProtector(IDataProtectionProvider provider)
         {
             builder.SetApplicationName("Orqelith.Auth.Mfa.v1");
             // Current Windows account protects keys at rest; preserve this account on restart.
-            if (OperatingSystem.IsWindows()) builder.ProtectKeysWithDpapi();
+            if (OperatingSystem.IsWindows())
+                builder.ProtectKeysWithDpapi();
             // Linux: private directory; use encrypted storage/external key protection before deployment.
         }));
     }

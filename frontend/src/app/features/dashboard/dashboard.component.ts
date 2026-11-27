@@ -7,7 +7,8 @@ import { RouterLink } from '@angular/router';
 import { SessionStore } from '../../core/auth/session.store';
 
 @Component({
-  selector: 'app-dashboard', standalone: true,
+  selector: 'app-dashboard',
+  standalone: true,
   imports: [MatCardModule, MatButtonModule, RouterLink, IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -20,6 +21,12 @@ import { SessionStore } from '../../core/auth/session.store';
     <mat-card class="info-card"><mat-card-content><div class="info-icon"><app-icon name="check"/></div><span class="eyebrow">SEGURIDAD</span><h3>Sesión protegida</h3><p>Acceso sujeto a permisos del backend</p></mat-card-content></mat-card>
   </div>
   <div class="empty-panel"><strong>Indicadores financieros</strong><p>Los KPI de cobros, pagos y saldos aparecerán al integrar las consultas reales. No mostramos cifras inventadas.</p></div>
-</section>`
+</section>`,
 })
-export class DashboardComponent { readonly session = inject(SessionStore); readonly roleLabel=()=>formatSessionRoles(this.session.organizationRole()?[this.session.organizationRole()!]:this.session.roles()); }
+export class DashboardComponent {
+  readonly session = inject(SessionStore);
+  readonly roleLabel = () =>
+    formatSessionRoles(
+      this.session.organizationRole() ? [this.session.organizationRole()!] : this.session.roles(),
+    );
+}

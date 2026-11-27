@@ -20,7 +20,11 @@ public sealed class AuthController : ControllerBase
 {
     private readonly IAuthService _service;
     private readonly BrowserSessionTransport _transport;
-    public AuthController(IAuthService service, BrowserSessionTransport transport) { _service = service; _transport = transport; }
+    public AuthController(IAuthService service, BrowserSessionTransport transport)
+    {
+        _service = service;
+        _transport = transport;
+    }
 
     [HttpPost("register")]
     [EnableRateLimiting("auth-public")]
@@ -53,13 +57,19 @@ public sealed class AuthController : ControllerBase
                 dto.RefreshToken = _transport.RequireRefresh(HttpContext, handle);
                 dto.BrowserAttempt = _transport.ReadAttempt(HttpContext, handle);
             }
-            if (string.IsNullOrWhiteSpace(dto.RefreshToken)) return Unauthorized();
+            if (string.IsNullOrWhiteSpace(dto.RefreshToken))
+                return Unauthorized();
             return Ok(ApiResponseDto<AuthResponseDto>.Ok(_transport.Write(HttpContext, handle, await _service.RefreshAsync(dto))));
         }
         catch (UnauthorizedAppException exception)
         {
             _transport.Clear(HttpContext, handle);
-            return Unauthorized(new ProblemDetails { Status = 401, Title = exception.Message, Detail = exception.Message });
+            return Unauthorized(new ProblemDetails
+            {
+                Status = 401,
+                Title = exception.Message,
+                Detail = exception.Message
+            });
         }
     }
 
@@ -87,7 +97,8 @@ public sealed class AuthController : ControllerBase
     [EnableRateLimiting("auth-context")]
     public async Task<ActionResult<ApiResponseDto<AuthResponseDto>>> Contexto(Guid organizacionId)
     {
-        if (!Guid.TryParse(User.FindFirst("sid")?.Value, out var sid)) return Unauthorized();
+        if (!Guid.TryParse(User.FindFirst("sid")?.Value, out var sid))
+            return Unauthorized();
         var handle = _transport.ReadHandle(HttpContext);
         var proof = handle is null ? null : _transport.RequireRefresh(HttpContext, handle);
         return Ok(ApiResponseDto<AuthResponseDto>.Ok(_transport.Write(HttpContext, handle, await _service.ChangeContextAsync(
@@ -99,7 +110,8 @@ public sealed class AuthController : ControllerBase
     [EnableRateLimiting("auth-context")]
     public async Task<ActionResult<ApiResponseDto<AuthResponseDto>>> SalirContexto()
     {
-        if (!Guid.TryParse(User.FindFirst("sid")?.Value, out var sid)) return Unauthorized();
+        if (!Guid.TryParse(User.FindFirst("sid")?.Value, out var sid))
+            return Unauthorized();
         var handle = _transport.ReadHandle(HttpContext);
         var proof = handle is null ? null : _transport.RequireRefresh(HttpContext, handle);
         return Ok(ApiResponseDto<AuthResponseDto>.Ok(_transport.Write(HttpContext, handle, await _service.ChangeContextAsync(User.RequiredUserId(), sid, null, Guid.TryParse(User.FindFirst("ctx")?.Value, out var context) ? context : null, proof))));
@@ -109,8 +121,10 @@ public sealed class AuthController : ControllerBase
     [Authorize]
     public async Task<IActionResult> Activity()
     {
-        if (!Guid.TryParse(User.FindFirst("sid")?.Value, out var sid)) return Unauthorized();
-        if (!await _service.TouchSessionAsync(User.RequiredUserId(), sid)) return Unauthorized();
+        if (!Guid.TryParse(User.FindFirst("sid")?.Value, out var sid))
+            return Unauthorized();
+        if (!await _service.TouchSessionAsync(User.RequiredUserId(), sid))
+            return Unauthorized();
         return NoContent();
     }
 
@@ -125,7 +139,8 @@ public sealed class AuthController : ControllerBase
     [Authorize]
     public async Task<IActionResult> Logout()
     {
-        if (!Guid.TryParse(User.FindFirst("sid")?.Value, out var sid)) return Unauthorized();
+        if (!Guid.TryParse(User.FindFirst("sid")?.Value, out var sid))
+            return Unauthorized();
         var handle = _transport.ReadHandle(HttpContext);
         await _service.LogoutSessionAsync(User.RequiredUserId(), sid);
         _transport.Clear(HttpContext, handle);
@@ -149,7 +164,8 @@ public sealed class AuthController : ControllerBase
         var current = Guid.TryParse(User.FindFirst("sid")?.Value, out var currentSid) && currentSid == sid;
         var handle = current ? _transport.ReadHandle(HttpContext) : null;
         await _service.LogoutSessionAsync(User.RequiredUserId(), sid);
-        if (current) _transport.Clear(HttpContext, handle);
+        if (current)
+            _transport.Clear(HttpContext, handle);
         return NoContent();
     }
 

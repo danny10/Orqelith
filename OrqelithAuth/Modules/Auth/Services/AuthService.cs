@@ -55,13 +55,15 @@ public sealed class AuthService : IAuthService
         try
         {
             var result = await LoginCoreAsync(dto);
-            if (transaction is not null) await transaction.CommitAsync();
+            if (transaction is not null)
+                await transaction.CommitAsync();
             return result;
         }
         catch (UnauthorizedAppException)
         {
             // Expected authentication failures may have persisted AccessFailedCount. Do not roll them back.
-            if (transaction is not null) await transaction.CommitAsync();
+            if (transaction is not null)
+                await transaction.CommitAsync();
             throw;
         }
     }
@@ -79,7 +81,8 @@ public sealed class AuthService : IAuthService
             if (_users.SupportsUserLockout)
             {
                 var failed = await _users.AccessFailedAsync(user);
-                if (!failed.Succeeded) throw new BusinessException("No fue posible actualizar el bloqueo de la cuenta.");
+                if (!failed.Succeeded)
+                    throw new BusinessException("No fue posible actualizar el bloqueo de la cuenta.");
                 if (await _users.IsLockedOutAsync(user))
                 {
                     _logger?.LogWarning("Auth event {EventCode} {UserId}", "ACCOUNT_LOCKED", user.Id);
@@ -100,7 +103,8 @@ public sealed class AuthService : IAuthService
                 if (_users.SupportsUserLockout)
                 {
                     var failed = await _users.AccessFailedAsync(user);
-                    if (!failed.Succeeded) throw new BusinessException("No fue posible actualizar el bloqueo de la cuenta.");
+                    if (!failed.Succeeded)
+                        throw new BusinessException("No fue posible actualizar el bloqueo de la cuenta.");
                     if (await _users.IsLockedOutAsync(user))
                     {
                         _logger?.LogWarning("Auth event {EventCode} {UserId}", "ACCOUNT_LOCKED", user.Id);
@@ -115,7 +119,8 @@ public sealed class AuthService : IAuthService
         if (_users.SupportsUserLockout && await _users.GetAccessFailedCountAsync(user) > 0)
         {
             var reset = await _users.ResetAccessFailedCountAsync(user);
-            if (!reset.Succeeded) throw new BusinessException("No fue posible restablecer los intentos de acceso.");
+            if (!reset.Succeeded)
+                throw new BusinessException("No fue posible restablecer los intentos de acceso.");
         }
         return await IssueTokensAsync(user, null, mfaVerifiedUtc);
     }
@@ -125,11 +130,20 @@ public sealed class AuthService : IAuthService
 
     private async Task RequireLoginAccessAsync(Usuario user)
     {
+        if (user.CuentaPersonal)
+        {
+            await RequireMembershipAsync(user);
+            return;
+        }
         if (!user.Activo && !user.SuspendidoPorOrganizacion)
             throw new UnauthorizedAppException("Tu cuenta está desactivada. Comunícate con el administrador.", "ACCOUNT_DISABLED");
         if (_db is not null && !await _users.IsInRoleAsync(user, global::OrqelithCommon.Constants.Roles.AdministradorGlobal))
         {
-            var memberships = await _db.Membresias.AsNoTracking().Where(m => m.UsuarioId == user.Id).Select(m => new { m.Activa, OrganizacionActiva = m.Organizacion.Activa }).ToListAsync();
+            var memberships = await _db.Membresias.AsNoTracking().Where(m => m.UsuarioId == user.Id).Select(m => new
+            {
+                m.Activa,
+                OrganizacionActiva = m.Organizacion.Activa
+            }).ToListAsync();
             if (!memberships.Any(m => m.Activa && m.OrganizacionActiva))
             {
                 if (memberships.Any(m => m.Activa && !m.OrganizacionActiva))
@@ -137,16 +151,28 @@ public sealed class AuthService : IAuthService
                 throw new UnauthorizedAppException("No tienes membresías empresariales activas. Solicita la reactivación de tu acceso.", "MEMBERSHIP_DISABLED");
             }
         }
-        if (!user.Activo) throw new UnauthorizedAppException("Tu cuenta está desactivada. Comunícate con el administrador.", "ACCOUNT_DISABLED");
+        if (!user.Activo)
+            throw new UnauthorizedAppException("Tu cuenta está desactivada. Comunícate con el administrador.", "ACCOUNT_DISABLED");
         await RequireMembershipAsync(user);
     }
 
     private async Task RequireMembershipAsync(Usuario user)
     {
-        if (_db is null) return;
+        if (_db is null)
+            return;
         if (!await _db.Users.AnyAsync(u => u.Id == user.Id && u.Activo))
             throw new UnauthorizedAppException("Cuenta no disponible.");
-        if (await _users.IsInRoleAsync(user, global::OrqelithCommon.Constants.Roles.AdministradorGlobal)) return;
+        if (user.CuentaPersonal)
+        {
+            // Fail closed on inconsistent imported data. Personal accounts cannot inherit any business or global role.
+            if (user.SuspendidoPorOrganizacion || !user.AccesoHabilitado ||
+                await _db.Membresias.AnyAsync(m => m.UsuarioId == user.Id) ||
+                await _db.UserRoles.AnyAsync(r => r.UserId == user.Id))
+                throw new UnauthorizedAppException("Cuenta personal no disponible.");
+            return;
+        }
+        if (await _users.IsInRoleAsync(user, global::OrqelithCommon.Constants.Roles.AdministradorGlobal))
+            return;
         if (!await _db.Membresias.AnyAsync(m => m.UsuarioId == user.Id && m.Activa && m.Organizacion.Activa))
             throw new UnauthorizedAppException("No tienes una organización activa asignada.");
     }
@@ -156,7 +182,7 @@ public sealed class AuthService : IAuthService
     {
         var name = _db is not null && org.HasValue ? await _db.Organizaciones.Where(o => o.Id == org.Value)
             .Select(o => o.Nombre).SingleOrDefaultAsync() : null;
-        return new AuthResponseDto(user.Id, user.Email ?? string.Empty, access, expires, refresh, roles, org, name, context, user.CambioContrasenaPendiente);
+        return new AuthResponseDto(user.Id, user.Email ?? string.Empty, access, expires, refresh, roles, org, name, context, user.CambioContrasenaPendiente, user.CuentaPersonal);
     }
 
     private static readonly TimeSpan IdleLimit = TimeSpan.FromMinutes(30);
@@ -216,7 +242,8 @@ public sealed class AuthService : IAuthService
             throw new UnauthorizedAppException("Refresh token inválido o vencido.");
 
         await RequireMembershipAsync(existing.Usuario);
-        if (_db != null && existing.ContextoId is null) throw new UnauthorizedAppException("Inicia sesión nuevamente por actualización de seguridad.");
+        if (_db != null && existing.ContextoId is null)
+            throw new UnauthorizedAppException("Inicia sesión nuevamente por actualización de seguridad.");
         var accessContext = await GetContextAsync(existing.Usuario, existing.OrganizacionId);
         if (accessContext.Organization != existing.OrganizacionId || (existing.OrganizacionId.HasValue && accessContext.Roles.Length == 0))
             throw new UnauthorizedAppException("La membresía fue revocada o la sesión perdió autorización.");
@@ -245,7 +272,8 @@ public sealed class AuthService : IAuthService
             accessContext.Organization, accessContext.Permissions,
             existing.MfaVerificadaUtc, existing.InicioSesionUtc.Value.Add(SessionLimit), existing.ContextoId);
         var result = await ResponseAsync(existing.Usuario, access.Token, access.ExpiresAtUtc, refresh, accessContext.Roles, accessContext.Organization, existing.ContextoId);
-        if (transaction != null) await transaction.CommitAsync();
+        if (transaction != null)
+            await transaction.CommitAsync();
         if (recovered)
             _logger?.LogInformation("Auth event {EventCode} {UserId} {SessionId}", "REFRESH_DELIVERY_RECOVERED", existing.UsuarioId, existing.SesionId);
         return result;
@@ -283,7 +311,15 @@ public sealed class AuthService : IAuthService
     private async Task<(string[] Roles, Guid? Organization, string[] Permissions)> GetContextAsync(
         Usuario user, Guid? selectedOrgId)
     {
-        if (user.CambioContrasenaPendiente) return (Array.Empty<string>(), null, Array.Empty<string>());
+        if (user.CuentaPersonal)
+        {
+            await RequireMembershipAsync(user);
+            if (selectedOrgId.HasValue)
+                throw new UnauthorizedAppException("Una cuenta personal no tiene contexto empresarial.");
+            return (Array.Empty<string>(), null, Array.Empty<string>());
+        }
+        if (user.CambioContrasenaPendiente)
+            return (Array.Empty<string>(), null, Array.Empty<string>());
         var identityRoles = await _users.GetRolesAsync(user);
         var global = identityRoles.Contains(global::OrqelithCommon.Constants.Roles.AdministradorGlobal, StringComparer.Ordinal);
         if (_db is null) // Solo compatibilidad con tests unitarios que no utilizan DB.
@@ -345,7 +381,10 @@ public sealed class AuthService : IAuthService
         var refresh = JwtFunctions.NewRefreshToken();
         var replacement = new RefreshToken
         {
-            UsuarioId = user.Id, SesionId = sessionId, OrganizacionId = orgId, ContextoId = contextId,
+            UsuarioId = user.Id,
+            SesionId = sessionId,
+            OrganizacionId = orgId,
+            ContextoId = contextId,
             InicioSesionUtc = session.InicioSesionUtc,
             UltimaActividadUtc = now, // Cambio manual de empresa cuenta como accion real.
             MfaVerificadaUtc = session.MfaVerificadaUtc,
@@ -358,7 +397,8 @@ public sealed class AuthService : IAuthService
             ctx.Organization, ctx.Permissions, session.MfaVerificadaUtc,
             session.InicioSesionUtc.Value.Add(SessionLimit), contextId);
         var result = await ResponseAsync(user, access.Token, access.ExpiresAtUtc, refresh, ctx.Roles, ctx.Organization, contextId);
-        if (transaction != null) await transaction.CommitAsync();
+        if (transaction != null)
+            await transaction.CommitAsync();
         return result;
     }
 
@@ -371,24 +411,44 @@ public sealed class AuthService : IAuthService
         Guid? orgId, IEnumerable<string> roles, IEnumerable<string> permissions,
         bool hasMfa, DateTimeOffset? mfaTs, Guid? contextId = null)
     {
-        if (!await _refreshTokens.IsSessionActiveAsync(userId, sessionId)) return false;
-        if (_db is null) return false;
+        if (!await _refreshTokens.IsSessionActiveAsync(userId, sessionId))
+            return false;
+        if (_db is null)
+            return false;
         var user = await _users.FindByIdAsync(userId.ToString());
-        if (user is null || !user.Activo || contextId is null) return false;
-        try { await RequireMembershipAsync(user); } catch (UnauthorizedAppException) { return false; }
+        if (user is null || !user.Activo || contextId is null)
+            return false;
+        try
+        {
+            await RequireMembershipAsync(user);
+        }
+        catch (UnauthorizedAppException)
+        {
+            return false;
+        }
         var stored = await _db.RefreshTokens.AsNoTracking().AnyAsync(r =>
             r.UsuarioId == userId && r.SesionId == sessionId && r.RevocadoUtc == null &&
             r.ExpiraUtc > DateTimeOffset.UtcNow && r.OrganizacionId == orgId &&
             r.InicioSesionUtc.HasValue && r.InicioSesionUtc > DateTimeOffset.UtcNow.AddHours(-8) &&
             r.UltimaActividadUtc.HasValue && r.UltimaActividadUtc > DateTimeOffset.UtcNow.AddMinutes(-30) &&
             r.MfaVerificadaUtc == mfaTs && r.ContextoId == contextId);
-        if (!stored) return false;
+        if (!stored)
+            return false;
         (string[] Roles, Guid? Organization, string[] Permissions) expected;
-        try { expected = await GetContextAsync(user, orgId); } catch (UnauthorizedAppException) { return false; }
+        try
+        {
+            expected = await GetContextAsync(user, orgId);
+        }
+        catch (UnauthorizedAppException)
+        {
+            return false;
+        }
         if (expected.Organization != orgId ||
             !expected.Roles.ToHashSet(StringComparer.Ordinal).SetEquals(roles) ||
-            !expected.Permissions.ToHashSet(StringComparer.Ordinal).SetEquals(permissions)) return false;
-        if (hasMfa != mfaTs.HasValue || user.TwoFactorEnabled != hasMfa) return false;
+            !expected.Permissions.ToHashSet(StringComparer.Ordinal).SetEquals(permissions))
+            return false;
+        if (hasMfa != mfaTs.HasValue || user.TwoFactorEnabled != hasMfa)
+            return false;
         return true;
     }
 
@@ -410,7 +470,8 @@ public sealed class AuthService : IAuthService
 
     public async Task LogoutAllAsync(Guid usuarioId)
     {
-        if (usuarioId == Guid.Empty) throw new UnauthorizedAppException("Usuario inválido.");
+        if (usuarioId == Guid.Empty)
+            throw new UnauthorizedAppException("Usuario inválido.");
         await _refreshTokens.RevokeAllSessionsAsync(usuarioId);
     }
 

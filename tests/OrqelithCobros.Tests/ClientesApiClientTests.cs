@@ -41,7 +41,10 @@ public class ClientesApiClientTests
             Assert.Equal($"api/personas/{id:D}", request.RequestUri?.PathAndQuery.TrimStart('/'));
             var payload = JsonSerializer.Serialize(ApiResponseDto<PersonaSummaryDto>.Ok(new PersonaSummaryDto
             {
-                Id = id, NombreDisplay = "Cliente Demo", Activo = true, TipoPersona = TipoPersona.Natural
+                Id = id,
+                NombreDisplay = "Cliente Demo",
+                Activo = true,
+                TipoPersona = TipoPersona.Natural
             }));
             return new HttpResponseMessage(HttpStatusCode.OK)
             {

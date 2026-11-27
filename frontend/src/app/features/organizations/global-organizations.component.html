@@ -1,16 +1,281 @@
 <section class="content org-page">
- <div class="page-heading header"><div><span class="eyebrow">ADMINISTRACIÓN GLOBAL</span><h1>Organizaciones</h1><p>Gestiona las organizaciones registradas en Orqelith. Selecciona una para administrar su operación.</p></div><a mat-flat-button routerLink="/organizaciones/nueva"><app-icon name="plus"/> Nueva organización</a></div>
- @if(data(); as p){<div class="metrics"><article><app-icon name="building"/><small>Total de organizaciones</small><strong>{{p.resumen.total}}</strong></article><article><app-icon name="check"/><small>Organizaciones activas</small><strong class="green">{{p.resumen.activas}}</strong></article><article><app-icon name="pause"/><small>Organizaciones inactivas</small><strong>{{p.resumen.inactivas}}</strong></article></div>}
- <div class="notice org-notice"><app-icon name="info"/> Administrador Global: selecciona una organización para habilitar los módulos empresariales.</div>
- <form class="orq-filter-panel orq-list-filters" (ngSubmit)="apply()"><div class="orq-filter-fields org-filters"><label class="search">Buscar<input name="search" [(ngModel)]="search" (ngModelChange)="searchChanges.next($event)" maxlength="250" placeholder="Nombre, NIT o correo" title="Nombre, razón social, NIT o correo"></label>
-<label>Estado<app-catalog-select label="Estado" [options]="stateOptions" [value]="state" placeholder="Todos" emptyLabel="Todos"  (valueChange)="state = $event"/></label>
-  <label>País<app-catalog-select label="País" [options]="countries" [value]="country" placeholder="Todos" emptyLabel="Todos" (valueChange)="changeCountry($event)"/></label><label>Ciudad @if(country&&!geo.errors()[country]){<app-catalog-select label="Ciudad" [options]="cities()" [value]="city" placeholder="Todas" emptyLabel="Todas" (valueChange)="city=$event"/>}@else{<input name="city" [(ngModel)]="city" maxlength="100" placeholder="Todas">}</label><label>Moneda<app-catalog-select label="Moneda" [options]="currencies" [value]="currency" placeholder="Todas" emptyLabel="Todas" (valueChange)="currency=$event"/></label>
- <label>Identificación<app-catalog-select label="Tipo de identificación" [options]="kinds" [value]="kind" placeholder="Todos los tipos" emptyLabel="Todos los tipos" (valueChange)="kind=$event"/></label><div class="orq-filter-actions"><button mat-flat-button type="submit" [disabled]="pending()||confirming()">Buscar</button><button mat-stroked-button type="button" [disabled]="pending()||confirming()" (click)="reset()">Limpiar</button></div></div></form>
- <div class="toolbar2"><span>{{data()?.totalRegistros ?? 0}} organizaciones @if(activeFilterCount()){<span class="filter-count">{{activeFilterCount()}} filtros activos</span>}</span><div class="batch-actions"><span>{{selected().length}} seleccionadas</span><button mat-stroked-button class="danger-text" [disabled]="!canDisable()||pending()||confirming()||loading()" (click)="beginBatch(false)"><app-icon name="pause"/> Desactivar seleccionadas</button><button mat-stroked-button [disabled]="!canEnable()||pending()||confirming()||loading()" (click)="beginBatch(true)"><app-icon name="check"/> Reactivar seleccionadas</button></div></div>
- @if(error()){<p class="form-error" role="alert">{{error()}}</p><button mat-button (click)="load()">Reintentar</button>}
- @if(data(); as p){<div class="table-wrap" tabindex="0" [attr.aria-busy]="loading()" aria-label="Tabla de organizaciones; desplazamiento horizontal disponible"><table class="orq-data-table" aria-label="Organizaciones registradas"><thead><tr><th class="selection-cell"><input type="checkbox" aria-label="Seleccionar organizaciones de esta página" [checked]="allSelected()" [indeterminate]="selected().length>0&&!allSelected()" [disabled]="loading()||pending()||confirming()" (change)="toggleAll()"></th><th [attr.aria-sort]="sort==='nombre'?(direction==='asc'?'ascending':'descending'):'none'"><app-sort-header label="Organización" field="nombre" [active]="sort==='nombre'" [direction]="direction" (sortChange)="sortBy($event)"/></th><th>Rol</th><th [attr.aria-sort]="sort==='nit'?(direction==='asc'?'ascending':'descending'):'none'"><app-sort-header label="NIT" field="nit" [active]="sort==='nit'" [direction]="direction" (sortChange)="sortBy($event)"/></th><th [attr.aria-sort]="sort==='ciudad'?(direction==='asc'?'ascending':'descending'):'none'"><app-sort-header label="Contacto / Ciudad" field="ciudad" [active]="sort==='ciudad'" [direction]="direction" (sortChange)="sortBy($event)"/></th><th [attr.aria-sort]="sort==='activa'?(direction==='asc'?'ascending':'descending'):'none'"><app-sort-header label="Estado" field="activa" [active]="sort==='activa'" [direction]="direction" (sortChange)="sortBy($event)"/></th><th [attr.aria-sort]="sort==='usuarios'?(direction==='asc'?'ascending':'descending'):'none'"><app-sort-header label="Usuarios" field="usuarios" [active]="sort==='usuarios'" [direction]="direction" (sortChange)="sortBy($event)"/></th><th [attr.aria-sort]="sort==='creadaUtc'?(direction==='asc'?'ascending':'descending'):'none'"><app-sort-header label="Creación" field="creadaUtc" [active]="sort==='creadaUtc'" [direction]="direction" (sortChange)="sortBy($event)"/></th><th [attr.aria-sort]="sort==='actualizadaUtc'?(direction==='asc'?'ascending':'descending'):'none'"><app-sort-header label="Actualización" field="actualizadaUtc" [active]="sort==='actualizadaUtc'" [direction]="direction" (sortChange)="sortBy($event)"/></th><th>Acciones</th></tr></thead><tbody>
- @for(org of p.registros; track org.id){<tr [class.selected-row]="checked(org)"><td class="selection-cell"><input type="checkbox" [attr.aria-label]="'Seleccionar '+org.nombre" [checked]="checked(org)" [disabled]="loading()||pending()||confirming()" (change)="toggle(org)"></td><td><div class="org-cell"><span class="org-mark"><app-icon name="building"/></span><div><strong>{{org.nombre}}</strong><small>{{org.razonSocial || 'Sin razón social registrada'}}</small></div></div></td><td><span class="state">Administrador Global</span></td><td class="no-break">{{org.numeroIdentificacion || '—'}}</td><td>{{org.correoCorporativo || '—'}}<small>{{org.ciudad || '—'}} {{org.pais || ''}}</small></td><td><app-status-pill [active]="org.activa"/></td><td>{{org.usuarios}}</td><td>{{org.creadaUtc | date:'short'}}</td><td>{{((org.actualizadaUtc || org.creadaUtc) | date:'short') || '—'}}</td><td class="actions"><button mat-flat-button [disabled]="!org.activa || pending() || session.contextChanging()" (click)="enter(org)">{{session.organizationId()===org.id?'Seleccionada':'Ingresar'}}</button><button mat-icon-button class="row-menu" [matMenuTriggerFor]="actions" [attr.aria-label]="'Acciones de '+org.nombre"><app-icon name="more"/></button><mat-menu #actions="matMenu" class="orq-row-actions"><a mat-menu-item [routerLink]="['/organizaciones',org.id]"><app-icon name="edit"/> Ver información / editar</a><a mat-menu-item [routerLink]="['/organizaciones',org.id,'usuarios']"><app-icon name="users"/> Administrar usuarios</a><button mat-menu-item class="orq-separated-action" [class.orq-danger-action]="org.activa" [disabled]="pending()||confirming()||loading()" (click)="beginState(org)"><app-icon [name]="org.activa?'pause':'check'"/> {{org.activa?'Desactivar organización':'Reactivar organización'}}</button></mat-menu></td></tr>}
- @empty{<tr><td colspan="10">No se encontraron organizaciones.</td></tr>}
- </tbody></table></div><app-pagination [page]="p.pagina" [pages]="p.totalPaginas" [total]="p.totalRegistros" [size]="pageSize" [busy]="loading()||pending()||confirming()" (pageChange)="page($event)" (sizeChange)="resize($event)"/>}@else if(loading()){<app-skeleton label="Consultando organizaciones"/>}
- @if(!session.organizationId()){<div class="notice">Los módulos del negocio se habilitarán después de ingresar a una organización.</div>}
+  <div class="page-heading header"
+    ><div
+      ><span class="eyebrow">ADMINISTRACIÓN GLOBAL</span><h1>Organizaciones</h1
+      ><p
+        >Gestiona las organizaciones registradas en Orqelith. Selecciona una para administrar su
+        operación.</p
+      ></div
+    ><a mat-flat-button routerLink="/organizaciones/nueva"
+      ><app-icon name="plus" /> Nueva organización</a
+    ></div
+  >
+  @if (data(); as p) {
+    <div class="metrics"
+      ><article
+        ><app-icon name="building" /><small>Total de organizaciones</small
+        ><strong>{{p.resumen.total}}</strong></article
+      ><article
+        ><app-icon name="check" /><small>Organizaciones activas</small
+        ><strong class="green">{{p.resumen.activas}}</strong></article
+      ><article
+        ><app-icon name="pause" /><small>Organizaciones inactivas</small
+        ><strong>{{p.resumen.inactivas}}</strong></article
+      ></div
+    >
+  }
+  <div class="notice org-notice"
+    ><app-icon name="info" /> Administrador Global: selecciona una organización para habilitar los
+    módulos empresariales.</div
+  >
+  <form class="orq-filter-panel orq-list-filters" (ngSubmit)="apply()"
+    ><div class="orq-filter-fields org-filters"
+      ><label class="search"
+        >Buscar<input
+          name="search"
+          [(ngModel)]="search"
+          (ngModelChange)="searchChanges.next($event)"
+          maxlength="250"
+          placeholder="Nombre, NIT o correo"
+          title="Nombre, razón social, NIT o correo"
+      /></label>
+      <label
+        >Estado<app-catalog-select
+          label="Estado"
+          [options]="stateOptions"
+          [value]="state"
+          placeholder="Todos"
+          emptyLabel="Todos"
+          (valueChange)="state = $event"
+      /></label>
+      <label
+        >País<app-catalog-select
+          label="País"
+          [options]="countries"
+          [value]="country"
+          placeholder="Todos"
+          emptyLabel="Todos"
+          (valueChange)="changeCountry($event)" /></label
+      ><label
+        >Ciudad
+        @if (country&&!geo.errors()[country]) {
+          <app-catalog-select
+            label="Ciudad"
+            [options]="cities()"
+            [value]="city"
+            placeholder="Todas"
+            emptyLabel="Todas"
+            (valueChange)="city=$event"
+          />
+        } @else {
+          <input name="city" [(ngModel)]="city" maxlength="100" placeholder="Todas" />
+        }</label
+      ><label
+        >Moneda<app-catalog-select
+          label="Moneda"
+          [options]="currencies"
+          [value]="currency"
+          placeholder="Todas"
+          emptyLabel="Todas"
+          (valueChange)="currency=$event"
+      /></label>
+      <label
+        >Identificación<app-catalog-select
+          label="Tipo de identificación"
+          [options]="kinds"
+          [value]="kind"
+          placeholder="Todos los tipos"
+          emptyLabel="Todos los tipos"
+          (valueChange)="kind=$event" /></label
+      ><div class="orq-filter-actions"
+        ><button mat-flat-button type="submit" [disabled]="pending()||confirming()">Buscar</button
+        ><button
+          mat-stroked-button
+          type="button"
+          [disabled]="pending()||confirming()"
+          (click)="reset()"
+          >Limpiar</button
+        ></div
+      ></div
+    ></form
+  >
+  <div class="toolbar2"
+    ><span
+      >{{data()?.totalRegistros ?? 0}} organizaciones
+      @if (activeFilterCount()) {
+        <span class="filter-count">{{activeFilterCount()}} filtros activos</span>
+      }</span
+    ><div class="batch-actions"
+      ><span>{{selected().length}} seleccionadas</span
+      ><button
+        mat-stroked-button
+        class="danger-text"
+        [disabled]="!canDisable()||pending()||confirming()||loading()"
+        (click)="beginBatch(false)"
+        ><app-icon name="pause" /> Desactivar seleccionadas</button
+      ><button
+        mat-stroked-button
+        [disabled]="!canEnable()||pending()||confirming()||loading()"
+        (click)="beginBatch(true)"
+        ><app-icon name="check" /> Reactivar seleccionadas</button
+      ></div
+    ></div
+  >
+  @if (error()) {
+    <p class="form-error" role="alert">{{error()}}</p><button mat-button (click)="load()"
+      >Reintentar</button
+    >
+  }
+  @if (data(); as p) {
+    <div
+      class="table-wrap"
+      tabindex="0"
+      [attr.aria-busy]="loading()"
+      aria-label="Tabla de organizaciones; desplazamiento horizontal disponible"
+      ><table class="orq-data-table" aria-label="Organizaciones registradas"
+        ><thead
+          ><tr
+            ><th class="selection-cell"
+              ><input
+                type="checkbox"
+                aria-label="Seleccionar organizaciones de esta página"
+                [checked]="allSelected()"
+                [indeterminate]="selected().length>0&&!allSelected()"
+                [disabled]="loading()||pending()||confirming()"
+                (change)="toggleAll()" /></th
+            ><th
+              [attr.aria-sort]="sort==='nombre'?(direction==='asc'?'ascending':'descending'):'none'"
+              ><app-sort-header
+                label="Organización"
+                field="nombre"
+                [active]="sort==='nombre'"
+                [direction]="direction"
+                (sortChange)="sortBy($event)" /></th
+            ><th>Rol</th
+            ><th [attr.aria-sort]="sort==='nit'?(direction==='asc'?'ascending':'descending'):'none'"
+              ><app-sort-header
+                label="NIT"
+                field="nit"
+                [active]="sort==='nit'"
+                [direction]="direction"
+                (sortChange)="sortBy($event)" /></th
+            ><th
+              [attr.aria-sort]="sort==='ciudad'?(direction==='asc'?'ascending':'descending'):'none'"
+              ><app-sort-header
+                label="Contacto / Ciudad"
+                field="ciudad"
+                [active]="sort==='ciudad'"
+                [direction]="direction"
+                (sortChange)="sortBy($event)" /></th
+            ><th
+              [attr.aria-sort]="sort==='activa'?(direction==='asc'?'ascending':'descending'):'none'"
+              ><app-sort-header
+                label="Estado"
+                field="activa"
+                [active]="sort==='activa'"
+                [direction]="direction"
+                (sortChange)="sortBy($event)" /></th
+            ><th
+              [attr.aria-sort]="sort==='usuarios'?(direction==='asc'?'ascending':'descending'):'none'"
+              ><app-sort-header
+                label="Usuarios"
+                field="usuarios"
+                [active]="sort==='usuarios'"
+                [direction]="direction"
+                (sortChange)="sortBy($event)" /></th
+            ><th
+              [attr.aria-sort]="sort==='creadaUtc'?(direction==='asc'?'ascending':'descending'):'none'"
+              ><app-sort-header
+                label="Creación"
+                field="creadaUtc"
+                [active]="sort==='creadaUtc'"
+                [direction]="direction"
+                (sortChange)="sortBy($event)" /></th
+            ><th
+              [attr.aria-sort]="sort==='actualizadaUtc'?(direction==='asc'?'ascending':'descending'):'none'"
+              ><app-sort-header
+                label="Actualización"
+                field="actualizadaUtc"
+                [active]="sort==='actualizadaUtc'"
+                [direction]="direction"
+                (sortChange)="sortBy($event)" /></th
+            ><th>Acciones</th></tr
+          ></thead
+        ><tbody>
+          @for (org of p.registros; track org.id) {
+            <tr [class.selected-row]="checked(org)"
+              ><td class="selection-cell"
+                ><input
+                  type="checkbox"
+                  [attr.aria-label]="'Seleccionar '+org.nombre"
+                  [checked]="checked(org)"
+                  [disabled]="loading()||pending()||confirming()"
+                  (change)="toggle(org)" /></td
+              ><td
+                ><div class="org-cell"
+                  ><span class="org-mark"><app-icon name="building" /></span
+                  ><div
+                    ><strong>{{org.nombre}}</strong
+                    ><small>{{org.razonSocial || 'Sin razón social registrada'}}</small></div
+                  ></div
+                ></td
+              ><td><span class="state">Administrador Global</span></td
+              ><td class="no-break">{{org.numeroIdentificacion || '—'}}</td
+              ><td
+                >{{org.correoCorporativo || '—'
+                }}<small>{{org.ciudad || '—'}} {{org.pais || ''}}</small></td
+              ><td><app-status-pill [active]="org.activa" /></td><td>{{org.usuarios}}</td
+              ><td>{{org.creadaUtc | date:'short'}}</td
+              ><td>{{((org.actualizadaUtc || org.creadaUtc) | date:'short') || '—'}}</td
+              ><td class="actions"
+                ><button
+                  mat-flat-button
+                  [disabled]="!org.activa || pending() || session.contextChanging()"
+                  (click)="enter(org)"
+                  >{{session.organizationId()===org.id?'Seleccionada':'Ingresar'}}</button
+                ><button
+                  mat-icon-button
+                  class="row-menu"
+                  [matMenuTriggerFor]="actions"
+                  [attr.aria-label]="'Acciones de '+org.nombre"
+                  ><app-icon name="more" /></button
+                ><mat-menu #actions="matMenu" class="orq-row-actions"
+                  ><a mat-menu-item [routerLink]="['/organizaciones',org.id]"
+                    ><app-icon name="edit" /> Ver información / editar</a
+                  ><a mat-menu-item [routerLink]="['/organizaciones',org.id,'usuarios']"
+                    ><app-icon name="users" /> Administrar usuarios</a
+                  ><button
+                    mat-menu-item
+                    class="orq-separated-action"
+                    [class.orq-danger-action]="org.activa"
+                    [disabled]="pending()||confirming()||loading()"
+                    (click)="beginState(org)"
+                    ><app-icon [name]="org.activa?'pause':'check'" />
+                    {{org.activa?'Desactivar organización':'Reactivar organización'}}</button
+                  ></mat-menu
+                ></td
+              ></tr
+            >
+          } @empty {
+            <tr><td colspan="10">No se encontraron organizaciones.</td></tr>
+          }
+        </tbody></table
+      ></div
+    ><app-pagination
+      [page]="p.pagina"
+      [pages]="p.totalPaginas"
+      [total]="p.totalRegistros"
+      [size]="pageSize"
+      [busy]="loading()||pending()||confirming()"
+      (pageChange)="page($event)"
+      (sizeChange)="resize($event)"
+    />
+  } @else if (loading()) {
+    <app-skeleton label="Consultando organizaciones" />
+  }
+  @if (!session.organizationId()) {
+    <div class="notice"
+      >Los módulos del negocio se habilitarán después de ingresar a una organización.</div
+    >
+  }
 </section>

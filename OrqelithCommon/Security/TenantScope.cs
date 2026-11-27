@@ -4,11 +4,21 @@ using Microsoft.AspNetCore.Http;
 using OrqelithCommon.Constants;
 using OrqelithCommon.Exceptions;
 namespace OrqelithCommon.Security;
+
 public interface ITenantScope
 {
-    Guid? OrganizationId { get; }
-    Guid? ActorId { get; }
-    bool IsGlobal { get; }
+    Guid? OrganizationId
+    {
+        get;
+    }
+    Guid? ActorId
+    {
+        get;
+    }
+    bool IsGlobal
+    {
+        get;
+    }
     Guid RequireOrganization();
 }
 public sealed class HttpTenantScope : ITenantScope

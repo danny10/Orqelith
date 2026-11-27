@@ -1,0 +1,143 @@
+<section class="content structure-page">
+  <div class="page-heading"
+    ><span class="eyebrow">ADMINISTRACIÓN EMPRESARIAL</span><h1>Estructura empresarial</h1
+    ><p>Configura las unidades de la organización seleccionada.</p></div
+  >
+  <p
+    >La configuración es administrativa. Todavía no limita las operaciones por sucursal ni asigna
+    centros de costos a movimientos financieros.</p
+  >
+  <div class="orq-filter-panel orq-list-filters"
+    ><div class="orq-filter-fields structure-filters"
+      ><label
+        >Tipo de unidad<app-catalog-select
+          label="Tipo de unidad"
+          [options]="types"
+          [allowEmpty]="false"
+          [value]="type()"
+          [disabled]="saving() || !!activeDraft()"
+          (valueChange)="selectType($event)" /></label
+      ><div class="orq-filter-actions"
+        ><button
+          mat-flat-button
+          type="button"
+          (click)="begin()"
+          [disabled]="saving() || !canCreate() || !!activeDraft()"
+          >+ Nueva unidad</button
+        ></div
+      ></div
+    ></div
+  >
+  <app-operation-notice [notice]="activeMessage()" />
+
+  @let current = state();
+  @if (!current) {
+    <p role="status">Consultando estructura…</p>
+  } @else if (current.kind === 'error') {
+    <p class="form-error" role="alert">{{current.error}}</p>
+  } @else {
+    @if (current.data.unidades.length === 0) {
+      <div class="empty-panel">No hay unidades registradas en esta página.</div>
+    } @else {
+      <h2 class="orq-table-heading" id="structure-table-title">Unidades de la organización</h2>
+      <div class="table-wrap" tabindex="0"
+        ><table class="orq-data-table" aria-labelledby="structure-table-title"
+          ><thead
+            ><tr><th>Código</th><th>Nombre</th><th>Estado</th><th>Acciones</th></tr></thead
+          ><tbody>
+            @for (unit of current.data.unidades; track unit.id) {
+              <tr
+                ><td>{{unit.codigo}}</td
+                ><td>{{unit.nombre}}</td
+                ><td><app-status-pill [active]="unit.activa" /></td
+                ><td class="orq-row-buttons"
+                  ><button
+                    mat-stroked-button
+                    type="button"
+                    (click)="begin(unit)"
+                    [disabled]="saving() || !!activeDraft()"
+                    >Editar</button
+                  >
+                  @if (unit.tipo==='sucursal') {
+                    <a
+                      mat-stroked-button
+                      [routerLink]="['/estructura/sucursales',unit.id,'asignaciones']"
+                      >Asignaciones</a
+                    >
+                  }
+                </td></tr
+              >
+            }
+          </tbody></table
+        ></div
+      >
+    }
+    <app-pagination
+      [page]="page()"
+      [pages]="current.data.totalPaginas ?? (page() + (current.data.hayMas ? 1 : 0))"
+      [total]="current.data.totalRegistros ?? null"
+      [size]="pageSize()"
+      [busy]="saving() || !!activeDraft()"
+      (pageChange)="goPage($event)"
+      (sizeChange)="resize($event)"
+    />
+  }
+  <ng-template [orqDraftDialog]="!!activeDraft()" (dismissed)="dismiss()">
+    @if (activeDraft(); as d) {
+      <form class="orq-operation-form" (ngSubmit)="save()"
+        ><h2 mat-dialog-title
+          ><app-icon [name]="d.id ? 'edit' : 'building'" />
+          {{ d.id ? 'Editar unidad' : 'Nueva unidad' }}</h2
+        ><div mat-dialog-content class="orq-operation-fields">
+          <label class="orq-field"
+            >Código *<input
+              [value]="d.codigo"
+              (input)="edit('codigo',code.value)"
+              #code
+              maxlength="40"
+              [disabled]="saving() || !!d.id"
+              required
+          /></label>
+          <label class="orq-field"
+            >Nombre *<input
+              [value]="d.nombre"
+              (input)="edit('nombre',name.value)"
+              #name
+              maxlength="180"
+              [disabled]="saving()"
+              required
+          /></label>
+          @if (d.id) {
+            <label class="orq-check"
+              ><input
+                type="checkbox"
+                [checked]="d.activa"
+                (change)="setActive(active.checked)"
+                #active
+                [disabled]="saving()"
+              />
+              Unidad activa</label
+            >
+          }
+          <label class="orq-field"
+            >Motivo del cambio *<textarea
+              [value]="d.motivo"
+              (input)="edit('motivo',reason.value)"
+              #reason
+              maxlength="500"
+              rows="3"
+              [disabled]="saving()"
+              required
+            ></textarea>
+          </label> </div
+        ><mat-dialog-actions align="end"
+          ><button mat-stroked-button type="button" (click)="cancel()" [disabled]="saving()"
+            >Cancelar</button
+          ><button mat-flat-button type="submit" [disabled]="saving() || !valid(d)"
+            >Guardar</button
+          ></mat-dialog-actions
+        ></form
+      >
+    }
+  </ng-template>
+</section>

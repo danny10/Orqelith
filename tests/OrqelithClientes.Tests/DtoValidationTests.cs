@@ -17,16 +17,27 @@ public class DtoValidationTests
     [Fact]
     public void CrearEmpresa_DigitoVerificacionNoNumerico_EsInvalido()
     {
-        var dto = new CrearEmpresaDto { RazonSocial = "Demo SAS", NumeroDocumento = "901123",
-            Email = "contacto@test.local", DigitoVerificacion = "A" };
+        var dto = new CrearEmpresaDto
+        {
+            RazonSocial = "Demo SAS",
+            NumeroDocumento = "901123",
+            Email = "contacto@test.local",
+            DigitoVerificacion = "A"
+        };
         Assert.NotEmpty(Errores(dto));
     }
 
     [Fact]
     public void CrearPersona_EmailInvalido_EsRechazadoPorDataAnnotations()
     {
-        var dto = new CreatePersonaDto { TipoDocumento = "CC", NumeroDocumento = "1000",
-            Nombres = "Ana", Apellidos = "López", Email = "sin-arroba" };
+        var dto = new CreatePersonaDto
+        {
+            TipoDocumento = "CC",
+            NumeroDocumento = "1000",
+            Nombres = "Ana",
+            Apellidos = "López",
+            Email = "sin-arroba"
+        };
         Assert.Contains(Errores(dto), x => x.MemberNames.Contains(nameof(CreatePersonaDto.Email)));
     }
 }

@@ -7,7 +7,10 @@ public sealed class RefreshTokenDto
 
     // Exclusively populated by AuthController from validated browser headers/cookies.
     [System.Text.Json.Serialization.JsonIgnore]
-    public BrowserRefreshAttempt? BrowserAttempt { get; set; }
+    public BrowserRefreshAttempt? BrowserAttempt
+    {
+        get; set;
+    }
 }
 
 // Not a DTO accepted from JSON. Keep the proof out of ToString/logs.

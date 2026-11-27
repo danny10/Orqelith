@@ -1,5 +1,3 @@
-> **Current status (2026-11-25):** [Technical acceptance and production checklist](ACCEPTANCE-2026-11-25.md). 225/225 automated tests passed, none failed or skipped; prior NuGet/npm audits found no vulnerabilities (before the refresh fix). This cutoff supersedes conflicting historical counts and open items.
-
 > **Current security update:** [Security and acceptance guide](SECURITY-HARDENING.md). Includes general rate limiting, CSP, 30-minute recovery, 24-hour email confirmation, MFA data protection, Gitleaks, CodeQL and CI evidence. Conflicting historical instructions are superseded.
 
 # Automated testing
@@ -25,7 +23,7 @@ The committed `.github/workflows/ci.yml` restores, builds Release and runs non-S
 
 ## SQL integration tests: explicit opt-in only
 
-SQL-tagged tests are decorated with `[Trait("Category", "SqlServer")]`, and their custom fact attributes skip execution until `ORQELITH_ENABLE_SQL_TESTS=1`. They also require `ORQELITH_TEST_SQL_CONNECTION` for a **local SQL Server instance**. Tests replace the database/catalog name with a freshly generated `OrqelithAuthTests_*` or `OrqelithCobrosTests_*` database and delete that temporary database in cleanup.
+SQL-tagged tests are decorated with `[Trait("Category", "SqlServer")]`, and their custom fact attributes skip execution until `ORQELITH_ENABLE_SQL_TESTS=1`. They also require `ORQELITH_TEST_SQL_CONNECTION` for a **local SQL Server instance**. Tests replace the database/catalog name with a freshly generated `OrqelithAuthTests_*`, `OrqelithClientesTests_*` or `OrqelithCobrosTests_*` database and delete that temporary database in cleanup.
 
 **Warning:** running these tests creates and deletes SQL databases by design. Use only an isolated local instance you control, with a suitable account. Never run them against existing Orqelith working databases, client data, production or remote servers. Read the relevant test class before opting in.
 
@@ -39,6 +37,28 @@ dotnet test Orqelith.sln --filter "Category=SqlServer"
 
 Unset the test variables afterward. Do not include credentials in documentation, command history or screenshots. Record executed command, date, environment and summary if you want to claim a fresh pass in a README or interview.
 
-## Latest full run
+## Local evidence — 2026-11-27
 
-173 xUnit and 52 Vitest tests passed (225/225), including isolated SQL with no skips. See [exact results and scope](ACCEPTANCE-2026-11-25.md). The November 25 delivery script `VALIDAR_CAMBIOS.ps1` produces three TRX files in TestResults; it is not a permanent repository script unless subsequently added. For Angular: `npm.cmd run lint`, `npm.cmd run build`, `npm.cmd test`. Review audits with `dotnet list Orqelith.sln package --vulnerable --include-transitive` and `npm.cmd audit` from frontend.
+| Check | Result |
+|---|---|
+| Non-SQL xUnit: Auth / Clientes / Cobros | 170 / 43 / 47 = 260 passed |
+| Vitest | 29 files; 104 passed |
+| Builds | .NET Release and Angular succeeded |
+| Prettier and ESLint | Passed |
+| Source transfer to validation | 450/450 matching hashes |
+
+Total: 364 tests passed, none failed. The experimental `localStorage` warning did not prevent success. On November 26, 24/24 isolated SQL tests (15 Auth, 2 Clientes, 7 Cobros), 30 migrations and manual cases 001–109 were recorded. These are historical runs, not added to the 364. Cases 110–112 lack specific evidence. See [historical acceptance](ACCEPTANCE-2026-11-25.md). Do not repeat by default. Final-commit CI and final secret scanning remain pending. Dependency audits and original-project local acceptance succeeded. No production certification is claimed.
+
+Development commands in frontend: `npm.cmd run format:check`, `npm.cmd run lint`, `npm.cmd run build`, `npm.cmd test`. NuGet/npm audit results must be dated; previous results are not inherited.
+
+## Additional evidence - 2026-11-27
+
+- Explicit HS256 JWT restriction: 4/4 new tests passed.
+- Targeted security regression: 49/49 passed.
+- 368 accumulated passing tests, not a single execution.
+- NuGet and npm audits: zero known vulnerabilities detected.
+- Original project transfer: 386 verified files.
+- Original migrations: Auth 17/17, Clientes 6/6, Cobros 7/7.
+- Original-project local functional acceptance confirmed.
+- The 49 regression tests are not counted as new test cases.
+- Hosted CI, final secret scanning and production controls remain pending.

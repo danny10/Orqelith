@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 namespace OrqelithCobros.Operations;
+
 public sealed class RemoteClientesReadinessCheck : IHealthCheck
 {
     private readonly IHttpClientFactory _clients;
@@ -19,6 +20,8 @@ public sealed class RemoteClientesReadinessCheck : IHealthCheck
                 : HealthCheckResult.Unhealthy("Clientes no está listo");
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException)
-        { return HealthCheckResult.Unhealthy("Clientes no disponible"); }
+        {
+            return HealthCheckResult.Unhealthy("Clientes no disponible");
+        }
     }
 }

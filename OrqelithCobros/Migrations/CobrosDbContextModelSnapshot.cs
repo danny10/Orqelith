@@ -159,6 +159,20 @@ namespace OrqelithCobros.Migrations
                     b.ToTable("IdempotencyRecord");
                 });
 
+            modelBuilder.Entity("OrqelithCobros.Modules.Eventos.Entities.OutboxEvent", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uniqueidentifier").HasColumnName("EVENTO_ID");
+                    b.Property<Guid>("OrganizacionId").HasColumnType("uniqueidentifier").HasColumnName("ORGANIZACION_ID");
+                    b.Property<string>("TipoEvento").IsRequired().HasMaxLength(100).HasColumnType("nvarchar(100)").HasColumnName("TIPO_EVENTO");
+                    b.Property<string>("PayloadJson").IsRequired().HasColumnType("nvarchar(max)").HasColumnName("PAYLOAD_JSON");
+                    b.Property<DateTimeOffset>("OcurridoUtc").HasColumnType("datetimeoffset").HasColumnName("OCURRIDO_UTC");
+                    b.Property<DateTimeOffset?>("PublicadoUtc").HasColumnType("datetimeoffset").HasColumnName("PUBLICADO_UTC");
+                    b.HasKey("Id");
+                    b.HasIndex("PublicadoUtc", "OcurridoUtc", "Id").HasDatabaseName("IX_Outbox_PUB_FECHA_ID");
+                    b.HasIndex("OrganizacionId", "OcurridoUtc", "Id").HasDatabaseName("IX_Outbox_ORG_FECHA_ID");
+                    b.ToTable("OutboxEvent");
+                });
+
             modelBuilder.Entity("OrqelithCobros.Modules.Pagos.Entities.Pago", b =>
                 {
                     b.Property<Guid>("Id")

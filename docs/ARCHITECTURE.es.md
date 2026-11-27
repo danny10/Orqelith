@@ -1,4 +1,4 @@
-> **Estado vigente (25/11/2026):** [Aceptación técnica y checklist de producción](ACCEPTANCE-2026-11-25.es.md). 225/225 pruebas automatizadas, cero fallidas u omitidas; auditorías NuGet/npm previas sin vulnerabilidades detectadas (antes del ajuste refresh). Este corte sustituye cifras y pendientes históricos contradictorios.
+> **Corte vigente: 27/11/2026, validación local.** 260 pruebas xUnit no SQL y 104 Vitest aprobadas; publicación, auditoría final y CI remoto pendientes. [Evidencia y límites](TESTING.es.md).
 
 # Arquitectura
 
@@ -22,9 +22,9 @@ flowchart LR
 
 | Proyecto | Responsabilidad | Módulos |
 | --- | --- | --- |
-| `OrqelithAuth` | Alta administrativa, login, MFA, sesiones, organizaciones, membresías y auditoría | Auth, Users, Roles |
+| `OrqelithAuth` | Alta administrativa, login, MFA, sesiones, organizaciones, membresías y auditoría | Auth, Users, Roles, Organizaciones, Modulos, Estructura, Personal, Flujos, Auditoria |
 | `OrqelithClientes` | Personas naturales y empresas | Personas, Empresas |
-| `OrqelithCobros` | Cobros, pagos, abonos, saldo e historial | Cobros, Pagos |
+| `OrqelithCobros` | Cobros, pagos, abonos, saldo e historial | Cobros, Pagos, Conciliacion, Outbox |
 | `OrqelithCommon` | DTO y contratos comunes, JWT, middleware y excepciones | Security, Dto, Exceptions, Contracts |
 
 Los módulos se organizan alrededor de `Controllers`, `Dto`, `Entities`, `Mapper`, `Repository` y `Services`; algunos controladores están en la raíz del módulo. Las interfaces y las dependencias se registran desde cada `Program.cs`.
@@ -33,7 +33,7 @@ Los módulos se organizan alrededor de `Controllers`, `Dto`, `Entities`, `Mapper
 
 **Autenticación:** el alta administrativa autorizada crea cuentas Identity; el registro público se deniega; el login valida contraseña y estado activo, emite JWT y refresh token aleatorio. Se guarda el hash SHA-256 del refresh token, no su valor original. En la renovación, la revocación y la creación del nuevo token se ejecutan en una transacción, impidiendo consumir dos veces el mismo refresh token en concurrencia.
 
-**Creación de cobros:** requiere JWT y encabezado `Idempotency-Key` (UUID). Primero valida la clave por usuario; después consulta a Clientes por HTTP, comprueba que la persona esté activa y que el tipo del cobro coincida con el tipo de persona, y persiste el cobro junto al registro de idempotencia.
+**Creación de cobros:** requiere JWT y encabezado `Idempotency-Key` (UUID). Primero valida la clave por organización y usuario; después consulta a Clientes por HTTP, comprueba que la persona esté activa y que el tipo del cobro coincida con el tipo de persona, y persiste el cobro junto al registro de idempotencia.
 
 **Pagos y abonos:** se valida propiedad del cobro y saldo disponible. En una transacción local SQL se inserta un movimiento y se actualiza el saldo mediante operación condicionada. Un cambio concurrente de saldo revierte la operación.
 
@@ -44,7 +44,7 @@ sequenceDiagram
     participant P as API Clientes
     participant BD as SQL Cobros
     U->>C: POST /api/cobros + JWT + Idempotency-Key
-    C->>BD: Buscar clave por usuario
+    C->>BD: Buscar clave por organización y usuario
     C->>P: GET /api/personas/{id} con JWT
     P-->>C: Persona resumida
     C->>BD: Guardar cobro y clave
@@ -59,3 +59,7 @@ sequenceDiagram
 - No se identificó broker, bus de eventos, transacciones distribuidas o gateway desplegado en la versión revisada.
 - Los servicios deben compartir configuración JWT coherente; Cobros reenvía el token del usuario al consultar Clientes.
 - Ventas, inventario, facturación electrónica y las interfaces comerciales completas siguen pendientes; la fase administrativa Angular está implementada.
+
+## Extensiones de Fase 3
+
+Auth administra la configuración modular y los flujos de aprobación (hasta dos etapas), estructura y cuentas personales. Clientes y Cobros consultan la admisión con el JWT del usuario, sin privilegio adicional. El Outbox de Cobros persiste `payment.recorded.v1` en la transacción del pago; no hay publicador ni broker. La conciliación es una consulta de consistencia, no un proceso bancario. Cada servicio revalida autorización; los avisos SignalR no sustituyen REST. El espacio personal es independiente de la organización. Ver [funcionalidades](FEATURES.es.md).

@@ -88,7 +88,12 @@ builder.Services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
 builder.Services.AddScoped<IUsuarioService, UsuarioService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<BrowserSessionTransport>();
+builder.Services.AddScoped<OrqelithAuth.Modules.Modulos.Services.IModuleConfiguration, OrqelithAuth.Modules.Modulos.Services.ModuleConfiguration>();
 builder.Services.AddScoped<OrqelithAuth.Modules.Organizaciones.Services.OrganizacionesService>();
+builder.Services.AddScoped<OrqelithAuth.Modules.Estructura.Services.EstructuraService>();
+builder.Services.AddScoped<OrqelithAuth.Modules.Estructura.Services.AsignacionSucursalService>();
+builder.Services.AddScoped<OrqelithAuth.Modules.Personal.Services.EspacioPersonalService>();
+builder.Services.AddScoped<OrqelithAuth.Modules.Flujos.Services.FlujosService>();
 builder.Services.AddScoped<ISecurityEmailDelivery, SmtpEmailDelivery>();
 builder.Services.AddScoped<IRolService, RolService>();
 builder.Services.AddScoped<JwtFunctions>();
@@ -151,13 +156,18 @@ app.Use(async (context, next) =>
 app.UseAuthorization();
 app.MapControllers();
 app.MapHealthChecks("/health/ready").AllowAnonymous();
-app.MapGet("/health", () => Results.Ok(new { status = "ok", service = "OrqelithAuth" })).AllowAnonymous();
+app.MapGet("/health", () => Results.Ok(new
+{
+    status = "ok",
+    service = "OrqelithAuth"
+})).AllowAnonymous();
 
 // Offline data migration; never expose it via HTTP or run automatically on startup.
 if (args.Contains("--protect-mfa-secrets", StringComparer.OrdinalIgnoreCase) ||
     args.Contains("--verify-mfa-secrets", StringComparer.OrdinalIgnoreCase))
 {
-    if (!app.Environment.IsDevelopment()) throw new InvalidOperationException("Comando MFA solo permitido en Development.");
+    if (!app.Environment.IsDevelopment())
+        throw new InvalidOperationException("Comando MFA solo permitido en Development.");
     var apply = args.Contains("--protect-mfa-secrets", StringComparer.OrdinalIgnoreCase);
     var expected = Environment.GetEnvironmentVariable("ORQ_MFA_MIGRATION_DATABASE");
     await using var scope = app.Services.CreateAsyncScope();
@@ -171,7 +181,8 @@ if (args.Contains("--protect-mfa-secrets", StringComparer.OrdinalIgnoreCase) ||
         throw new InvalidOperationException("Confirme SQL local y una base OrqelithAuth en ORQ_MFA_MIGRATION_DATABASE.");
     var result = await scope.ServiceProvider.GetRequiredService<MfaSecretMigration>().RunAsync(apply);
     Console.WriteLine($"MFA: protegidos={result.Protected}; verificados={result.AlreadyProtected}; pendientes={result.Pending}");
-    if (result.Pending != 0) Environment.ExitCode = 2;
+    if (result.Pending != 0)
+        Environment.ExitCode = 2;
     return;
 }
 
@@ -191,9 +202,13 @@ if (args.Contains("--dev-confirm-email", StringComparer.OrdinalIgnoreCase))
         ?? throw new InvalidOperationException("Usuario no encontrado.");
     user.EmailConfirmed = true;
     var result = await manager.UpdateAsync(user);
-    if (!result.Succeeded) throw new InvalidOperationException("No se pudo confirmar email.");
+    if (!result.Succeeded)
+        throw new InvalidOperationException("No se pudo confirmar email.");
     db.EventosAuditoria.Add(new OrqelithAuth.Modules.Auditoria.Entities.AuditEvent
-    { ActorId = user.Id, Accion = "VERIFICACION_MANUAL_DEV" });
+    {
+        ActorId = user.Id,
+        Accion = "VERIFICACION_MANUAL_DEV"
+    });
     await db.SaveChangesAsync();
     Console.WriteLine("Confirmación local de desarrollo registrada.");
     return;
@@ -214,8 +229,16 @@ if (args.Contains("--bootstrap-global", StringComparer.OrdinalIgnoreCase))
         throw new InvalidOperationException("Ya existe un administrador global. Bootstrap cancelado.");
     if (await um.FindByEmailAsync(email) is not null)
         throw new InvalidOperationException("Bootstrap exige un correo todavía no registrado.");
-    var admin = new Usuario { Id = Guid.NewGuid(), UserName = email, Email = email,
-        EmailConfirmed = true, NombreCompleto = "Administrador Global", Activo = true, LockoutEnabled = true };
+    var admin = new Usuario
+    {
+        Id = Guid.NewGuid(),
+        UserName = email,
+        Email = email,
+        EmailConfirmed = true,
+        NombreCompleto = "Administrador Global",
+        Activo = true,
+        LockoutEnabled = true
+    };
     var created = await um.CreateAsync(admin, password);
     if (!created.Succeeded)
         throw new InvalidOperationException("No se pudo crear el administrador global. Identity: " +
@@ -225,7 +248,10 @@ if (args.Contains("--bootstrap-global", StringComparer.OrdinalIgnoreCase))
         throw new InvalidOperationException("No se pudo asignar el rol global. Identity: " +
             string.Join(" | ", assigned.Errors.Select(e => $"{e.Code}: {e.Description}")));
     db.EventosAuditoria.Add(new OrqelithAuth.Modules.Auditoria.Entities.AuditEvent
-    { ActorId = admin.Id, Accion = "BOOTSTRAP_GLOBAL" });
+    {
+        ActorId = admin.Id,
+        Accion = "BOOTSTRAP_GLOBAL"
+    });
     await db.SaveChangesAsync();
     await tx.CommitAsync();
     Environment.SetEnvironmentVariable("ORQ_BOOTSTRAP_PASSWORD", null);

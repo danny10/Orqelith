@@ -1,3 +1,4 @@
+import { foregroundRefreshEvents } from '../../shared/ui/foreground-refresh';
 import { formatSessionRoles } from '../../layout/session-role-label';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -7,7 +8,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTableModule } from '@angular/material/table';
 import { PaginationComponent } from '../../shared/ui/pagination.component';
 import { readPageSize, writePageSize, validPageSize } from '../../shared/ui/page-preferences';
-import { EMPTY, Subject, catchError, finalize, fromEvent, map, switchMap, timer } from 'rxjs';
+import { EMPTY, Subject, catchError, finalize, map, switchMap } from 'rxjs';
 import { Organization, Paged } from '../../core/api/contracts';
 import { OrganizationApi } from '../../core/api/organization.api';
 import { AuthService } from '../../core/auth/auth.service';
@@ -17,15 +18,23 @@ import { SessionStore } from '../../core/auth/session.store';
 @Component({
   selector: 'app-organizations',
   standalone: true,
-  imports: [RouterLink, MatButtonModule, MatProgressSpinnerModule, MatTableModule, PaginationComponent],
+  imports: [
+    RouterLink,
+    MatButtonModule,
+    MatProgressSpinnerModule,
+    MatTableModule,
+    PaginationComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  styles: [`
+  styles: [
+    `
     .organizations-table { min-width: 580px; }
     .org-name { font-weight: 650; }
     .organizations-table button { white-space: nowrap; }
     .org-total { color: var(--muted); margin-top: 14px; }
     .mfa-help { font-size: 13px; color: var(--muted); margin-top: -9px; }
-  `],
+  `,
+  ],
   template: `
 <section class="content organizations-page">
   <div class="page-heading">
@@ -75,7 +84,7 @@ import { SessionStore } from '../../core/auth/session.store';
   }
   <p class="support-note">¿Necesitas confirmar tu correo? <a routerLink="/auth/confirmar-correo">Confirmar correo</a></p>
   <button mat-button type="button" disabled>Solicitar correo de verificación</button><p class="mfa-help">Envío de correo temporalmente no disponible.</p>
-</section>`
+</section>`,
 })
 export class OrganizationPickerComponent {
   private readonly api = inject(OrganizationApi);
@@ -85,14 +94,14 @@ export class OrganizationPickerComponent {
   private readonly router = inject(Router);
 
   private readonly destroyRef = inject(DestroyRef);
-  readonly roleLabel=(role:string)=>formatSessionRoles([role]);
+  readonly roleLabel = (role: string) => formatSessionRoles([role]);
   readonly displayedColumns = ['nombre', 'rol', 'accion'];
   readonly pending = signal(false);
   readonly error = signal<string | null>(null);
   readonly loadFailed = signal(false);
   readonly isGlobal = signal(this.session.roles().includes('AdministradorGlobal'));
   readonly pageNumber = signal(1);
-  readonly pageSize = signal(readPageSize("organization-picker"));
+  readonly pageSize = signal(readPageSize('organization-picker'));
   readonly totalPages = signal(1);
   readonly currentPage = signal(false);
   readonly organizations = signal<Paged<Organization> | null>(null);
@@ -102,69 +111,78 @@ export class OrganizationPickerComponent {
   private lastSilentRequestAt = 0;
 
   constructor() {
-    this.listRequests.pipe(
-      switchMap(({ page, silent }) => {
-        this.listInFlight = true;
-        if (!silent) {
-          this.error.set(null);
-          this.loadFailed.set(false);
-        }
-        const source = this.isGlobal()
-          ? this.api.all(page, this.pageSize()).pipe(map(result => ({
-              ...result,
-              registros: result.registros.map(org => ({
-                organizacionId: org.id, nombre: org.nombre,
-                rol: 'AdministradorGlobal', permisos: ''
-              }))
-            })))
-          : this.api.mine(page, this.pageSize());
-        return source.pipe(
-          catchError(() => {
-            // El fallo de una consulta silenciosa nunca borra la tabla actual.
-            if (!silent) {
-              const previous = this.organizations();
-              if (previous) this.pageNumber.set(previous.pagina);
-              this.error.set('No fue posible cargar las organizaciones. Comprueba tus permisos y la conexión.');
-              this.loadFailed.set(true);
-            }
-            return EMPTY;
-          }),
-          finalize(() => { this.listInFlight = false; })
-        );
-      }),
-      takeUntilDestroyed(this.destroyRef)
-    ).subscribe(result => {
-      const current = this.organizations();
-      const unchanged = current !== null &&
-        current.pagina === result.pagina &&
-        current.tamanoPagina === result.tamanoPagina &&
-        current.totalRegistros === result.totalRegistros &&
-        current.totalPaginas === result.totalPaginas &&
-        current.registros.length === result.registros.length &&
-        current.registros.every((org, index) => {
-          const other = result.registros[index];
-          return other !== undefined &&
-            org.organizacionId === other.organizacionId &&
-            org.nombre === other.nombre && org.rol === other.rol &&
-            JSON.stringify(org.permisos) === JSON.stringify(other.permisos);
-        });
-      if (!unchanged) this.organizations.set(result);
-      this.pageNumber.set(result.pagina);
-      this.totalPages.set(Math.max(1, result.totalPaginas));
-      this.currentPage.set(result.totalRegistros > 0);
-      this.loadFailed.set(false);
-      this.error.set(null);
-    });
+    this.listRequests
+      .pipe(
+        switchMap(({ page, silent }) => {
+          this.listInFlight = true;
+          if (!silent) {
+            this.error.set(null);
+            this.loadFailed.set(false);
+          }
+          const source = this.isGlobal()
+            ? this.api.all(page, this.pageSize()).pipe(
+                map((result) => ({
+                  ...result,
+                  registros: result.registros.map((org) => ({
+                    organizacionId: org.id,
+                    nombre: org.nombre,
+                    rol: 'AdministradorGlobal',
+                    permisos: '',
+                  })),
+                })),
+              )
+            : this.api.mine(page, this.pageSize());
+          return source.pipe(
+            catchError(() => {
+              // El fallo de una consulta silenciosa nunca borra la tabla actual.
+              if (!silent) {
+                const previous = this.organizations();
+                if (previous) this.pageNumber.set(previous.pagina);
+                this.error.set(
+                  'No fue posible cargar las organizaciones. Comprueba tus permisos y la conexión.',
+                );
+                this.loadFailed.set(true);
+              }
+              return EMPTY;
+            }),
+            finalize(() => {
+              this.listInFlight = false;
+            }),
+          );
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((result) => {
+        const current = this.organizations();
+        const unchanged =
+          current !== null &&
+          current.pagina === result.pagina &&
+          current.tamanoPagina === result.tamanoPagina &&
+          current.totalRegistros === result.totalRegistros &&
+          current.totalPaginas === result.totalPaginas &&
+          current.registros.length === result.registros.length &&
+          current.registros.every((org, index) => {
+            const other = result.registros[index];
+            return (
+              other !== undefined &&
+              org.organizacionId === other.organizacionId &&
+              org.nombre === other.nombre &&
+              org.rol === other.rol &&
+              JSON.stringify(org.permisos) === JSON.stringify(other.permisos)
+            );
+          });
+        if (!unchanged) this.organizations.set(result);
+        this.pageNumber.set(result.pagina);
+        this.totalPages.set(Math.max(1, result.totalPaginas));
+        this.currentPage.set(result.totalRegistros > 0);
+        this.loadFailed.set(false);
+        this.error.set(null);
+      });
 
     this.load();
-    timer(60_000, 60_000).pipe(takeUntilDestroyed(this.destroyRef))
+    foregroundRefreshEvents()
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.load(true));
-    fromEvent(window, 'focus').pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.load(true));
-    fromEvent(document, 'visibilitychange').pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => {
-        if (document.visibilityState === 'visible') this.load(true);
-      });
   }
 
   private load(silent = false): void {
@@ -180,7 +198,8 @@ export class OrganizationPickerComponent {
   }
 
   goToPage(page: number): void {
-    if (this.pending() || page < 1 || page > this.totalPages() || page === this.pageNumber()) return;
+    if (this.pending() || page < 1 || page > this.totalPages() || page === this.pageNumber())
+      return;
     this.pageNumber.set(page);
     // Las filas anteriores permanecen visibles hasta recibir la página nueva.
     this.load();
@@ -189,7 +208,7 @@ export class OrganizationPickerComponent {
   resize(size: number): void {
     if (!validPageSize(size)) return;
     this.pageSize.set(size);
-    writePageSize("organization-picker",size);
+    writePageSize('organization-picker', size);
     this.pageNumber.set(1);
     this.load();
   }
@@ -201,7 +220,7 @@ export class OrganizationPickerComponent {
   requestConfirmation(): void {
     this.auth.sendEmailConfirmation().subscribe({
       next: () => this.error.set('Si el correo está pendiente, revisa la bandeja de entrada.'),
-      error: () => this.error.set('No fue posible enviar la confirmación.')
+      error: () => this.error.set('No fue posible enviar la confirmación.'),
     });
   }
 
@@ -216,8 +235,10 @@ export class OrganizationPickerComponent {
       },
       error: () => {
         this.pending.set(false);
-        this.error.set('No fue posible ingresar a la organización. Comprueba que tu sesión esté activa y tengas permiso.');
-      }
+        this.error.set(
+          'No fue posible ingresar a la organización. Comprueba que tu sesión esté activa y tengas permiso.',
+        );
+      },
     });
   }
 }

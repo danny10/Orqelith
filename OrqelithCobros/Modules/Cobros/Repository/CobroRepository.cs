@@ -50,7 +50,8 @@ public sealed class CobroRepository : ICobroRepository
             (!request.ValorMaximo.HasValue || c.ValorTotal <= request.ValorMaximo.Value) &&
             (!request.VencimientoDesde.HasValue || c.FechaVencimiento >= request.VencimientoDesde.Value) &&
             (!request.VencimientoHasta.HasValue || c.FechaVencimiento <= request.VencimientoHasta.Value));
-        if (texto is not null) query = query.Where(c => c.Descripcion.Contains(texto) || c.NombreCliente.Contains(texto));
+        if (texto is not null)
+            query = query.Where(c => c.Descripcion.Contains(texto) || c.NombreCliente.Contains(texto));
         var total = await query.CountAsync();
         var ordered = campo switch
         {
@@ -82,11 +83,15 @@ public sealed class CobroRepository : ICobroRepository
                 .SetProperty(c => c.Descripcion, descripcion)
                 .SetProperty(c => c.FechaVencimiento, fechaVencimiento)
                 .SetProperty(c => c.FechaActualizacionUtc, (DateTimeOffset?)fechaActualizacionUtc));
-        if (affected != 1) return false;
+        if (affected != 1)
+            return false;
         _db.AuditoriaOperaciones.Add(new AuditRecord
         {
-            OrganizacionId = orgId, ActorId = _db.ActorId,
-            TipoRegistro = "COBRO", RegistroId = id, Operacion = "ACTUALIZAR"
+            OrganizacionId = orgId,
+            ActorId = _db.ActorId,
+            TipoRegistro = "COBRO",
+            RegistroId = id,
+            Operacion = "ACTUALIZAR"
         });
         await _db.SaveChangesAsync();
         await transaction.CommitAsync();

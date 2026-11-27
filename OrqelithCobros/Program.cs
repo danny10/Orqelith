@@ -13,6 +13,7 @@ using OrqelithCobros.Modules.Cobros.Repository;
 using OrqelithCobros.Modules.Cobros.Services;
 using OrqelithCobros.Modules.Pagos.Repository;
 using OrqelithCobros.Modules.Pagos.Services;
+using OrqelithCobros.Modules.Conciliacion.Services;
 using OrqelithCommon.Extensions;
 using OrqelithCommon.Security;
 using OrqelithCommon.Realtime;
@@ -67,6 +68,7 @@ builder.Services.AddScoped<IIdempotencyRepository, IdempotencyRepository>();
 builder.Services.AddScoped<ICobroService, CobroService>();
 builder.Services.AddScoped<IPagoRepository, PagoRepository>();
 builder.Services.AddScoped<IPagoService, PagoService>();
+builder.Services.AddScoped<ConciliacionService>();
 builder.Services.AddCors(options => options.AddPolicy("orqelith-angular", policy =>
 {
     var origins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
@@ -99,5 +101,9 @@ app.UseAuthorization();
 app.MapControllers();
 app.MapHub<TenantChangesHub>("/hubs/tenant", options => options.CloseOnAuthenticationExpiration = true);
 app.MapHealthChecks("/health/ready").AllowAnonymous();
-app.MapGet("/health", () => Results.Ok(new { status = "ok", service = "OrqelithCobros" })).AllowAnonymous();
+app.MapGet("/health", () => Results.Ok(new
+{
+    status = "ok",
+    service = "OrqelithCobros"
+})).AllowAnonymous();
 app.Run();

@@ -1,3 +1,18 @@
+# Changelog / Historial de cambios
+
+## Unreleased — 2026-11-27 — Phase 3 local validation / Validación local
+
+- Organization-level module admission, enterprise units and branch assignments; personal accounts and independent personal space. / Admisión modular por organización, unidades y asignaciones de sucursal; cuentas y espacio personal independiente.
+- Administrative approvals with up to two stages and linked reissue; no financial operation execution. / Aprobaciones de hasta dos etapas y reemisión vinculada, sin ejecución financiera.
+- Granular payment permissions, reconciliation and transactional payment outbox; broker and publisher deferred. / Permisos granulares, conciliación y Outbox transaccional; broker y publicador aplazados.
+- Emerald standard: muted page/surfaces, one table header, unified dialog titles/icons and module card headers; visual approval. / Estándar Emerald aprobado: fondos suaves, una cabecera por tabla, modales e iconos uniformes, tarjetas de módulos.
+- Code formatting, Release/Angular builds, 260 non-SQL xUnit + 104 Vitest passed; 450 source hashes matched after transfer to validation. Permanent Prettier settings confirmed. / Formato, compilaciones, 364 pruebas aprobadas y 450 hashes coincidentes tras traslado; Prettier permanente confirmado.
+- No new migration or dependency version change for formatting. / Sin nuevas migraciones ni cambios de versiones por formato.
+- HS256 restriction, 4 new JWT tests, 49 security regression tests, dependency audits, 386-file original transfer and 30/30 migrations completed. / Restriccion HS256, pruebas JWT, regresion de seguridad, auditorias de dependencias, traslado y migraciones completados.
+- [Testing EN](docs/TESTING.md) · [Pruebas ES](docs/TESTING.es.md)
+
+## Historical entries / Entradas históricas
+
 ## Unreleased — November 25 local acceptance / Aceptación local 25 de noviembre
 
 - Developer-confirmed final State selector correction, followed by successful lint/build and automated tests. / Corrección final del selector Estado confirmada, seguida de lint/build y pruebas correctas.
@@ -15,7 +30,6 @@
 - Angular CSP; Git history scanning, CodeQL, TRX evidence and expanded cross-tenant tests.
 - Bilingual security and Postman updates. No hosted CI result or production certification claimed.
 
-# Changelog
 
 ## Unreleased — organization administration and hardening
 

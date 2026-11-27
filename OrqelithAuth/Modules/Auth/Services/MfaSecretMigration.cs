@@ -36,9 +36,11 @@ public sealed class MfaSecretMigration(AuthDbContext db, MfaSecretProtector prot
                 row.Value = encrypted;
                 changed++;
             }
-            else pending++;
+            else
+                pending++;
         }
-        if (apply) await db.SaveChangesAsync(ct);
+        if (apply)
+            await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return (changed, existing, pending);
     }

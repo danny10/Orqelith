@@ -28,7 +28,8 @@ public class CobrosAuthorizationSqlTests
                     host.Equals("127.0.0.1", StringComparison.OrdinalIgnoreCase) ||
                     host.StartsWith(".\\", StringComparison.OrdinalIgnoreCase) ||
                     host.StartsWith("localhost\\", StringComparison.OrdinalIgnoreCase);
-        if (!local) throw new InvalidOperationException("Solo SQL local para las pruebas.");
+        if (!local)
+            throw new InvalidOperationException("Solo SQL local para las pruebas.");
         csb.InitialCatalog = "OrqelithCobrosTests_" + Guid.NewGuid().ToString("N");
         csb.ApplicationName = "Orqelith_Cobros_xUnit";
         var options = new DbContextOptionsBuilder<CobrosDbContext>().UseSqlServer(csb.ConnectionString).Options;
@@ -44,10 +45,16 @@ public class CobrosAuthorizationSqlTests
             {
                 db.Cobros.Add(new Cobro
                 {
-                    Id = cobroId, UsuarioId = userId, PersonaId = personaId,
-                    NombreCliente = "Cliente", Descripcion = "Servicio",
-                    ValorTotal = 100000m, SaldoPendiente = 100000m, Moneda = "COP",
-                    TipoCobro = TipoCobro.Individual, Estado = EstadoCobro.Pendiente,
+                    Id = cobroId,
+                    UsuarioId = userId,
+                    PersonaId = personaId,
+                    NombreCliente = "Cliente",
+                    Descripcion = "Servicio",
+                    ValorTotal = 100000m,
+                    SaldoPendiente = 100000m,
+                    Moneda = "COP",
+                    TipoCobro = TipoCobro.Individual,
+                    Estado = EstadoCobro.Pendiente,
                     FechaVencimiento = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(5))
                 });
                 await db.SaveChangesAsync();
@@ -70,14 +77,23 @@ public class CobrosAuthorizationSqlTests
                 Assert.NotNull(await pagos.ObtenerCobroAutorizadoAsync(cobroId, otroUsuario, true));
                 await Assert.ThrowsAsync<NotFoundException>(() => pagos.RegistrarAsync(new Pago
                 {
-                    CobroId = cobroId, UsuarioId = otroUsuario, ClaveIdempotencia = Guid.NewGuid().ToString(),
-                    RequestHash = new string('A', 64), Monto = 10000m, MetodoPago = "EFECTIVO"
+                    CobroId = cobroId,
+                    UsuarioId = otroUsuario,
+                    ClaveIdempotencia = Guid.NewGuid().ToString(),
+                    RequestHash = new string('A', 64),
+                    Monto = 10000m,
+                    MetodoPago = "EFECTIVO"
                 }, false, otroUsuario));
                 Assert.Equal(0, await db.Pagos.CountAsync());
                 // Como administrador sí puede registrar un abono sobre un cobro ajeno.
-                var abonoAdmin = new Pago {
-                    CobroId = cobroId, UsuarioId = otroUsuario, ClaveIdempotencia = Guid.NewGuid().ToString(),
-                    RequestHash = new string('B', 64), Monto = 10000m, MetodoPago = "EFECTIVO"
+                var abonoAdmin = new Pago
+                {
+                    CobroId = cobroId,
+                    UsuarioId = otroUsuario,
+                    ClaveIdempotencia = Guid.NewGuid().ToString(),
+                    RequestHash = new string('B', 64),
+                    Monto = 10000m,
+                    MetodoPago = "EFECTIVO"
                 };
                 await pagos.RegistrarAsync(abonoAdmin, false, otroUsuario, true);
                 Assert.Equal(90000m, (await db.Cobros.AsNoTracking().SingleAsync(c => c.Id == cobroId)).SaldoPendiente);

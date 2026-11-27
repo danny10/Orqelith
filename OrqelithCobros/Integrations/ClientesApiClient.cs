@@ -32,10 +32,22 @@ public sealed class ClientesApiClient : IClientesApiClient
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer[7..].Trim());
         HttpResponseMessage response;
         var abort = _context.HttpContext?.RequestAborted ?? CancellationToken.None;
-        try { response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, abort); }
-        catch (HttpRequestException) { throw new DependencyException("No hay comunicación con el microservicio Clientes."); }
-        catch (OperationCanceledException) when (abort.IsCancellationRequested) { throw; }
-        catch (OperationCanceledException) { throw new DependencyException("Tiempo de espera agotado al consultar Clientes."); }
+        try
+        {
+            response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, abort);
+        }
+        catch (HttpRequestException)
+        {
+            throw new DependencyException("No hay comunicación con el microservicio Clientes.");
+        }
+        catch (OperationCanceledException) when (abort.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (OperationCanceledException)
+        {
+            throw new DependencyException("Tiempo de espera agotado al consultar Clientes.");
+        }
         using (response)
         {
             if (response.StatusCode == HttpStatusCode.NotFound)
@@ -49,10 +61,22 @@ public sealed class ClientesApiClient : IClientesApiClient
                     throw new DependencyException("Clientes devolvió una respuesta inválida.");
                 return wrapper.Data;
             }
-            catch (OperationCanceledException) when (abort.IsCancellationRequested) { throw; }
-            catch (OperationCanceledException) { throw new DependencyException("Tiempo de espera agotado al leer Clientes."); }
-            catch (JsonException) { throw new DependencyException("Clientes devolvió JSON inválido."); }
-            catch (NotSupportedException) { throw new DependencyException("Clientes devolvió un formato no admitido."); }
+            catch (OperationCanceledException) when (abort.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (OperationCanceledException)
+            {
+                throw new DependencyException("Tiempo de espera agotado al leer Clientes.");
+            }
+            catch (JsonException)
+            {
+                throw new DependencyException("Clientes devolvió JSON inválido.");
+            }
+            catch (NotSupportedException)
+            {
+                throw new DependencyException("Clientes devolvió un formato no admitido.");
+            }
         }
     }
 }

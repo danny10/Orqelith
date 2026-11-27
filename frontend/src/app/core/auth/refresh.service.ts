@@ -11,7 +11,9 @@ export class RefreshService {
   private readonly router = inject(Router);
   private pending$: Observable<AuthTokens> | null = null;
 
-  whenIdle(): Observable<AuthTokens | null> { return this.pending$ ?? of(null); }
+  whenIdle(): Observable<AuthTokens | null> {
+    return this.pending$ ?? of(null);
+  }
 
   renew(): Observable<AuthTokens> {
     return defer(() => {
@@ -19,15 +21,20 @@ export class RefreshService {
       const revision = this.auth.session.revision;
       const request = this.auth.refresh().pipe(
         catchError((error: unknown) => {
-          if (error instanceof HttpErrorResponse && [400, 401, 403].includes(error.status) &&
-              this.auth.session.revision === revision) {
+          if (
+            error instanceof HttpErrorResponse &&
+            [400, 401, 403].includes(error.status) &&
+            this.auth.session.revision === revision
+          ) {
             this.auth.session.clear();
             void this.router.navigateByUrl('/auth/login');
           }
           return throwError(() => error);
         }),
-        finalize(() => { this.pending$ = null; }),
-        shareReplay({ bufferSize: 1, refCount: false })
+        finalize(() => {
+          this.pending$ = null;
+        }),
+        shareReplay({ bufferSize: 1, refCount: false }),
       );
       this.pending$ = request;
       return request;

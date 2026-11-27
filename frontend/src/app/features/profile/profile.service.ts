@@ -13,7 +13,7 @@ export interface UserProfile {
   roles: string[];
   emailConfirmado?: boolean;
   mfaHabilitado?: boolean;
-  datosPersonales?:PersonalData|null;
+  datosPersonales?: PersonalData | null;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -22,12 +22,12 @@ export class ProfileService {
 
   getMe(): Observable<UserProfile> {
     return this.http.get<ApiResponse<UserProfile>>(`${environment.authApi}/api/usuarios/me`).pipe(
-      map(response => {
+      map((response) => {
         if (!response.success || response.data === null) {
           throw new Error(response.message || 'No fue posible consultar el perfil.');
         }
         return response.data;
-      })
+      }),
     );
   }
 }

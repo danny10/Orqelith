@@ -1,18 +1,19 @@
-# Funcionalidades actuales y límites
+# Funcionalidades y límites actuales
 
-[English](FEATURES.md)
+[English](FEATURES.md) · [Roadmap](ROADMAP.es.md)
 
-| Área | Implementado en el código | No confundir con |
-| --- | --- | --- |
-| Identidad | Registro, login, Identity, JWT, refresh con rotación, logout, sesiones, MFA TOTP | SSO empresarial o proveedor externo de identidad |
-| Seguridad | Roles Global/Empresa/Operador, permisos, contexto org, validación remota, auditoría | Certificación de seguridad productiva |
-| Organización | Organización, membresías, cambio de contexto | Una interfaz web multiempresa |
-| Clientes | Personas y empresas cliente; creación, edición, consulta y listados POST JSON | ERP/CRM completo |
-| Cobros | Cobros individuales/empresariales, saldo, pagos, abonos, movimientos, idempotencia | Pasarela de pagos o banca |
-| Realtime | `entity.changed` en Clientes y Cobros, `GetMySessionId()`, monitor de revocación | Mensajería garantizada o historial de eventos |
-| Operación | EF Core migrations, SQL health/readiness, Swagger, logging y tests | Despliegue productivo certificado |
-| Correo | Flujos de tokens de confirmación/recuperación y servicio SMTP/Mailpit configurables | Entrega de mensajes extremo a extremo validada |
+| Área | Implementado | Límite |
+|---|---|---|
+| Identidad y seguridad | Alta administrativa, login, Identity, JWT, refresh, MFA, revocación, roles y políticas | Registro público cerrado; no SSO ni certificación productiva |
+| Organización | Perfiles, membresías, administración global/empresa, contexto, suspensión y auditoría | Aislamiento por tenant obligatorio |
+| Módulos | Catálogo, capacidades autorizadas, pausa/reanudación de nuevas altas | Pausar altas no bloquea operaciones existentes autorizadas |
+| Estructura | Sucursales, departamentos, centros de costos y asignación de usuarios | Asignación no concede permisos de negocio |
+| Personal | Cuentas individuales, espacio privado independiente | Finanzas personales aún planificadas |
+| Aprobaciones | Reglas, solicitudes, hasta dos etapas, reasignación, cancelación y reemisión vinculada | No ejecutan compras ni pagos; evidencia manual 110–112 pendiente |
+| Clientes | Personas naturales/jurídicas, consulta y mantenimiento aislado | Backend disponible; interfaz comercial pendiente |
+| Cobros y pagos | Cobros, saldos, pagos totales, abonos, permisos granulares, idempotencia, conciliación | Backend disponible; no pasarela ni interfaz comercial |
+| Eventos | SignalR de cambios; Outbox transaccional de pagos | Sin publicador Outbox ni RabbitMQ |
+| Frontend | Administración Angular y estándar Emerald | No ERP comercial completo |
+| Operación | EF Core, health checks, Serilog, Swagger Development, xUnit, Vitest, SMTP configurable | Correo real y despliegue productivo sin certificación |
 
-Los endpoints REST son la fuente de verdad. Un evento SignalR significa **“consulta de nuevo este registro”**. Los listados modernos usan **POST con JSON** para filtros/orden/paginación; `GET` permanece en consultas puntuales por ID.
-
-Verificaciones anteriores en la copia limpia: **81/81 no SQL + 8/8 SQL aisladas = 89/89 locales**, más escenarios manuales de aislamiento y SignalR. GitHub Actions `Backend CI` también finalizó exitosamente después del commit `579975d`; CI no ejecuta las pruebas SQL. No se atribuyen nuevas ejecuciones a esta auditoría documental.
+La API es fuente de verdad. Ver [evidencia de pruebas](TESTING.es.md).

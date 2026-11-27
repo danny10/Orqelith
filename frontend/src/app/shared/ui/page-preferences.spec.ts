@@ -1,20 +1,8 @@
-import {
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi
-} from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import {
-  readPageSize,
-  validPageSize,
-  writePageSize
-} from './page-preferences';
+import { readPageSize, validPageSize, writePageSize } from './page-preferences';
 
 describe('Preferencias de paginación', () => {
-
   beforeEach(() => {
     const storage = new Map<string, string>();
 
@@ -23,8 +11,7 @@ describe('Preferencias de paginación', () => {
         return storage.size;
       },
 
-      getItem: (key: string) =>
-        storage.get(key) ?? null,
+      getItem: (key: string) => storage.get(key) ?? null,
 
       setItem: (key: string, value: string) => {
         storage.set(key, value);
@@ -38,8 +25,7 @@ describe('Preferencias de paginación', () => {
         storage.clear();
       },
 
-      key: (index: number) =>
-        Array.from(storage.keys())[index] ?? null
+      key: (index: number) => Array.from(storage.keys())[index] ?? null,
     });
   });
 
@@ -62,5 +48,4 @@ describe('Preferencias de paginación', () => {
     expect(validPageSize(0)).toBe(false);
     expect(validPageSize(100)).toBe(true);
   });
-
 });

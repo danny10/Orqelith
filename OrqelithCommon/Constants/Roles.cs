@@ -1,4 +1,5 @@
 namespace OrqelithCommon.Constants;
+
 public static class Roles
 {
     // El rol anterior Administrador se conserva como legado, SIN privilegios.

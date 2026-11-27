@@ -17,15 +17,24 @@ public sealed class Pago
     public Guid Id { get; set; } = Guid.NewGuid();
 
     [Column("ORGANIZACION_ID")]
-    public Guid? OrganizacionId { get; set; }
+    public Guid? OrganizacionId
+    {
+        get; set;
+    }
     [Column("COBRO_ID")]
-    public Guid CobroId { get; set; }
+    public Guid CobroId
+    {
+        get; set;
+    }
 
     [ForeignKey(nameof(CobroId))]
     public Cobro Cobro { get; set; } = null!;
 
     [Column("USUARIO_ID")]
-    public Guid UsuarioId { get; set; }
+    public Guid UsuarioId
+    {
+        get; set;
+    }
 
     [Required, MaxLength(128)]
     [Column("CLAVE_IDEMPOTENCIA")]
@@ -36,19 +45,31 @@ public sealed class Pago
     public string RequestHash { get; set; } = string.Empty;
 
     [Column("TIPO_MOVIMIENTO")]
-    public TipoMovimientoPago TipoMovimiento { get; set; }
+    public TipoMovimientoPago TipoMovimiento
+    {
+        get; set;
+    }
 
     [Precision(18, 2)]
     [Column("MONTO")]
-    public decimal Monto { get; set; }
+    public decimal Monto
+    {
+        get; set;
+    }
 
     [Precision(18, 2)]
     [Column("SALDO_ANTERIOR")]
-    public decimal SaldoAnterior { get; set; }
+    public decimal SaldoAnterior
+    {
+        get; set;
+    }
 
     [Precision(18, 2)]
     [Column("SALDO_POSTERIOR")]
-    public decimal SaldoPosterior { get; set; }
+    public decimal SaldoPosterior
+    {
+        get; set;
+    }
 
     [Required, MaxLength(30)]
     [Column("METODO_PAGO")]
@@ -56,11 +77,17 @@ public sealed class Pago
 
     [MaxLength(120)]
     [Column("REFERENCIA")]
-    public string? Referencia { get; set; }
+    public string? Referencia
+    {
+        get; set;
+    }
 
     [MaxLength(500)]
     [Column("OBSERVACION")]
-    public string? Observacion { get; set; }
+    public string? Observacion
+    {
+        get; set;
+    }
 
     [Column("FECHA_CREACION_UTC")]
     public DateTimeOffset FechaCreacionUtc { get; set; } = DateTimeOffset.UtcNow;

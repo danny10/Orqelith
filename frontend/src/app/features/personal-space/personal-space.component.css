@@ -1,0 +1,25 @@
+.personal-page {
+  display: grid;
+  gap: 1rem;
+  max-width: 54rem;
+}
+.personal-card {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1.25rem;
+  border: 1px solid var(--border, currentColor);
+  border-radius: 0.65rem;
+}
+.personal-card h2,
+.personal-card p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.personal-card button {
+  justify-self: start;
+}
+.personal-actions {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}

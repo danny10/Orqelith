@@ -8,6 +8,7 @@ using OrqelithCommon.Security;
 using OrqelithCommon.Exceptions;
 using OrqelithCobros.Modules.Cobros.Entities;
 using OrqelithCobros.Modules.Pagos.Entities;
+using OrqelithCobros.Modules.Eventos.Entities;
 
 
 namespace OrqelithCobros.Core;
@@ -23,6 +24,7 @@ public sealed class CobrosDbContext : DbContext
     public DbSet<Cobro> Cobros => Set<Cobro>();
     public DbSet<IdempotencyRecord> IdempotencyRecords => Set<IdempotencyRecord>();
     public DbSet<Pago> Pagos => Set<Pago>();
+    public DbSet<OutboxEvent> OutboxEvents => Set<OutboxEvent>();
 
     public DbSet<AuditRecord> AuditoriaOperaciones => Set<AuditRecord>();
 
@@ -35,6 +37,7 @@ public sealed class CobrosDbContext : DbContext
         modelBuilder.Entity<Cobro>().HasQueryFilter(x => TenantId != null && x.OrganizacionId == TenantId);
         modelBuilder.Entity<Pago>().HasQueryFilter(x => TenantId != null && x.OrganizacionId == TenantId);
         modelBuilder.Entity<IdempotencyRecord>().HasQueryFilter(x => TenantId != null && x.OrganizacionId == TenantId);
+        modelBuilder.Entity<OutboxEvent>().HasQueryFilter(x => TenantId != null && x.OrganizacionId == TenantId);
         // Restrict evita borrar registros de idempotencia en cascada.
         modelBuilder.Entity<IdempotencyRecord>().HasOne(x => x.Cobro).WithMany()
             .HasForeignKey(x => x.CobroId)
@@ -46,6 +49,13 @@ public sealed class CobrosDbContext : DbContext
     public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
         var org = _tenant.OrganizationId;
+        foreach (var entry in ChangeTracker.Entries<OutboxEvent>())
+        {
+            if (entry.State == EntityState.Added && (org is null || org == Guid.Empty || entry.Entity.OrganizacionId != org))
+                throw new UnauthorizedAppException("Evento fuera de la organización seleccionada.");
+            if (entry.State == EntityState.Modified || entry.State == EntityState.Deleted)
+                throw new InvalidOperationException("El Outbox todavía no admite modificaciones ni eliminaciones.");
+        }
         foreach (var entry in ChangeTracker.Entries())
         {
             if (entry.Entity is Cobro || entry.Entity is Pago || entry.Entity is IdempotencyRecord)
@@ -65,14 +75,19 @@ public sealed class CobrosDbContext : DbContext
         }
         foreach (var entry in ChangeTracker.Entries().ToArray())
         {
-            if (entry.State != EntityState.Added && entry.State != EntityState.Modified) continue;
+            if (entry.State != EntityState.Added && entry.State != EntityState.Modified)
+                continue;
             string? tipo = entry.Entity is Cobro ? "COBRO" : entry.Entity is Pago ? "PAGO" : null;
             Guid id = entry.Entity is Cobro c ? c.Id : entry.Entity is Pago p ? p.Id : Guid.Empty;
             if (tipo is not null)
-                AuditoriaOperaciones.Add(new AuditRecord {
-                    OrganizacionId = _tenant.RequireOrganization(), ActorId = _tenant.ActorId,
-                    TipoRegistro = tipo, RegistroId = id,
-                    Operacion = entry.State == EntityState.Added ? "CREAR" : "ACTUALIZAR" });
+                AuditoriaOperaciones.Add(new AuditRecord
+                {
+                    OrganizacionId = _tenant.RequireOrganization(),
+                    ActorId = _tenant.ActorId,
+                    TipoRegistro = tipo,
+                    RegistroId = id,
+                    Operacion = entry.State == EntityState.Added ? "CREAR" : "ACTUALIZAR"
+                });
         }
         return base.SaveChangesAsync(cancellationToken);
     }

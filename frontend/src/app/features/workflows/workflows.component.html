@@ -1,0 +1,370 @@
+<section class="content workflow-page">
+  <div class="page-heading"
+    ><span class="eyebrow">ADMINISTRACIÓN EMPRESARIAL</span><h1>Flujos de aprobación</h1
+    ><p>Configura reglas administrativas, radica solicitudes y decide las asignadas.</p></div
+  >
+  <p
+    >Este módulo registra decisiones de uno o dos responsables en secuencia. No ejecuta pagos,
+    compras ni otros movimientos de negocio. No registres expedientes confidenciales ni datos
+    sensibles en solicitudes genéricas.</p
+  >
+  @if (!access().access) {
+    <p role="alert">No tienes acceso a esta funcionalidad.</p>
+  } @else {
+    <form class="orq-filter-panel orq-list-filters" (ngSubmit)="applyFilters()"
+      ><div class="orq-filter-fields workflow-filters">
+        <label
+          >Reglas<input
+            name="ruleSearch"
+            [(ngModel)]="ruleSearch"
+            placeholder="Nombre o código"
+            maxlength="180"
+        /></label>
+        <label
+          >Solicitudes<input
+            name="requestSearch"
+            [(ngModel)]="requestSearch"
+            placeholder="Título o regla"
+            maxlength="180"
+        /></label>
+        <label
+          >Estado<app-catalog-select
+            label="Estado"
+            emptyLabel="Todos"
+            placeholder="Todos"
+            [options]="statusOptions"
+            [value]="requestStatus"
+            (valueChange)="requestStatus=$event"
+        /></label>
+        <div class="orq-filter-actions"
+          ><button mat-flat-button type="submit" [disabled]="saving() || !!activeDraft()"
+            >Buscar</button
+          ><button
+            mat-stroked-button
+            type="button"
+            (click)="resetFilters()"
+            [disabled]="saving() || !!activeDraft()"
+            >Limpiar</button
+          ></div
+        ></div
+      ></form
+    >
+    <div class="workflow-toolbar">
+      @if (access().admin) {
+        <button
+          mat-flat-button
+          type="button"
+          (click)="beginRule()"
+          [disabled]="saving() || !view()?.data || !!activeDraft()"
+          >+ Nueva regla</button
+        >
+      }
+      @if (resumable()) {
+        <button
+          mat-stroked-button
+          type="button"
+          (click)="resumeRequest()"
+          [disabled]="saving() || !!activeDraft()"
+          >Retomar solicitud pendiente de envío</button
+        >
+      }
+    </div>
+    <app-operation-notice [notice]="message()" />
+    @let current = view();
+    @if (current; as loadedView) {
+      @if (loadedView.error) {
+        <p class="form-error" role="alert">{{loadedView.error}}</p>
+      } @else {
+        @if (loadedView.data; as data) {
+          @if (!admitsRequests()) {
+            <p role="status"
+              >Nuevas solicitudes no disponibles. Las decisiones sobre solicitudes existentes
+              conservan sus permisos.</p
+            >
+          }
+
+          <h2 class="orq-table-heading" id="workflow-rules-title">Reglas disponibles</h2>
+          <div class="table-wrap" tabindex="0"
+            ><table class="orq-data-table" aria-labelledby="workflow-rules-title"
+              ><thead
+                ><tr
+                  ><th>Código</th><th>Nombre</th><th>Responsable</th><th>Estado</th
+                  ><th>Acciones</th></tr
+                ></thead
+              ><tbody>
+                @for (rule of data.rules.items; track rule.codigo) {
+                  <tr
+                    ><td>{{rule.codigo}}</td
+                    ><td>{{rule.nombre}}</td
+                    ><td
+                      >{{rule.responsableNombre || 'Nombre no disponible'}}
+                      @if (rule.segundoResponsableId) {
+                        <p>2. {{rule.segundoResponsableNombre || 'Nombre no disponible'}}</p>
+                      }</td
+                    ><td><app-status-pill [active]="rule.activa" /></td
+                    ><td class="orq-row-buttons">
+                      @if (access().admin) {
+                        <button
+                          mat-stroked-button
+                          type="button"
+                          (click)="beginRule(rule)"
+                          [disabled]="saving() || !!activeDraft()"
+                          >Editar</button
+                        >
+                      }
+                      @if (canSubmit(rule)) {
+                        <button
+                          mat-flat-button
+                          type="button"
+                          (click)="beginRequest(rule)"
+                          [disabled]="saving() || !!activeDraft()"
+                          >Solicitar</button
+                        >
+                      }
+                    </td></tr
+                  >
+                } @empty {
+                  <tr><td colspan="5">No hay reglas disponibles.</td></tr>
+                }
+              </tbody></table
+            ></div
+          >
+          <app-pagination
+            [page]="rulePage()"
+            [pages]="data.rules.totalPaginas ?? (rulePage() + (data.rules.hayMas ? 1 : 0))"
+            [total]="data.rules.totalRegistros ?? null"
+            [size]="ruleSize()"
+            [busy]="saving() || !!activeDraft()"
+            (pageChange)="goPage('rules',$event)"
+            (sizeChange)="resize('rules',$event)"
+          />
+          <h2
+            class="orq-table-heading"
+            id="workflow-requests-title"
+            >{{access().admin ? 'Solicitudes de la organización' : 'Mis solicitudes y asignaciones'}}</h2
+          >
+          <div class="table-wrap" tabindex="0"
+            ><table class="orq-data-table" aria-labelledby="workflow-requests-title"
+              ><thead
+                ><tr
+                  ><th>Solicitud</th><th>Solicitante</th><th>Responsable</th><th>Estado</th
+                  ><th>Acciones</th></tr
+                ></thead
+              ><tbody>
+                @for (row of data.requests.items; track row.id) {
+                  <tr
+                    ><td
+                      ><strong>{{row.titulo}}</strong
+                      ><p>{{row.reglaNombre}}</p
+                      ><details
+                        ><summary>Motivo y resolución</summary><p>{{row.motivo}}</p>
+                        @if (row.motivoResolucion) {
+                          <p>{{row.motivoResolucion}}</p>
+                        }
+                      </details></td
+                    ><td>{{row.solicitanteNombre || 'Nombre no disponible'}}</td
+                    ><td>{{row.responsableNombre || 'Nombre no disponible'}}</td
+                    ><td
+                      ><span
+                        class="orq-request-state"
+                        [attr.data-state]="row.estado"
+                        >{{row.estado === 'pendiente' ? 'Pendiente' : row.estado === 'aprobada' ? 'Aprobada' : row.estado === 'rechazada' ? 'Rechazada' : 'Cancelada'}}</span
+                      >
+                      @if (row.estado === 'pendiente' && row.siguienteResponsableId) {
+                        <p>Etapa 1 de 2</p>
+                      }
+                      @if (row.estado === 'pendiente' && row.primerAprobadorId) {
+                        <p>Etapa 2 de 2</p>
+                      }</td
+                    ><td class="orq-row-buttons">
+                      @for (action of decisions(row); track action) {
+                        <button
+                          mat-stroked-button
+                          type="button"
+                          (click)="beginDecision(row,action)"
+                          [disabled]="saving() || !!activeDraft()"
+                          >{{action === 'aprobar' ? 'Aprobar' : action === 'rechazar' ? 'Rechazar' : action === 'cancelar' ? 'Cancelar' : 'Reasignar'}}</button
+                        >
+                      }
+                      @if (reissueRule(row)) {
+                        <button
+                          mat-stroked-button
+                          type="button"
+                          (click)="beginReissue(row)"
+                          [disabled]="saving() || !!activeDraft()"
+                          >Nueva solicitud vinculada</button
+                        >
+                      }
+                    </td></tr
+                  >
+                } @empty {
+                  <tr><td colspan="5">No hay solicitudes en esta página.</td></tr>
+                }
+              </tbody></table
+            ></div
+          >
+          <app-pagination
+            [page]="requestPage()"
+            [pages]="data.requests.totalPaginas ?? (requestPage() + (data.requests.hayMas ? 1 : 0))"
+            [total]="data.requests.totalRegistros ?? null"
+            [size]="requestSize()"
+            [busy]="saving() || !!activeDraft()"
+            (pageChange)="goPage('requests',$event)"
+            (sizeChange)="resize('requests',$event)"
+          />
+        }
+      }
+    } @else {
+      <p role="status">Consultando flujos…</p>
+    }
+  }
+  <ng-template [orqDraftDialog]="!!activeDraft()" (dismissed)="dismiss()">
+    @if (activeDraft(); as d) {
+      <form class="orq-operation-form" (ngSubmit)="save()"
+        ><h2 mat-dialog-title
+          ><app-icon [name]="d.kind === 'rule' ? 'edit' : d.kind === 'request' ? 'plus' : 'info'" />
+          @switch (d.kind) {
+            @case ('rule') {
+              {{d.version ? 'Editar regla' : 'Nueva regla'}}
+            }
+            @case ('request') {
+              {{d.origin ? 'Nueva solicitud vinculada' : 'Nueva solicitud'}}
+            }
+            @case ('decision') {
+              {{d.accion === 'aprobar' ? 'Aprobar' : d.accion === 'rechazar' ? 'Rechazar' : d.accion === 'cancelar' ? 'Cancelar' : 'Reasignar'}}
+              solicitud
+            }
+          }</h2
+        ><div mat-dialog-content class="orq-operation-fields">
+          @switch (d.kind) {
+            @case ('rule') {
+              <label class="orq-field"
+                >Código *<input
+                  #code
+                  [value]="d.codigo"
+                  (input)="edit('codigo',code.value)"
+                  maxlength="40"
+                  [disabled]="saving() || !!d.version"
+                  required
+              /></label>
+              <label class="orq-field"
+                >Nombre *<input
+                  #name
+                  [value]="d.nombre"
+                  (input)="edit('nombre',name.value)"
+                  maxlength="180"
+                  [disabled]="saving()"
+                  required
+              /></label>
+              @if (d.version) {
+                <label class="orq-check"
+                  ><input
+                    type="checkbox"
+                    #enabled
+                    [checked]="d.activa"
+                    (change)="active(enabled.checked)"
+                    [disabled]="saving()"
+                  />
+                  Regla activa</label
+                >
+              }
+            }
+            @case ('request') {
+              <dl class="orq-dialog-facts"
+                ><div
+                  ><dt>Regla de aprobación</dt><dd>{{d.rule.nombre}}</dd></div
+                ><div
+                  ><dt>{{d.rule.segundoResponsableId ? 'Primer responsable' : 'Responsable'}}</dt
+                  ><dd>{{d.rule.responsableNombre || 'Nombre no disponible'}}</dd></div
+                >
+                @if (d.rule.segundoResponsableId) {
+                  <div
+                    ><dt>Segundo responsable</dt
+                    ><dd>{{d.rule.segundoResponsableNombre || 'Nombre no disponible'}}</dd></div
+                  >
+                }
+              </dl>
+              @if (d.origin) {
+                <p
+                  >La solicitud anterior conserva su estado e historial. Se inicia una nueva
+                  aprobación desde la primera etapa con la regla vigente.</p
+                >
+              }
+              <label class="orq-field"
+                >Título de la solicitud *<input
+                  #title
+                  [value]="d.titulo"
+                  (input)="edit('titulo',title.value)"
+                  maxlength="180"
+                  [disabled]="saving() || !!d.sent"
+                  required
+              /></label>
+            }
+            @case ('decision') {
+              <p>{{d.row.titulo}}</p>
+            }
+          }
+          @if (d.kind === 'rule' || (d.kind === 'decision' && d.accion === 'reasignar')) {
+            @if (!reviewerResult()) {
+              <p role="status">Consultando responsables disponibles…</p>
+            } @else if (reviewerResult()?.error) {
+              <p class="form-error" role="alert">{{reviewerResult()?.error}}</p><button
+                mat-stroked-button
+                type="button"
+                (click)="retryReviewers()"
+                >Reintentar consulta</button
+              >
+            }
+            <label class="orq-field"
+              >Responsable *<app-catalog-select
+                label="Responsable"
+                placeholder="Seleccionar responsable"
+                [allowEmpty]="false"
+                [options]="reviewerOptions(d.responsableId, d.kind==='rule' ? d.responsableNombre : '')"
+                [value]="d.responsableId"
+                [disabled]="saving() || !reviewerResult() || !!reviewerResult()?.error || (d.kind==='rule' && !d.activa)"
+                (valueChange)="selectReviewer('responsableId',$event)"
+            /></label>
+            @if (d.kind === 'rule') {
+              <label class="orq-field"
+                >Segundo responsable (opcional)<app-catalog-select
+                  label="Segundo responsable"
+                  placeholder="Una sola aprobación"
+                  emptyLabel="Una sola aprobación"
+                  [options]="reviewerOptions(d.segundoResponsableId,d.segundoResponsableNombre,d.responsableId)"
+                  [value]="d.segundoResponsableId"
+                  [disabled]="saving() || !reviewerResult() || !!reviewerResult()?.error || !d.activa"
+                  (valueChange)="selectReviewer('segundoResponsableId',$event)"
+              /></label>
+              <p
+                >Si eliges un segundo responsable, la solicitud solo se aprueba al completar ambas
+                etapas.</p
+              >
+            }
+          }
+          <label class="orq-field"
+            >Motivo (5–500 caracteres) *<textarea
+              #reason
+              [value]="d.motivo"
+              (input)="edit('motivo',reason.value)"
+              maxlength="500"
+              rows="3"
+              [disabled]="saving() || (d.kind === 'request' && !!d.sent)"
+              required
+            ></textarea>
+          </label>
+
+          @if (d.kind === 'request') {
+            <p>Si el envío falla, puedes reintentarlo sin duplicar la solicitud.</p>
+          }</div
+        ><mat-dialog-actions align="end"
+          ><button mat-stroked-button type="button" (click)="cancel()" [disabled]="saving()"
+            >Cancelar</button
+          ><button mat-flat-button type="submit" [disabled]="saving() || !valid(d)"
+            >Confirmar</button
+          ></mat-dialog-actions
+        ></form
+      >
+    }
+  </ng-template>
+</section>

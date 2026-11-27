@@ -1,4 +1,4 @@
-> **Current status (2026-11-25):** [Technical acceptance and production checklist](ACCEPTANCE-2026-11-25.md). 225/225 automated tests passed, none failed or skipped; prior NuGet/npm audits found no vulnerabilities (before the refresh fix). This cutoff supersedes conflicting historical counts and open items.
+> **Current cutoff: 2026-11-27, local validation.** 260 non-SQL xUnit and 104 Vitest tests passed; final audit, publication and hosted CI remain pending. [Evidence and limitations](TESTING.md).
 
 > **Current security update:** [Security and acceptance guide](SECURITY-HARDENING.md). Includes general rate limiting, CSP, 30-minute recovery, 24-hour email confirmation, MFA data protection, Gitleaks, CodeQL and CI evidence. Conflicting historical instructions are superseded.
 
@@ -32,3 +32,13 @@ These docs describe the **current backend** and explicitly distinguish implement
 
 ## Secure session transport and acceptance
 See [hardening and acceptance](HARDENING.md). JSON refresh is Development-only for non-browser clients; Angular uses an HttpOnly cookie.
+
+
+## Current Phase 3 references
+
+- [Features and limits](FEATURES.md)
+- [Emerald frontend](FRONTEND.md)
+- [Development and formatting](DEVELOPMENT.md)
+- [November 27 evidence](TESTING.md)
+
+Dated reviews are historical evidence, not current status. Older specification documents may contain superseded plans; consult the current references first.

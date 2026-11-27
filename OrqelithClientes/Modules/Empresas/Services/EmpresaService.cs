@@ -9,6 +9,7 @@ using OrqelithClientes.Modules.Empresas.Entities;
 using OrqelithClientes.Modules.Empresas.Mapper;
 using OrqelithClientes.Modules.Empresas.Repository;
 using OrqelithCommon.Exceptions;
+using OrqelithCommon.Security;
 
 namespace OrqelithClientes.Modules.Empresas.Services;
 
@@ -16,12 +17,19 @@ public sealed class EmpresaService : IEmpresaService
 {
     private readonly IEmpresaRepository _repository;
 
-    public EmpresaService(IEmpresaRepository repository) => _repository = repository;
+    private readonly IModuleAdmission _admission;
+    public EmpresaService(IEmpresaRepository repository, IModuleAdmission admission)
+    {
+        _repository = repository;
+        _admission = admission;
+    }
 
     public async Task<EmpresaResponseDto> CreateAsync(CrearEmpresaDto dto, Guid propietarioUsuarioId)
     {
         ValidarRequeridos(dto.TipoDocumento, dto.NumeroDocumento, dto.RazonSocial, dto.Email, dto.Pais);
-        if (propietarioUsuarioId == Guid.Empty) throw new UnauthorizedAppException("Usuario inválido.");
+        if (propietarioUsuarioId == Guid.Empty)
+            throw new UnauthorizedAppException("Usuario inválido.");
+        await _admission.RequireNewOperationAsync(BusinessModules.Clientes);
         var (persona, empresa) = EmpresaMapper.ToEntities(dto);
         persona.PropietarioUsuarioId = propietarioUsuarioId;
         if (await _repository.ExistsDocumentoAsync(persona.TipoDocumento, persona.NumeroDocumento, propietarioUsuarioId))
@@ -64,7 +72,8 @@ public sealed class EmpresaService : IEmpresaService
         var personas = esAdministrador
             ? await _repository.ListPersonasJuridicasAsync(propietarioUsuarioId, true)
             : await _repository.ListPersonasJuridicasAsync(propietarioUsuarioId);
-        if (personas.Count == 0) return Array.Empty<EmpresaResponseDto>();
+        if (personas.Count == 0)
+            return Array.Empty<EmpresaResponseDto>();
         var ids = personas.Select(p => p.Id).ToArray();
         var detalles = (esAdministrador
             ? await _repository.ListDetallesAsync(ids, propietarioUsuarioId, true)

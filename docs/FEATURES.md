@@ -1,18 +1,19 @@
-# Implemented features and limitations
+# Current features and limitations
 
-[Español](FEATURES.es.md)
+[Español](FEATURES.es.md) · [Roadmap](ROADMAP.md)
 
-| Area | Implemented in source | Not claimed |
-| --- | --- | --- |
-| Identity | Registration, login, Identity, JWT, rotating refresh, logout, sessions, TOTP MFA | Enterprise SSO |
-| Authorization | Global/Company Admin/Operator roles, permissions, tenant context, remote session checks, audit | Production security certification |
-| Tenant model | Organizations, memberships and context selection | Finished multi-tenant UI |
-| Customers | Individual/business customers; create, update, get and paginated POST+JSON listings | Full CRM/ERP |
-| Charges | Individual/company charges, balances, payments, installments, financial history, idempotency | Payment gateway |
-| Realtime | `entity.changed`, `GetMySessionId()`, session revocation monitor | Durable messaging/outbox |
-| Operations | EF migrations, SQL health/readiness, Swagger, logging and xUnit tests | Verified production deployment |
-| Email | Identity verification/reset token endpoints, configurable SMTP/Mailpit integration | Verified mail-delivery end-to-end |
+| Area | Implemented | Boundary |
+|---|---|---|
+| Identity and security | Administrative provisioning, login, Identity, JWT, refresh, MFA, revocation, roles and policies | Public registration disabled; no SSO or production certification |
+| Organization | Profiles, memberships, global/company administration, context, suspension and audit | Tenant isolation required |
+| Modules | Catalog, authorized capabilities, pause/resume new admissions | Pausing admissions does not block authorized existing operations |
+| Structure | Branches, departments, cost centers and user assignments | Assignment grants no business permissions |
+| Personal | Individual accounts and independent private space | Personal finance remains planned |
+| Approvals | Rules, requests, up to two stages, reassignment, cancellation and linked reissue | No purchases or payments executed; manual cases 110–112 not evidenced |
+| Customers | Natural/legal persons, scoped lookup and maintenance | Backend available; commercial UI pending |
+| Charges and payments | Charges, balances, full/partial payments, granular permissions, idempotency and reconciliation | Backend available; no gateway or commercial UI |
+| Events | SignalR change notices; transactional payment outbox | No outbox publisher or RabbitMQ |
+| Frontend | Angular administration and Emerald standard | Not a complete commercial ERP |
+| Operations | EF Core, health checks, Serilog, Development Swagger, xUnit, Vitest, configurable SMTP | Real email and production deployment not certified |
 
-REST remains the source of truth. SignalR sends lightweight change notices. Modern filtered listings use **POST+JSON**; individual lookup endpoints use `GET`.
-
-Previously verified on the clean local copy: **81/81 non-SQL + 8/8 isolated SQL = 89/89 local tests**, plus manual tenant/SignalR scenarios. GitHub Actions `Backend CI` also succeeded after commit `579975d`; CI does not run SQL tests. This documentation audit does not claim fresh test executions.
+The API is the source of truth. See [test evidence](TESTING.md).

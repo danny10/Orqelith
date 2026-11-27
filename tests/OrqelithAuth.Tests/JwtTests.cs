@@ -22,10 +22,18 @@ public class JwtTests
     [Fact]
     public void CrearJwt_IncluyeUsuarioRolesYLimitaLaExpiracionA15Minutos()
     {
-        var usuario = new Usuario { Id = Guid.NewGuid(), Email = "demo@orqelith.test", NombreCompleto = "Prueba" };
+        var usuario = new Usuario
+        {
+            Id = Guid.NewGuid(),
+            Email = "demo@orqelith.test",
+            NombreCompleto = "Prueba"
+        };
         var sut = new JwtFunctions(Options.Create(new JwtOptions
         {
-            Key = Key, Issuer = Issuer, Audience = Audience, AccessTokenMinutes = 30 // Valor antiguo: la emision se limita a 15 minutos.
+            Key = Key,
+            Issuer = Issuer,
+            Audience = Audience,
+            AccessTokenMinutes = 30 // Valor antiguo: la emision se limita a 15 minutos.
         }));
 
         var (token, vence) = sut.CreateAccessToken(usuario, new[] { "Operador" }, Guid.NewGuid());
@@ -39,10 +47,14 @@ public class JwtTests
 
         var parametros = new TokenValidationParameters
         {
-            ValidIssuer = Issuer, ValidAudience = Audience,
+            ValidIssuer = Issuer,
+            ValidAudience = Audience,
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(Key)),
-            ValidateIssuer = true, ValidateAudience = true, ValidateIssuerSigningKey = true,
-            ValidateLifetime = true, ClockSkew = TimeSpan.Zero
+            ValidateIssuer = true,
+            ValidateAudience = true,
+            ValidateIssuerSigningKey = true,
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.Zero
         };
         var principal = new JwtSecurityTokenHandler().ValidateToken(token, parametros, out _);
         Assert.Equal(usuario.Id.ToString(), principal.FindFirst(ClaimTypes.NameIdentifier)?.Value);
@@ -53,16 +65,23 @@ public class JwtTests
     {
         var sut = new JwtFunctions(Options.Create(new JwtOptions
         {
-            Key = Key, Issuer = Issuer, Audience = Audience, AccessTokenMinutes = -30
+            Key = Key,
+            Issuer = Issuer,
+            Audience = Audience,
+            AccessTokenMinutes = -30
         }));
         // JwtSecurityToken exige exp > nbf cuando se suministran ambos. Aquí no se configura nbf.
         var (token, _) = sut.CreateAccessToken(new Usuario { Id = Guid.NewGuid() }, Array.Empty<string>(), Guid.NewGuid());
         var parametros = new TokenValidationParameters
         {
-            ValidIssuer = Issuer, ValidAudience = Audience,
+            ValidIssuer = Issuer,
+            ValidAudience = Audience,
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(Key)),
-            ValidateIssuer = true, ValidateAudience = true, ValidateIssuerSigningKey = true,
-            ValidateLifetime = true, ClockSkew = TimeSpan.Zero
+            ValidateIssuer = true,
+            ValidateAudience = true,
+            ValidateIssuerSigningKey = true,
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.Zero
         };
         Assert.Throws<SecurityTokenExpiredException>(() =>
             new JwtSecurityTokenHandler().ValidateToken(token, parametros, out _));
@@ -84,7 +103,9 @@ public class JwtTests
     {
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["Jwt:Issuer"] = Issuer, ["Jwt:Audience"] = Audience, ["Jwt:Key"] = "corta"
+            ["Jwt:Issuer"] = Issuer,
+            ["Jwt:Audience"] = Audience,
+            ["Jwt:Key"] = "corta"
         }).Build();
         Assert.Throws<InvalidOperationException>(() => new ServiceCollection().AddOrqelithJwt(config));
     }
@@ -94,7 +115,9 @@ public class JwtTests
     {
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["Jwt:Issuer"] = Issuer, ["Jwt:Audience"] = Audience, ["Jwt:Key"] = Key,
+            ["Jwt:Issuer"] = Issuer,
+            ["Jwt:Audience"] = Audience,
+            ["Jwt:Key"] = Key,
             ["Jwt:AccessTokenMinutes"] = "30"
         }).Build();
         var services = new ServiceCollection();
@@ -114,7 +137,12 @@ public class JwtTests
     public void Jwt_ExpiracionLimitadaPorFinDeSesion()
     {
         var sut = new JwtFunctions(Options.Create(new JwtOptions
-        { Key = Key, Issuer = Issuer, Audience = Audience, AccessTokenMinutes = 15 }));
+        {
+            Key = Key,
+            Issuer = Issuer,
+            Audience = Audience,
+            AccessTokenMinutes = 15
+        }));
         var end = DateTimeOffset.UtcNow.AddMinutes(3);
         var (jwt, expiry) = sut.CreateAccessToken(new Usuario { Id = Guid.NewGuid() },
             new[] { "Operador" }, Guid.NewGuid(), sessionEndsUtc: end);

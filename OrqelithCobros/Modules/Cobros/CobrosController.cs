@@ -21,12 +21,15 @@ public sealed class CobrosController : ControllerBase
 
     [HttpPost]
     [OrqelithCommon.Realtime.NotifyTenantChange("cobro", "created")]
-    [Authorize(Policy = Permissions.CobrosWrite)]
+    [Authorize(Policy = Permissions.CobrosCreate)]
     public async Task<ActionResult<ApiResponseDto<CobroResponseDto>>> Create(
         [FromBody] CreateCobroDto dto, [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey)
     {
         var result = await _service.CreateAsync(dto, User.RequiredUserId(), idempotencyKey ?? string.Empty);
-        return CreatedAtAction(nameof(GetById), new { id = result.Id }, ApiResponseDto<CobroResponseDto>.Ok(result, "Cobro registrado"));
+        return CreatedAtAction(nameof(GetById), new
+        {
+            id = result.Id
+        }, ApiResponseDto<CobroResponseDto>.Ok(result, "Cobro registrado"));
     }
 
     [HttpGet("{id:guid}")]
@@ -44,7 +47,7 @@ public sealed class CobrosController : ControllerBase
 
     [HttpPut("{id:guid}")]
     [OrqelithCommon.Realtime.NotifyTenantChange("cobro", "updated", "id")]
-    [Authorize(Policy = Permissions.CobrosWrite)]
+    [Authorize(Policy = Permissions.CobrosUpdate)]
     public async Task<ActionResult<ApiResponseDto<CobroResponseDto>>> Update(Guid id, [FromBody] UpdateCobroDto dto) =>
         Ok(ApiResponseDto<CobroResponseDto>.Ok(await _service.UpdateAsync(id, dto, User.RequiredUserId(), (User.IsInRole(Roles.AdministradorEmpresa) || User.IsInRole(Roles.AdministradorGlobal))), "Cobro actualizado"));
 }

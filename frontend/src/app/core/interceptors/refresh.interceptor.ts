@@ -12,16 +12,50 @@ export const refreshInterceptor: HttpInterceptorFn = (request, next) => {
   const sid = session.sessionId;
   const organization = session.organizationId();
   const originalToken = session.accessToken;
-  const same = () => sid === session.sessionId && owner === session.tokens()?.userId && ctx === session.contextId() && organization === session.organizationId();
-  const isAuthEndpoint = (request.method === 'DELETE' && !!sid && request.url.toLowerCase().endsWith(`/api/auth/sessions/${sid.toLowerCase()}`)) || /\/api\/auth\/(login|register|refresh|logout|logout-all|password\/change|session\/validate|mfa\/[^/]+|contexto\/[^/]+)$/.test(request.url);
-  return next(request).pipe(catchError((error: unknown) => {
-    if (!(error instanceof HttpErrorResponse) || error.status !== 401 || isAuthEndpoint || !session.hasStoredSession || !same() || session.contextChanging()) {
-      return throwError(() => error);
-    }
-    if (session.accessToken && session.accessToken !== originalToken && session.hasUsableAccessToken)
-      return next(request.clone({setHeaders:{Authorization:`Bearer ${session.accessToken}`}}));
-    return refresh.renew().pipe(
-      switchMap(tokens => same() && !session.contextChanging() ? next(request.clone({setHeaders:{Authorization:`Bearer ${tokens.accessToken}`}})) : throwError(() => new Error('El contexto cambió.')))
+  const same = () =>
+    sid === session.sessionId &&
+    owner === session.tokens()?.userId &&
+    ctx === session.contextId() &&
+    organization === session.organizationId();
+  const isAuthEndpoint =
+    (request.method === 'DELETE' &&
+      !!sid &&
+      request.url.toLowerCase().endsWith(`/api/auth/sessions/${sid.toLowerCase()}`)) ||
+    /\/api\/auth\/(login|register|refresh|logout|logout-all|password\/change|session\/validate|mfa\/[^/]+|contexto\/[^/]+)$/.test(
+      request.url,
     );
-  }), filter(event => event.type !== HttpEventType.Response || isAuthEndpoint || same()));
+  return next(request).pipe(
+    catchError((error: unknown) => {
+      if (
+        !(error instanceof HttpErrorResponse) ||
+        error.status !== 401 ||
+        isAuthEndpoint ||
+        !session.hasStoredSession ||
+        !same() ||
+        session.contextChanging()
+      ) {
+        return throwError(() => error);
+      }
+      if (
+        session.accessToken &&
+        session.accessToken !== originalToken &&
+        session.hasUsableAccessToken
+      )
+        return next(
+          request.clone({ setHeaders: { Authorization: `Bearer ${session.accessToken}` } }),
+        );
+      return refresh
+        .renew()
+        .pipe(
+          switchMap((tokens) =>
+            same() && !session.contextChanging()
+              ? next(
+                  request.clone({ setHeaders: { Authorization: `Bearer ${tokens.accessToken}` } }),
+                )
+              : throwError(() => new Error('El contexto cambió.')),
+          ),
+        );
+    }),
+    filter((event) => event.type !== HttpEventType.Response || isAuthEndpoint || same()),
+  );
 };

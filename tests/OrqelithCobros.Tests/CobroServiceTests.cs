@@ -10,6 +10,7 @@ using OrqelithCobros.Modules.Cobros.Repository;
 using OrqelithCobros.Modules.Cobros.Services;
 using OrqelithCommon.Contracts.Clientes;
 using OrqelithCommon.Exceptions;
+using OrqelithCommon.Security;
 using Xunit;
 
 namespace OrqelithCobros.Tests;
@@ -19,17 +20,25 @@ public class CobroServiceTests
     private readonly Mock<ICobroRepository> _cobros = new();
     private readonly Mock<IIdempotencyRepository> _idempotencia = new();
     private readonly Mock<IClientesApiClient> _clientes = new();
-    private CobroService SUT() => new(_cobros.Object, _idempotencia.Object, _clientes.Object);
+    private CobroService SUT() => new(_cobros.Object, _idempotencia.Object, _clientes.Object, new AllowModuleAdmissionForTest());
     private readonly Guid _usuario = Guid.NewGuid();
     private static CreateCobroDto CobroValido(Guid personaId) => new()
     {
-        PersonaId = personaId, TipoCobro = TipoCobro.Individual,
-        Descripcion = "Servicio de desarrollo", ValorTotal = 500000m, Moneda = "COP",
+        PersonaId = personaId,
+        TipoCobro = TipoCobro.Individual,
+        Descripcion = "Servicio de desarrollo",
+        ValorTotal = 500000m,
+        Moneda = "COP",
         FechaVencimiento = new DateOnly(2027, 1, 31)
     };
     private void ClienteActivo(Guid id, TipoPersona tipo = TipoPersona.Natural, bool activo = true) =>
         _clientes.Setup(c => c.GetPersonaAsync(id)).ReturnsAsync(new PersonaSummaryDto
-        { Id = id, TipoPersona = tipo, Activo = activo, NombreDisplay = "Cliente Demo" });
+        {
+            Id = id,
+            TipoPersona = tipo,
+            Activo = activo,
+            NombreDisplay = "Cliente Demo"
+        });
 
     [Theory]
     [InlineData("0")]
@@ -37,7 +46,8 @@ public class CobroServiceTests
     [InlineData("10.999")]
     public async Task CrearCobro_MontoInvalido_Rechaza(string valor)
     {
-        var dto = CobroValido(Guid.NewGuid()); dto.ValorTotal = decimal.Parse(valor, CultureInfo.InvariantCulture);
+        var dto = CobroValido(Guid.NewGuid());
+        dto.ValorTotal = decimal.Parse(valor, CultureInfo.InvariantCulture);
         await Assert.ThrowsAsync<BusinessException>(() => SUT().CreateAsync(dto, _usuario, Guid.NewGuid().ToString()));
         _clientes.Verify(c => c.GetPersonaAsync(It.IsAny<Guid>()), Times.Never);
     }
@@ -52,7 +62,8 @@ public class CobroServiceTests
     [Fact]
     public async Task CrearCobro_ClienteInactivo_Rechaza()
     {
-        var clienteId = Guid.NewGuid(); ClienteActivo(clienteId, activo: false);
+        var clienteId = Guid.NewGuid();
+        ClienteActivo(clienteId, activo: false);
         await Assert.ThrowsAsync<BusinessException>(() => SUT().CreateAsync(
             CobroValido(clienteId), _usuario, Guid.NewGuid().ToString()));
         _cobros.Verify(c => c.AddAsync(It.IsAny<Cobro>()), Times.Never);
@@ -61,7 +72,8 @@ public class CobroServiceTests
     [Fact]
     public async Task CrearCobro_TipoDistintoAlCliente_Rechaza()
     {
-        var clienteId = Guid.NewGuid(); ClienteActivo(clienteId, TipoPersona.Juridica);
+        var clienteId = Guid.NewGuid();
+        ClienteActivo(clienteId, TipoPersona.Juridica);
         await Assert.ThrowsAsync<BusinessException>(() => SUT().CreateAsync(
             CobroValido(clienteId), _usuario, Guid.NewGuid().ToString()));
     }
@@ -69,7 +81,8 @@ public class CobroServiceTests
     [Fact]
     public async Task CrearCobro_Valido_IniciaPendienteConSaldoIgualAlValor()
     {
-        var id = Guid.NewGuid(); ClienteActivo(id);
+        var id = Guid.NewGuid();
+        ClienteActivo(id);
         var respuesta = await SUT().CreateAsync(CobroValido(id), _usuario, Guid.NewGuid().ToString());
         Assert.Equal(500000m, respuesta.SaldoPendiente);
         Assert.Equal(EstadoCobro.Pendiente, respuesta.Estado);
@@ -81,17 +94,29 @@ public class CobroServiceTests
     [Fact]
     public async Task CrearCobro_MismaClaveYMismoContenido_DevuelveExistenteSinGuardar()
     {
-        var id = Guid.NewGuid(); var dto = CobroValido(id);
+        var id = Guid.NewGuid();
+        var dto = CobroValido(id);
         var clave = Guid.NewGuid().ToString();
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(dto))));
         var existente = new Cobro
         {
-            Id = Guid.NewGuid(), PersonaId = id, UsuarioId = _usuario,
-            ValorTotal = 500000m, SaldoPendiente = 500000m, Estado = EstadoCobro.Pendiente
+            Id = Guid.NewGuid(),
+            PersonaId = id,
+            UsuarioId = _usuario,
+            ValorTotal = 500000m,
+            SaldoPendiente = 500000m,
+            Estado = EstadoCobro.Pendiente
         };
         _idempotencia.Setup(x => x.GetAsync(_usuario, clave))
-            .ReturnsAsync(new IdempotencyRecord { RequestHash = hash, Cobro = existente });
-        var respuesta = await SUT().CreateAsync(dto, _usuario, clave);
+            .ReturnsAsync(new IdempotencyRecord
+            {
+                RequestHash = hash,
+                Cobro = existente
+            });
+        var gate = new Mock<IModuleAdmission>(MockBehavior.Strict);
+        var respuesta = await new CobroService(_cobros.Object, _idempotencia.Object, _clientes.Object, gate.Object)
+            .CreateAsync(dto, _usuario, clave);
+        gate.VerifyNoOtherCalls();
         Assert.Equal(existente.Id, respuesta.Id);
         _clientes.Verify(x => x.GetPersonaAsync(It.IsAny<Guid>()), Times.Never);
         _cobros.Verify(x => x.AddAsync(It.IsAny<Cobro>()), Times.Never);
@@ -100,9 +125,14 @@ public class CobroServiceTests
     [Fact]
     public async Task CrearCobro_ReutilizarClaveConOtroContenido_GeneraConflicto()
     {
-        var id = Guid.NewGuid(); var clave = Guid.NewGuid().ToString();
+        var id = Guid.NewGuid();
+        var clave = Guid.NewGuid().ToString();
         _idempotencia.Setup(x => x.GetAsync(_usuario, clave))
-            .ReturnsAsync(new IdempotencyRecord { RequestHash = "OTRO_HASH", Cobro = new Cobro() });
+            .ReturnsAsync(new IdempotencyRecord
+            {
+                RequestHash = "OTRO_HASH",
+                Cobro = new Cobro()
+            });
         await Assert.ThrowsAsync<ConflictException>(() => SUT().CreateAsync(CobroValido(id), _usuario, clave));
     }
 
@@ -131,7 +161,11 @@ public class CobroServiceTests
         var id = Guid.NewGuid();
         _cobros.Setup(x => x.GetByIdAsync(id, _usuario)).ReturnsAsync((Cobro?)null);
         await Assert.ThrowsAsync<NotFoundException>(() => SUT().UpdateAsync(id,
-            new UpdateCobroDto { Descripcion = "Prueba", FechaVencimiento = new DateOnly(2027, 1, 31) },
+            new UpdateCobroDto
+            {
+                Descripcion = "Prueba",
+                FechaVencimiento = new DateOnly(2027, 1, 31)
+            },
             _usuario));
         _cobros.Verify(x => x.TryUpdatePendienteAsync(It.IsAny<Guid>(), It.IsAny<Guid>(),
             It.IsAny<string>(), It.IsAny<DateOnly>(), It.IsAny<DateTimeOffset>()), Times.Never);
@@ -142,9 +176,29 @@ public class CobroServiceTests
     {
         var id = Guid.NewGuid();
         _cobros.Setup(x => x.GetByIdAsync(id, _usuario)).ReturnsAsync(new Cobro
-        { Id = id, UsuarioId = _usuario, Estado = EstadoCobro.Parcial });
+        {
+            Id = id,
+            UsuarioId = _usuario,
+            Estado = EstadoCobro.Parcial
+        });
         await Assert.ThrowsAsync<ConflictException>(() => SUT().UpdateAsync(id,
-            new UpdateCobroDto { Descripcion = "Cambio", FechaVencimiento = new DateOnly(2027, 1, 31) }, _usuario));
+            new UpdateCobroDto
+            {
+                Descripcion = "Cambio",
+                FechaVencimiento = new DateOnly(2027, 1, 31)
+            }, _usuario));
         _cobros.Verify(x => x.SaveChangesAsync(), Times.Never);
+    }
+
+    [Fact]
+    public async Task NuevasAltasPausadas_NoCreaCobroNiConsultaCliente()
+    {
+        var gate = new Mock<IModuleAdmission>();
+        gate.Setup(x => x.RequireNewOperationAsync(BusinessModules.Cobros)).ThrowsAsync(new ConflictException("Pausado"));
+        var service = new CobroService(_cobros.Object, _idempotencia.Object, _clientes.Object, gate.Object);
+        await Assert.ThrowsAsync<ConflictException>(() => service.CreateAsync(CobroValido(Guid.NewGuid()), _usuario, Guid.NewGuid().ToString()));
+        _clientes.Verify(x => x.GetPersonaAsync(It.IsAny<Guid>()), Times.Never);
+        _cobros.Verify(x => x.SaveChangesAsync(), Times.Never);
+        _idempotencia.Verify(x => x.AddAsync(It.IsAny<IdempotencyRecord>()), Times.Never);
     }
 }

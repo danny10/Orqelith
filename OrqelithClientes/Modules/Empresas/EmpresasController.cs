@@ -25,7 +25,10 @@ public sealed class EmpresasController : ControllerBase
     public async Task<ActionResult<ApiResponseDto<EmpresaResponseDto>>> Create([FromBody] CrearEmpresaDto dto)
     {
         var empresa = await _service.CreateAsync(dto, User.RequiredUserId());
-        return CreatedAtAction(nameof(GetById), new { id = empresa.Id },
+        return CreatedAtAction(nameof(GetById), new
+        {
+            id = empresa.Id
+        },
             ApiResponseDto<EmpresaResponseDto>.Ok(empresa, "Empresa creada"));
     }
 

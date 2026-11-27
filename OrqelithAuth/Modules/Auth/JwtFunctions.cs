@@ -37,13 +37,26 @@ public sealed class JwtFunctions
         {
             claims.Add(new Claim(PasswordChangeRestriction.Claim, "true"));
             // Defense in depth: callers cannot issue business claims for a restricted account.
-            roles = Array.Empty<string>(); permissions = Array.Empty<string>(); organizacionId = null;
+            roles = Array.Empty<string>();
+            permissions = Array.Empty<string>();
+            organizacionId = null;
         }
-        foreach (var role in roles) claims.Add(new Claim(ClaimTypes.Role, role));
-        if (contextId.HasValue) claims.Add(new Claim("ctx", contextId.Value.ToString("D")));
-        if (organizacionId.HasValue) claims.Add(new Claim("org_id", organizacionId.Value.ToString("D")));
+        // Personal admission never confers organization authority, even if a caller supplies it accidentally.
+        if (user.CuentaPersonal)
+        {
+            roles = Array.Empty<string>();
+            permissions = Array.Empty<string>();
+            organizacionId = null;
+        }
+        foreach (var role in roles)
+            claims.Add(new Claim(ClaimTypes.Role, role));
+        if (contextId.HasValue)
+            claims.Add(new Claim("ctx", contextId.Value.ToString("D")));
+        if (organizacionId.HasValue)
+            claims.Add(new Claim("org_id", organizacionId.Value.ToString("D")));
         if (permissions is not null)
-            foreach (var perm in permissions) claims.Add(new Claim(Permissions.ClaimType, perm));
+            foreach (var perm in permissions)
+                claims.Add(new Claim(Permissions.ClaimType, perm));
         if (mfaUtc.HasValue)
         {
             claims.Add(new Claim("amr", "mfa"));
@@ -67,7 +80,10 @@ public sealed class JwtFunctions
             var input = Encoding.UTF8.GetBytes($"{originalHash}\n{attempt.Handle}\n{attempt.Nonce}\n{attempt.Proof}");
             return Convert.ToBase64String(HMACSHA512.HashData(key, input));
         }
-        finally { CryptographicOperations.ZeroMemory(key); }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(key);
+        }
     }
 
     public static string NewRefreshToken() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(64));

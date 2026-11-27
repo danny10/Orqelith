@@ -18,7 +18,10 @@ public interface ITenantChangePublisher
 
 public sealed class RealtimeServiceSettings
 {
-    public string Service { get; }
+    public string Service
+    {
+        get;
+    }
     public RealtimeServiceSettings(string service) => Service = service;
     public bool CanListen(ClaimsPrincipal user) => Service == "Clientes"
         ? user.HasPermission(Permissions.ClientesRead)
@@ -45,12 +48,18 @@ internal sealed class TenantChangePublisher : ITenantChangePublisher
     private readonly ILogger<TenantChangePublisher> _logger;
     public TenantChangePublisher(TenantConnectionRegistry registry, IHubContext<TenantChangesHub> hub,
         TenantSessionValidator validator, ILogger<TenantChangePublisher> logger)
-    { _registry = registry; _hub = hub; _validator = validator; _logger = logger; }
+    {
+        _registry = registry;
+        _hub = hub;
+        _validator = validator;
+        _logger = logger;
+    }
 
     public async Task PublishAsync(Guid orgId, string resource, string action, Guid id, CancellationToken ct)
     {
         var permission = RealtimeServiceSettings.PermissionFor(resource);
-        if (orgId == Guid.Empty || id == Guid.Empty || permission is null) return;
+        if (orgId == Guid.Empty || id == Guid.Empty || permission is null)
+            return;
         var message = new TenantChangeMessage(resource + ".changed", id, action, DateTimeOffset.UtcNow);
         foreach (var subscriber in _registry.ForOrganization(orgId))
         {

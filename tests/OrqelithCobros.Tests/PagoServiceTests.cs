@@ -18,7 +18,10 @@ public class PagoServiceTests
     private readonly Guid _usuarioId = Guid.NewGuid();
     private static RegistrarPagoDto Pago(decimal monto = 200000m) => new()
     {
-        Monto = monto, MetodoPago = " transferEncia ", Referencia = " banco ", Observacion = " prueba "
+        Monto = monto,
+        MetodoPago = " transferEncia ",
+        Referencia = " banco ",
+        Observacion = " prueba "
     };
 
     [Theory]
@@ -45,7 +48,8 @@ public class PagoServiceTests
         _repositorio.Setup(x => x.RegistrarAsync(It.IsAny<Pago>(), false, _usuarioId))
             .ReturnsAsync((Pago p, bool esPagoTotal, Guid usuario) =>
             {
-                p.SaldoAnterior = 500000m; p.SaldoPosterior = 300000m;
+                p.SaldoAnterior = 500000m;
+                p.SaldoPosterior = 300000m;
                 p.TipoMovimiento = TipoMovimientoPago.Abono;
                 return p;
             });
@@ -62,7 +66,8 @@ public class PagoServiceTests
         _repositorio.Setup(x => x.RegistrarAsync(It.IsAny<Pago>(), true, _usuarioId))
             .ReturnsAsync((Pago p, bool esPagoTotal, Guid usuario) =>
             {
-                p.SaldoAnterior = 300000m; p.SaldoPosterior = 0;
+                p.SaldoAnterior = 300000m;
+                p.SaldoPosterior = 0;
                 p.TipoMovimiento = TipoMovimientoPago.PagoTotal;
                 return p;
             });
@@ -79,7 +84,8 @@ public class PagoServiceTests
         _repositorio.Setup(x => x.RegistrarAsync(It.IsAny<Pago>(), false, _usuarioId))
             .ReturnsAsync((Pago p, bool esPagoTotal, Guid usuario) =>
             {
-                p.SaldoAnterior = 500000m; p.SaldoPosterior = 300000m;
+                p.SaldoAnterior = 500000m;
+                p.SaldoPosterior = 300000m;
                 p.TipoMovimiento = TipoMovimientoPago.Abono;
                 _repositorio.Setup(x => x.GetPorIdempotenciaAsync(_usuarioId, clave)).ReturnsAsync(p);
                 return p;
@@ -110,7 +116,12 @@ public class PagoServiceTests
     public async Task ObtenerSaldo_CalculaTotalPagado()
     {
         _repositorio.Setup(x => x.ObtenerCobroAutorizadoAsync(_cobroId, _usuarioId))
-            .ReturnsAsync(new Cobro { Id = _cobroId, ValorTotal = 500000m, SaldoPendiente = 300000m });
+            .ReturnsAsync(new Cobro
+            {
+                Id = _cobroId,
+                ValorTotal = 500000m,
+                SaldoPendiente = 300000m
+            });
         var saldo = await SUT().ObtenerSaldoAsync(_cobroId, _usuarioId);
         Assert.Equal(200000m, saldo.TotalPagado);
         Assert.Equal(300000m, saldo.SaldoPendiente);

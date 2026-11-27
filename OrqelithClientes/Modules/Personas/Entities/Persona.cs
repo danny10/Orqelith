@@ -17,14 +17,23 @@ public sealed class Persona
     // NULL identifica registros antiguos pendientes de asignación, nunca son accesibles por API.
     // La propiedad siempre proviene del JWT; no se acepta en DTO ni cabeceras.
     [Column("PROPIETARIO_USUARIO_ID")]
-    public Guid? PropietarioUsuarioId { get; set; }
+    public Guid? PropietarioUsuarioId
+    {
+        get; set;
+    }
 
     // NULL en datos heredados: cuarentena hasta que un administrador confirme la organización.
     [Column("ORGANIZACION_ID")]
-    public Guid? OrganizacionId { get; set; }
+    public Guid? OrganizacionId
+    {
+        get; set;
+    }
 
     [Column("TIPO_PERSONA")]
-    public TipoPersona TipoPersona { get; set; }
+    public TipoPersona TipoPersona
+    {
+        get; set;
+    }
 
     [Required, MaxLength(15)]
     [Column("TIPO_DOCUMENTO")]
@@ -36,15 +45,24 @@ public sealed class Persona
 
     [MaxLength(120)]
     [Column("NOMBRES")]
-    public string? Nombres { get; set; }
+    public string? Nombres
+    {
+        get; set;
+    }
 
     [MaxLength(120)]
     [Column("APELLIDOS")]
-    public string? Apellidos { get; set; }
+    public string? Apellidos
+    {
+        get; set;
+    }
 
     [MaxLength(240)]
     [Column("RAZON_SOCIAL")]
-    public string? RazonSocial { get; set; }
+    public string? RazonSocial
+    {
+        get; set;
+    }
 
     [Required, MaxLength(256)]
     [Column("EMAIL")]
@@ -52,19 +70,31 @@ public sealed class Persona
 
     [MaxLength(30)]
     [Column("TELEFONO")]
-    public string? Telefono { get; set; }
+    public string? Telefono
+    {
+        get; set;
+    }
 
     [MaxLength(250)]
     [Column("DIRECCION")]
-    public string? Direccion { get; set; }
+    public string? Direccion
+    {
+        get; set;
+    }
 
     [MaxLength(100)]
     [Column("CIUDAD")]
-    public string? Ciudad { get; set; }
+    public string? Ciudad
+    {
+        get; set;
+    }
 
     [MaxLength(100)]
     [Column("DEPARTAMENTO")]
-    public string? Departamento { get; set; }
+    public string? Departamento
+    {
+        get; set;
+    }
 
     [Required, MaxLength(80)]
     [Column("PAIS")]
@@ -76,5 +106,8 @@ public sealed class Persona
     [Column("FECHA_CREACION_UTC")]
     public DateTimeOffset FechaCreacionUtc { get; set; } = DateTimeOffset.UtcNow;
     [Column("FECHA_ACTUALIZACION_UTC")]
-    public DateTimeOffset? FechaActualizacionUtc { get; set; }
+    public DateTimeOffset? FechaActualizacionUtc
+    {
+        get; set;
+    }
 }

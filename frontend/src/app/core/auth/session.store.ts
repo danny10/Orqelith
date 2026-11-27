@@ -8,7 +8,10 @@ const SHARED_KEY = 'orqelith.browser.pointer.v1';
 const ATTEMPT_PREFIX = 'orqelith.refresh.attempt.v1.';
 const SESSION_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const HANDLE_ID = /^[0-9a-f]{32}$/;
-interface BrowserPointer { handle: string; sid: string; }
+interface BrowserPointer {
+  handle: string;
+  sid: string;
+}
 const EXPIRY_MARGIN_MS = 30_000;
 
 @Injectable({ providedIn: 'root' })
@@ -20,7 +23,10 @@ export class SessionStore {
   private volatileAttempt: string | null = null;
   readonly tokens = this.current.asReadonly();
   readonly loggedIn = computed(() => this.current() !== null);
-  readonly passwordChangeRequired = computed(() => this.current()?.cambioContrasenaPendiente === true);
+  readonly passwordChangeRequired = computed(
+    () => this.current()?.cambioContrasenaPendiente === true,
+  );
+  readonly personalAccount = computed(() => this.current()?.cuentaPersonal === true);
   readonly email = computed(() => this.current()?.email ?? '');
   readonly roles = computed(() => this.current()?.roles ?? []);
   readonly contextId = computed(() => this.current()?.contextId ?? null);
@@ -37,17 +43,26 @@ export class SessionStore {
       // Migrate an existing tab without retaining any JWT or user information.
       const marker = sessionStorage.getItem(STORAGE_KEY);
       // The previous delivery stored the 32-character browser handle, not a token.
-      this.expectedSessionId = marker && SESSION_ID.test(marker) ? marker.toLowerCase() : this.adoptedSid;
+      this.expectedSessionId =
+        marker && SESSION_ID.test(marker) ? marker.toLowerCase() : this.adoptedSid;
       this.restorable = marker === this.handle || this.expectedSessionId !== null;
       sessionStorage.removeItem(LEGACY_KEY);
       if (!this.restorable) sessionStorage.removeItem(STORAGE_KEY);
       else if (this.adoptedSid) sessionStorage.setItem(STORAGE_KEY, this.adoptedSid);
-    } catch { /* Storage unavailable */ }
+    } catch {
+      /* Storage unavailable */
+    }
   }
 
-  get browserHandle(): string { return this.handle; }
-  get revision(): number { return this.version; }
-  get hasStoredSession(): boolean { return this.current() !== null || this.restorable; }
+  get browserHandle(): string {
+    return this.handle;
+  }
+  get revision(): number {
+    return this.version;
+  }
+  get hasStoredSession(): boolean {
+    return this.current() !== null || this.restorable;
+  }
 
   set(tokens: AuthTokens): void {
     // Defence in depth: never store a refresh credential, even if an older API returns one.
@@ -61,17 +76,25 @@ export class SessionStore {
     this.current.set(safe);
     this.restorable = true;
     this.expectedSessionId = this.sessionId?.toLowerCase() ?? null;
-    try { sessionStorage.setItem(STORAGE_KEY, this.expectedSessionId ?? this.handle); } catch { /* Storage unavailable */ }
+    try {
+      sessionStorage.setItem(STORAGE_KEY, this.expectedSessionId ?? this.handle);
+    } catch {
+      /* Storage unavailable */
+    }
   }
 
   // Called only while holding the browser lock. Store an operation identifier, never
   // an access/refresh credential or the independent HttpOnly proof. Shared across tabs.
-  private get refreshAttemptKey(): string { return `${ATTEMPT_PREFIX}${this.handle}.${this.expectedSessionId ?? 'legacy'}`; }
+  private get refreshAttemptKey(): string {
+    return `${ATTEMPT_PREFIX}${this.handle}.${this.expectedSessionId ?? 'legacy'}`;
+  }
 
   beginRefreshAttempt(): string {
     const key = this.refreshAttemptKey;
-    const make = () => Array.from(crypto.getRandomValues(new Uint8Array(16)),
-      n => n.toString(16).padStart(2, '0')).join('');
+    const make = () =>
+      Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) =>
+        n.toString(16).padStart(2, '0'),
+      ).join('');
     for (const kind of ['localStorage', 'sessionStorage'] as const) {
       try {
         const storage = globalThis[kind];
@@ -81,9 +104,11 @@ export class SessionStore {
         storage.setItem(key, nonce);
         this.volatileAttempt = nonce;
         return nonce;
-      } catch { /* storage unavailable; try the other storage */ }
+      } catch {
+        /* storage unavailable; try the other storage */
+      }
     }
-    return this.volatileAttempt ??= make();
+    return (this.volatileAttempt ??= make());
   }
 
   completeRefreshAttempt(nonce: string): void {
@@ -93,7 +118,9 @@ export class SessionStore {
       try {
         const storage = globalThis[kind];
         if (storage.getItem(key) === nonce) storage.removeItem(key);
-      } catch { /* storage unavailable */ }
+      } catch {
+        /* storage unavailable */
+      }
     }
   }
 
@@ -101,7 +128,11 @@ export class SessionStore {
   publishBrowserPointer(): void {
     const sid = this.expectedSessionId;
     if (!sid || !SESSION_ID.test(sid)) return;
-    try { localStorage.setItem(SHARED_KEY, JSON.stringify({ handle: this.handle, sid })); } catch { /* unavailable */ }
+    try {
+      localStorage.setItem(SHARED_KEY, JSON.stringify({ handle: this.handle, sid }));
+    } catch {
+      /* unavailable */
+    }
   }
 
   private readPointer(): BrowserPointer | null {
@@ -109,30 +140,52 @@ export class SessionStore {
       const raw = localStorage.getItem(SHARED_KEY);
       if (!raw) return null;
       const pointer: unknown = JSON.parse(raw);
-      if (typeof pointer === 'object' && pointer !== null && 'handle' in pointer && 'sid' in pointer &&
-          typeof pointer.handle === 'string' && HANDLE_ID.test(pointer.handle) &&
-          typeof pointer.sid === 'string' && SESSION_ID.test(pointer.sid)) return {handle:pointer.handle,sid:pointer.sid.toLowerCase()};
-    } catch { /* unavailable or invalid */ }
+      if (
+        typeof pointer === 'object' &&
+        pointer !== null &&
+        'handle' in pointer &&
+        'sid' in pointer &&
+        typeof pointer.handle === 'string' &&
+        HANDLE_ID.test(pointer.handle) &&
+        typeof pointer.sid === 'string' &&
+        SESSION_ID.test(pointer.sid)
+      )
+        return { handle: pointer.handle, sid: pointer.sid.toLowerCase() };
+    } catch {
+      /* unavailable or invalid */
+    }
     return null;
   }
 
   setOrganization(id: string, name: string, role: string): void {
-    this.organizationId.set(id); this.organizationName.set(name); this.organizationRole.set(role);
-
+    this.organizationId.set(id);
+    this.organizationName.set(name);
+    this.organizationRole.set(role);
   }
 
   clear(): void {
     this.version++;
     const pointer = this.readPointer();
     if (pointer?.handle === this.handle && pointer.sid === this.expectedSessionId) {
-      try { localStorage.removeItem(SHARED_KEY); } catch { /* unavailable */ }
+      try {
+        localStorage.removeItem(SHARED_KEY);
+      } catch {
+        /* unavailable */
+      }
     }
     this.current.set(null);
     this.restorable = false;
     this.expectedSessionId = null;
     this.contextChanging.set(false);
-    this.organizationId.set(null); this.organizationName.set(null); this.organizationRole.set(null);
-    try { sessionStorage.removeItem(STORAGE_KEY); sessionStorage.removeItem(LEGACY_KEY); } catch { /* Storage unavailable */ }
+    this.organizationId.set(null);
+    this.organizationName.set(null);
+    this.organizationRole.set(null);
+    try {
+      sessionStorage.removeItem(STORAGE_KEY);
+      sessionStorage.removeItem(LEGACY_KEY);
+    } catch {
+      /* Storage unavailable */
+    }
   }
 
   /** Used for display only; server-side authorization never trusts decoded claims. */
@@ -143,8 +196,10 @@ export class SessionStore {
   matchesSession(tokens: AuthTokens): boolean {
     const current = this.current();
     const incoming = this.readSessionId(tokens.accessToken)?.toLowerCase() ?? null;
-    return (!this.expectedSessionId || incoming === this.expectedSessionId) &&
-      (!current || current.userId === tokens.userId);
+    return (
+      (!this.expectedSessionId || incoming === this.expectedSessionId) &&
+      (!current || current.userId === tokens.userId)
+    );
   }
 
   private readSessionId(token: string | null): string | null {
@@ -153,18 +208,32 @@ export class SessionStore {
       const payload = token.split('.')[1];
       if (!payload) return null;
       const normalized = payload.replace(/-/g, '+').replace(/_/g, '/');
-      const decoded: unknown = JSON.parse(atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, '=')));
-      if (typeof decoded === 'object' && decoded !== null && 'sid' in decoded && typeof decoded.sid === 'string') return decoded.sid;
-    } catch { /* Unrecognized JWT format */ }
+      const decoded: unknown = JSON.parse(
+        atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, '=')),
+      );
+      if (
+        typeof decoded === 'object' &&
+        decoded !== null &&
+        'sid' in decoded &&
+        typeof decoded.sid === 'string'
+      )
+        return decoded.sid;
+    } catch {
+      /* Unrecognized JWT format */
+    }
     return null;
   }
 
-  get accessToken(): string | null { return this.current()?.accessToken ?? null; }
+  get accessToken(): string | null {
+    return this.current()?.accessToken ?? null;
+  }
   get hasUsableAccessToken(): boolean {
     const tokens = this.current();
     return tokens !== null && this.isTokenUsable(tokens);
   }
-  isNearExpiry(): boolean { return !this.hasUsableAccessToken; }
+  isNearExpiry(): boolean {
+    return !this.hasUsableAccessToken;
+  }
   private isTokenUsable(tokens: AuthTokens): boolean {
     const expiry = Date.parse(tokens.accessTokenExpiresAtUtc);
     return Number.isFinite(expiry) && expiry > Date.now() + EXPIRY_MARGIN_MS;
@@ -181,9 +250,17 @@ export class SessionStore {
         this.adoptedSid = pointer.sid;
         return pointer.handle;
       }
-    } catch { /* Storage unavailable */ }
-    const handle = Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, '0')).join('');
-    try { sessionStorage.setItem(HANDLE_KEY, handle); } catch { /* Storage unavailable */ }
+    } catch {
+      /* Storage unavailable */
+    }
+    const handle = Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) =>
+      n.toString(16).padStart(2, '0'),
+    ).join('');
+    try {
+      sessionStorage.setItem(HANDLE_KEY, handle);
+    } catch {
+      /* Storage unavailable */
+    }
     return handle;
   }
 }

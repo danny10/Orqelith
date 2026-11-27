@@ -63,7 +63,12 @@ public sealed class RefreshTokenRepository : IRefreshTokenRepository
                     r.UltimaActividadUtc.HasValue && r.UltimaActividadUtc <= now && r.UltimaActividadUtc > now - IdleLimit &&
                     (r.Usuario.LockoutEnd == null || r.Usuario.LockoutEnd <= now))
                 .ExecuteUpdateAsync(x => x.SetProperty(r => r.RevocadoUtc, (DateTimeOffset?)now));
-            if (affected != 1) { if (tx != null) await tx.RollbackAsync(); return false; }
+            if (affected != 1)
+            {
+                if (tx != null)
+                    await tx.RollbackAsync();
+                return false;
+            }
             var original = await _db.RefreshTokens.AsNoTracking().SingleAsync(r => r.Id == tokenId);
             // El token original ya se marco revocado por esta transaccion; el WHERE anterior valido su vigencia.
             replacement.UsuarioId = original.UsuarioId;
@@ -78,10 +83,16 @@ public sealed class RefreshTokenRepository : IRefreshTokenRepository
             replacement.ExpiraUtc = original.InicioSesionUtc!.Value.Add(AbsoluteLimit);
             await _db.RefreshTokens.AddAsync(replacement);
             await _db.SaveChangesAsync();
-            if (tx != null) await tx.CommitAsync();
+            if (tx != null)
+                await tx.CommitAsync();
             return true;
         }
-        catch { if (tx != null) await tx.RollbackAsync(); throw; }
+        catch
+        {
+            if (tx != null)
+                await tx.RollbackAsync();
+            throw;
+        }
     }
 
     public Task<bool> IsSessionActiveAsync(Guid usuarioId, Guid sesionId)
@@ -103,7 +114,12 @@ public sealed class RefreshTokenRepository : IRefreshTokenRepository
                 r.InicioSesionUtc > now - AbsoluteLimit && r.UltimaActividadUtc.HasValue &&
                 r.UltimaActividadUtc <= now && r.UltimaActividadUtc > now - IdleLimit)
             .OrderByDescending(r => r.FechaCreacionUtc).Take(200)
-            .Select(r => new { r.SesionId, r.FechaCreacionUtc, r.ExpiraUtc }).ToListAsync();
+            .Select(r => new
+            {
+                r.SesionId,
+                r.FechaCreacionUtc,
+                r.ExpiraUtc
+            }).ToListAsync();
         return active.Where(r => r.SesionId.HasValue)
             .Select(r => new SesionDto(r.SesionId!.Value, r.FechaCreacionUtc, r.ExpiraUtc)).ToArray();
     }

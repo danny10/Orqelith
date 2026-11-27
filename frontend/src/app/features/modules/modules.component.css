@@ -1,0 +1,95 @@
+.modules-page {
+  display: grid;
+  gap: 1rem;
+}
+.module-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 1rem;
+  align-items: stretch;
+}
+.module-card {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--panel-shadow);
+  border-radius: 12px;
+}
+/* The catalog state controls presentation only; permissions and admissions remain independent. */
+.module-card .module-card-header {
+  background: var(--border);
+  color: var(--text);
+  border-radius: 11px 11px 0 0;
+  padding-bottom: 0.75rem;
+}
+.module-card .module-card-header.module-card-header-available {
+  background: var(--header-background);
+  color: var(--header-text);
+}
+.module-card .module-card-header mat-card-title {
+  color: inherit;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.module-card .module-card-header mat-card-subtitle {
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+.module-card mat-card-content {
+  padding-top: 0.75rem;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.module-note,
+.dependencies {
+  color: var(--muted);
+}
+.module-note,
+.module-description,
+.dependencies {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.module-access {
+  font-size: 14px;
+  color: var(--text);
+}
+.module-actions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.module-actions li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+.module-actions li:last-child {
+  border-bottom: 0;
+}
+.module-actions .allowed {
+  color: var(--success-text);
+}
+.module-actions .paused {
+  color: var(--warning-text);
+}
+.dependencies {
+  font-size: 12px;
+  margin-top: auto;
+}
+.module-card mat-card-actions {
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+}

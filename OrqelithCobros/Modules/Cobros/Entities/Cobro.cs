@@ -15,11 +15,20 @@ public sealed class Cobro
     [Column("COBRO_ID")]
     public Guid Id { get; set; } = Guid.NewGuid();
     [Column("ORGANIZACION_ID")]
-    public Guid? OrganizacionId { get; set; }
+    public Guid? OrganizacionId
+    {
+        get; set;
+    }
     [Column("PERSONA_ID")]
-    public Guid PersonaId { get; set; }
+    public Guid PersonaId
+    {
+        get; set;
+    }
     [Column("USUARIO_ID")]
-    public Guid UsuarioId { get; set; }
+    public Guid UsuarioId
+    {
+        get; set;
+    }
 
     [Required, MaxLength(240)]
     [Column("NOMBRE_CLIENTE")]
@@ -27,7 +36,10 @@ public sealed class Cobro
 
 
     [Column("TIPO_COBRO")]
-    public TipoCobro TipoCobro { get; set; }
+    public TipoCobro TipoCobro
+    {
+        get; set;
+    }
 
     [Required, MaxLength(500)]
     [Column("DESCRIPCION")]
@@ -35,11 +47,17 @@ public sealed class Cobro
 
     [Precision(18, 2)]
     [Column("VALOR_TOTAL")]
-    public decimal ValorTotal { get; set; }
+    public decimal ValorTotal
+    {
+        get; set;
+    }
 
     [Precision(18, 2)]
     [Column("SALDO_PENDIENTE")]
-    public decimal SaldoPendiente { get; set; }
+    public decimal SaldoPendiente
+    {
+        get; set;
+    }
 
     [Required, MaxLength(3)]
     [Column("MONEDA")]
@@ -49,9 +67,15 @@ public sealed class Cobro
     [Column("ESTADO")]
     public EstadoCobro Estado { get; set; } = EstadoCobro.Pendiente;
     [Column("FECHA_VENCIMIENTO")]
-    public DateOnly FechaVencimiento { get; set; }
+    public DateOnly FechaVencimiento
+    {
+        get; set;
+    }
     [Column("FECHA_CREACION_UTC")]
     public DateTimeOffset FechaCreacionUtc { get; set; } = DateTimeOffset.UtcNow;
     [Column("FECHA_ACTUALIZACION_UTC")]
-    public DateTimeOffset? FechaActualizacionUtc { get; set; }
+    public DateTimeOffset? FechaActualizacionUtc
+    {
+        get; set;
+    }
 }

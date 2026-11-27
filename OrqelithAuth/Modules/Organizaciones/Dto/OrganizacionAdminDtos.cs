@@ -9,46 +9,139 @@ namespace OrqelithAuth.Modules.Organizaciones.Dto;
 public sealed class DatosOrganizacionDto
 {
     [Required, StringLength(180)] public string Nombre { get; set; } = "";
-    [StringLength(250)] public string? RazonSocial { get; set; }
-    [StringLength(180)] public string? NombreComercial { get; set; }
-    [StringLength(20)] public string? TipoIdentificacion { get; set; }
-    [StringLength(50)] public string? NumeroIdentificacion { get; set; }
-    [EmailAddress, StringLength(256)] public string? CorreoCorporativo { get; set; }
-    [StringLength(30)] public string? Telefono { get; set; }
-    [StringLength(500)] public string? SitioWeb { get; set; }
-    [StringLength(2)] public string? Pais { get; set; }
-    [StringLength(100)] public string? Departamento { get; set; }
-    [StringLength(100)] public string? Ciudad { get; set; }
-    [StringLength(250)] public string? Direccion { get; set; }
-    [StringLength(20)] public string? CodigoPostal { get; set; }
-    [StringLength(180)] public string? RepresentanteLegal { get; set; }
-    [StringLength(500)] public string? LogotipoUrl { get; set; }
-    [StringLength(3)] public string? Moneda { get; set; }
-    [StringLength(100)] public string? ZonaHoraria { get; set; }
-    [StringLength(10)] public string? Idioma { get; set; }
+    [StringLength(250)]
+    public string? RazonSocial
+    {
+        get; set;
+    }
+    [StringLength(180)]
+    public string? NombreComercial
+    {
+        get; set;
+    }
+    [StringLength(20)]
+    public string? TipoIdentificacion
+    {
+        get; set;
+    }
+    [StringLength(50)]
+    public string? NumeroIdentificacion
+    {
+        get; set;
+    }
+    [EmailAddress, StringLength(256)]
+    public string? CorreoCorporativo
+    {
+        get; set;
+    }
+    [StringLength(30)]
+    public string? Telefono
+    {
+        get; set;
+    }
+    [StringLength(500)]
+    public string? SitioWeb
+    {
+        get; set;
+    }
+    [StringLength(2)]
+    public string? Pais
+    {
+        get; set;
+    }
+    [StringLength(100)]
+    public string? Departamento
+    {
+        get; set;
+    }
+    [StringLength(100)]
+    public string? Ciudad
+    {
+        get; set;
+    }
+    [StringLength(250)]
+    public string? Direccion
+    {
+        get; set;
+    }
+    [StringLength(20)]
+    public string? CodigoPostal
+    {
+        get; set;
+    }
+    [StringLength(180)]
+    public string? RepresentanteLegal
+    {
+        get; set;
+    }
+    [StringLength(500)]
+    public string? LogotipoUrl
+    {
+        get; set;
+    }
+    [StringLength(3)]
+    public string? Moneda
+    {
+        get; set;
+    }
+    [StringLength(100)]
+    public string? ZonaHoraria
+    {
+        get; set;
+    }
+    [StringLength(10)]
+    public string? Idioma
+    {
+        get; set;
+    }
 }
 [System.Text.Json.Serialization.JsonUnmappedMemberHandlingAttribute(System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow)]
 public sealed class AltaUsuarioOrganizacionDto : IValidatableObject
 {
     [Required, EmailAddress, StringLength(256)] public string Email { get; set; } = "";
-    [StringLength(180)] public string? NombreCompleto { get; set; }
+    [StringLength(180)]
+    public string? NombreCompleto
+    {
+        get; set;
+    }
     // Usuario nuevo: contraseña elegida por el administrador o invitación sin contraseña.
-    [StringLength(128, MinimumLength = 12)] public string? Password { get; set; }
-    public DatosPersonalesDto? DatosPersonales { get; set; }
-    [StringLength(128)] public string? ConfirmarPassword { get; set; }
-    public bool VincularExistente { get; set; }
+    [StringLength(128, MinimumLength = 12)]
+    public string? Password
+    {
+        get; set;
+    }
+    public DatosPersonalesDto? DatosPersonales
+    {
+        get; set;
+    }
+    [StringLength(128)]
+    public string? ConfirmarPassword
+    {
+        get; set;
+    }
+    public bool VincularExistente
+    {
+        get; set;
+    }
     public bool EnviarInvitacion { get; set; } = true;
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
         if (VincularExistente && (NombreCompleto is not null || Password is not null || ConfirmarPassword is not null || DatosPersonales is not null || EnviarInvitacion))
             yield return new ValidationResult("Para vincular una cuenta existente solo se admite su correo, sin nombre, contraseña ni invitación.",
-                new[] { nameof(NombreCompleto), nameof(Password), nameof(EnviarInvitacion) });
+                new[] {
+nameof(NombreCompleto),
+nameof(Password),
+nameof(EnviarInvitacion)
+});
         if (!VincularExistente)
         {
-            if (DatosPersonales is null) yield return new ValidationResult("Completa los datos personales.", [nameof(DatosPersonales)]);
-            if (Password is null && !EnviarInvitacion) yield return new ValidationResult("La contraseña es obligatoria sin invitación.", [nameof(Password)]);
-            if (!string.Equals(Password, ConfirmarPassword, StringComparison.Ordinal)) yield return new ValidationResult("Las contraseñas no coinciden.", [nameof(ConfirmarPassword)]);
+            if (DatosPersonales is null)
+                yield return new ValidationResult("Completa los datos personales.", [nameof(DatosPersonales)]);
+            if (Password is null && !EnviarInvitacion)
+                yield return new ValidationResult("La contraseña es obligatoria sin invitación.", [nameof(Password)]);
+            if (!string.Equals(Password, ConfirmarPassword, StringComparison.Ordinal))
+                yield return new ValidationResult("Las contraseñas no coinciden.", [nameof(ConfirmarPassword)]);
         }
     }
 }
@@ -65,9 +158,18 @@ public sealed record AltaMiembroDto([param: Required] AltaUsuarioOrganizacionDto
 public sealed record CambiarMiembroDto([param: Required] string Rol, string[]? Permisos, bool Activa);
 public sealed class MiembrosListRequestDto : ListRequestDto
 {
-    public string? Busqueda { get; set; }
-    public string? Rol { get; set; }
-    public bool? Activa { get; set; }
+    public string? Busqueda
+    {
+        get; set;
+    }
+    public string? Rol
+    {
+        get; set;
+    }
+    public bool? Activa
+    {
+        get; set;
+    }
 }
 public sealed record OrganizacionItem(Guid Id, string Nombre, bool Activa, string? RazonSocial,
     string? NumeroIdentificacion, string? CorreoCorporativo, string? Ciudad, string? Pais,

@@ -53,15 +53,23 @@ public sealed class ClientesDbContext : DbContext
         foreach (var entry in ChangeTracker.Entries().ToArray())
         {
             if (entry.Entity is Persona persona && (entry.State == EntityState.Added || entry.State == EntityState.Modified))
-                AuditoriaOperaciones.Add(new AuditRecord {
-                    OrganizacionId = _tenant.RequireOrganization(), ActorId = _tenant.ActorId,
-                    TipoRegistro = "PERSONA", RegistroId = persona.Id,
-                    Operacion = entry.State == EntityState.Added ? "CREAR" : "ACTUALIZAR" });
+                AuditoriaOperaciones.Add(new AuditRecord
+                {
+                    OrganizacionId = _tenant.RequireOrganization(),
+                    ActorId = _tenant.ActorId,
+                    TipoRegistro = "PERSONA",
+                    RegistroId = persona.Id,
+                    Operacion = entry.State == EntityState.Added ? "CREAR" : "ACTUALIZAR"
+                });
             if (entry.Entity is Empresa empresa && (entry.State == EntityState.Added || entry.State == EntityState.Modified))
-                AuditoriaOperaciones.Add(new AuditRecord {
-                    OrganizacionId = _tenant.RequireOrganization(), ActorId = _tenant.ActorId,
-                    TipoRegistro = "EMPRESA_CLIENTE", RegistroId = empresa.PersonaId,
-                    Operacion = entry.State == EntityState.Added ? "CREAR" : "ACTUALIZAR" });
+                AuditoriaOperaciones.Add(new AuditRecord
+                {
+                    OrganizacionId = _tenant.RequireOrganization(),
+                    ActorId = _tenant.ActorId,
+                    TipoRegistro = "EMPRESA_CLIENTE",
+                    RegistroId = empresa.PersonaId,
+                    Operacion = entry.State == EntityState.Added ? "CREAR" : "ACTUALIZAR"
+                });
         }
         return base.SaveChangesAsync(cancellationToken);
     }

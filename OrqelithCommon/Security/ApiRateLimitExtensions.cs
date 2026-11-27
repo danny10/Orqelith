@@ -24,14 +24,18 @@ public static class ApiRateLimitExtensions
         services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-            if (enabled) options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(http =>
+            if (enabled)
+                options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(http =>
             {
                 var ip = http.Connection.RemoteIpAddress;
-                if (ip?.IsIPv4MappedToIPv6 == true) ip = ip.MapToIPv4();
+                if (ip?.IsIPv4MappedToIPv6 == true)
+                    ip = ip.MapToIPv4();
                 return RateLimitPartition.GetFixedWindowLimiter(ip?.ToString() ?? "unknown", _ => new()
                 {
-                    PermitLimit = limit, Window = TimeSpan.FromSeconds(seconds),
-                    QueueLimit = 0, AutoReplenishment = true
+                    PermitLimit = limit,
+                    Window = TimeSpan.FromSeconds(seconds),
+                    QueueLimit = 0,
+                    AutoReplenishment = true
                 });
             });
             options.OnRejected = async (context, cancellationToken) =>
@@ -44,7 +48,9 @@ public static class ApiRateLimitExtensions
                 await Results.Problem(statusCode: 429, title: "Demasiadas solicitudes",
                     detail: "Demasiadas solicitudes. Intenta más tarde.",
                     extensions: new System.Collections.Generic.Dictionary<string, object?>
-                    { ["traceId"] = context.HttpContext.TraceIdentifier }).ExecuteAsync(context.HttpContext);
+                    {
+                        ["traceId"] = context.HttpContext.TraceIdentifier
+                    }).ExecuteAsync(context.HttpContext);
             };
         });
         return services;

@@ -21,7 +21,8 @@ public static class HttpsBoundaryExtensions
         IConfiguration config)
     {
         var environment = app.ApplicationServices.GetRequiredService<IHostEnvironment>();
-        if (environment.IsDevelopment()) return app;
+        if (environment.IsDevelopment())
+            return app;
         var configured = config.GetSection("ReverseProxy:TrustedProxies").Get<string[]>() ?? Array.Empty<string>();
         if (configured.Length > 0)
         {

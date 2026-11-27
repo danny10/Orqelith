@@ -13,7 +13,10 @@ public sealed class TenantChangesHub : Hub
     private readonly TenantConnectionRegistry _registry;
     private readonly RealtimeServiceSettings _settings;
     public TenantChangesHub(TenantConnectionRegistry registry, RealtimeServiceSettings settings)
-    { _registry = registry; _settings = settings; }
+    {
+        _registry = registry;
+        _settings = settings;
+    }
 
     // Read-only: helps diagnose exactly which logical session belongs to this WebSocket.
     // Returns only the caller's own session ID, never a JWT or another user's session.

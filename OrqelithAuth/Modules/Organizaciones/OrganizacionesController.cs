@@ -16,6 +16,7 @@ using OrqelithCommon.Security;
 using OrqelithCommon.Exceptions;
 using OrqelithCommon.Dto;
 namespace OrqelithAuth.Modules.Organizaciones.Controllers;
+
 public sealed record AsignarMembresiaDto([param: Required, EmailAddress] string Email,
     [param: Required] string Rol, string[]? Permisos);
 [ApiController]
@@ -26,7 +27,10 @@ public sealed class OrganizacionesController : ControllerBase
     private readonly AuthDbContext _db;
     private readonly OrganizacionesService _service;
     public OrganizacionesController(AuthDbContext db, OrganizacionesService service)
-    { _db = db; _service = service; }
+    {
+        _db = db;
+        _service = service;
+    }
     [HttpPost("mias")]
     public async Task<IActionResult> Mias([FromBody] MisOrganizacionesListRequestDto request)
     {
@@ -36,19 +40,32 @@ public sealed class OrganizacionesController : ControllerBase
         var userId = User.RequiredUserId();
         var query = _db.Membresias.AsNoTracking().Where(m =>
             m.UsuarioId == userId && m.Activa && m.Organizacion.Activa);
-        if (nombre is not null) query = query.Where(m => m.Organizacion.Nombre.Contains(nombre));
-        if (rol is not null) query = query.Where(m => m.Rol == rol);
+        if (nombre is not null)
+            query = query.Where(m => m.Organizacion.Nombre.Contains(nombre));
+        if (rol is not null)
+            query = query.Where(m => m.Rol == rol);
         var total = await query.CountAsync();
         var ordered = campo == "rol"
             ? (asc ? query.OrderBy(m => m.Rol) : query.OrderByDescending(m => m.Rol))
             : (asc ? query.OrderBy(m => m.Organizacion.Nombre) : query.OrderByDescending(m => m.Organizacion.Nombre));
         var items = await ordered.ThenBy(m => m.OrganizacionId)
             .Skip((request.Pagina - 1) * request.TamanoPagina).Take(request.TamanoPagina)
-            .Select(m => new { m.OrganizacionId, m.Organizacion.Nombre, m.Rol, m.Permisos })
+            .Select(m => new
+            {
+                m.OrganizacionId,
+                m.Organizacion.Nombre,
+                m.Rol,
+                m.Permisos
+            })
             .ToListAsync();
-        return Ok(new { pagina = request.Pagina, tamanoPagina = request.TamanoPagina,
-            totalRegistros = total, totalPaginas = total == 0 ? 0 : (total - 1) / request.TamanoPagina + 1,
-            registros = items });
+        return Ok(new
+        {
+            pagina = request.Pagina,
+            tamanoPagina = request.TamanoPagina,
+            totalRegistros = total,
+            totalPaginas = total == 0 ? 0 : (total - 1) / request.TamanoPagina + 1,
+            registros = items
+        });
     }
     [HttpPost("listar")]
     [Authorize(Policy = Permissions.OrganizacionesManage)]
@@ -65,7 +82,10 @@ public sealed class OrganizacionesController : ControllerBase
 
     [HttpGet("actual")]
     public async Task<IActionResult> Actual(CancellationToken ct) =>
-        Guid.TryParse(User.FindFirst("org_id")?.Value, out var org) ? Ok(await _service.Detail(org, User, ct)) : BadRequest(new { detail = "Selecciona una organización." });
+        Guid.TryParse(User.FindFirst("org_id")?.Value, out var org) ? Ok(await _service.Detail(org, User, ct)) : BadRequest(new
+        {
+            detail = "Selecciona una organización."
+        });
 
     [HttpPut("{orgId:guid}")]
     public async Task<IActionResult> Update(Guid orgId, ActualizarOrganizacionDto dto, CancellationToken ct) =>
@@ -97,7 +117,10 @@ public sealed class OrganizacionesController : ControllerBase
     [HttpPut("{orgId:guid}/usuarios/{usuarioId:guid}")]
     [Authorize(Policy = Permissions.UsuariosManage)]
     public async Task<IActionResult> ChangeMember(Guid orgId, Guid usuarioId, CambiarMiembroDto dto, CancellationToken ct)
-    { await _service.ChangeMember(orgId, usuarioId, dto, User, HttpContext.TraceIdentifier, ct); return NoContent(); }
+    {
+        await _service.ChangeMember(orgId, usuarioId, dto, User, HttpContext.TraceIdentifier, ct);
+        return NoContent();
+    }
 
     [HttpPost("{orgId:guid}/usuarios/{usuarioId:guid}/invitacion")]
     [Authorize(Policy = Permissions.UsuariosManage)]
@@ -136,18 +159,49 @@ public sealed class OrganizacionesController : ControllerBase
             (!request.DesdeUtc.HasValue || a.CreadaUtc >= request.DesdeUtc.Value) &&
             (!request.HastaUtc.HasValue || a.CreadaUtc <= request.HastaUtc.Value));
         var actorName = ListRules.Text(request.ActorNombre, 180);
-        if (actorName != null) query = query.Where(a => _db.Users.Any(u => u.Id == a.ActorId && (u.NombreCompleto.Contains(actorName) || (u.Email != null && u.Email.Contains(actorName)))));
-        if (accion is not null) query = query.Where(a => a.Accion.Contains(accion));
-        if (entidad is not null) query = query.Where(a => a.Entidad == entidad);
+        if (actorName != null)
+            query = query.Where(a => _db.Users.Any(u => u.Id == a.ActorId && (u.NombreCompleto.Contains(actorName) || (u.Email != null && u.Email.Contains(actorName)))));
+        if (accion is not null)
+            query = query.Where(a => a.Accion.Contains(accion));
+        if (entidad is not null)
+            query = query.Where(a => a.Entidad == entidad);
         var total = await query.CountAsync(ct);
         var ordered = campo == "accion"
             ? (asc ? query.OrderBy(a => a.Accion) : query.OrderByDescending(a => a.Accion))
             : (asc ? query.OrderBy(a => a.CreadaUtc) : query.OrderByDescending(a => a.CreadaUtc));
         var registros = await (asc ? ordered.ThenBy(a => a.Id) : ordered.ThenByDescending(a => a.Id))
             .Skip((request.Pagina - 1) * request.TamanoPagina).Take(request.TamanoPagina)
-            .Select(a => new { a.Id, a.ActorId, a.OrganizacionId, a.Accion, a.Referencia, a.CreadaUtc, a.Entidad, a.EntidadId, a.ValoresAnteriores, a.ValoresNuevos, a.CamposModificados, a.Motivo, a.TransactionId,
+            .Select(a => new
+            {
+                a.Id,
+                a.ActorId,
+                a.OrganizacionId,
+                a.Accion,
+                a.Referencia,
+                a.CreadaUtc,
+                a.Entidad,
+                a.EntidadId,
+                a.ValoresAnteriores,
+                a.ValoresNuevos,
+                a.CamposModificados,
+                a.Motivo,
+                a.TransactionId,
                 ActorNombre = _db.Users.Where(u => u.Id == a.ActorId).Select(u => u.NombreCompleto).FirstOrDefault(),
-                OrganizacionNombre = _db.Organizaciones.Where(o => o.Id == a.OrganizacionId).Select(o => o.Nombre).FirstOrDefault() }).ToListAsync(ct);
-        return Ok(new { pagina=request.Pagina, tamanoPagina=request.TamanoPagina, totalRegistros=total, totalPaginas=total==0?0:(total-1)/request.TamanoPagina+1, registros });
+                OrganizacionNombre = _db.Organizaciones.Where(o => o.Id == a.OrganizacionId).Select(o => o.Nombre).FirstOrDefault(),
+                EntidadNombre = a.Entidad == "Usuario" || a.Entidad == "Membresia" || a.Entidad == "CuentaPersonal" ? _db.Users.Where(u => u.Id.ToString() == a.EntidadId).Select(u => u.NombreCompleto).FirstOrDefault() :
+                    a.Entidad == "Organizacion" ? _db.Organizaciones.Where(o => o.Id == a.OrganizacionId).Select(o => o.Nombre).FirstOrDefault() :
+                    a.Entidad == "UnidadOrganizacional" ? _db.UnidadesOrganizacionales.Where(u => u.OrganizacionId == a.OrganizacionId && u.Id.ToString() == a.EntidadId).Select(u => u.Nombre).FirstOrDefault() :
+                    a.Entidad == "SolicitudFlujo" ? _db.SolicitudesFlujo.Where(u => u.OrganizacionId == a.OrganizacionId && u.Id.ToString() == a.EntidadId).Select(u => u.Titulo).FirstOrDefault() :
+                    a.Entidad == "ReglaFlujo" ? _db.ReglasFlujo.Where(u => u.OrganizacionId == a.OrganizacionId && u.Codigo == a.EntidadId).Select(u => u.Nombre).FirstOrDefault() :
+                    a.Entidad == "OrganizacionModulo" || a.Entidad == "AsignacionSucursal" ? a.Referencia : null
+            }).ToListAsync(ct);
+        return Ok(new
+        {
+            pagina = request.Pagina,
+            tamanoPagina = request.TamanoPagina,
+            totalRegistros = total,
+            totalPaginas = total == 0 ? 0 : (total - 1) / request.TamanoPagina + 1,
+            registros
+        });
     }
 }
