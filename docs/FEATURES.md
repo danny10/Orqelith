@@ -17,3 +17,10 @@
 | Operations | EF Core, health checks, Serilog, Development Swagger, xUnit, Vitest, configurable SMTP | Real email and production deployment not certified |
 
 The API is the source of truth. See [test evidence](TESTING.md).
+
+
+## Current references
+
+[Setup](SETUP.md) · [Project structure](PROJECT-STRUCTURE.md) · [Postman](POSTMAN.md) · [HTTP route inventory](API-ROUTES.md) · [Backup and recovery](BACKUP-RECOVERY.md).
+
+Real mail delivery pending; SMTP is not required. The setup and administrative activation guide supersede older instructions. PR #10 merged; new Postman review pending execution.

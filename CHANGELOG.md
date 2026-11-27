@@ -55,3 +55,12 @@
 - Return processed/skipped counts for user and membership batches; skip unchanged states without updates, false audit events or session revocation. Preserve authorization, transactional rollback, suspension semantics and duplicate-assignment conflicts.
 - Balance audit filters; clarify suspension values and missing profile location. No schema or dependency changes.
 - Pending target SDK, SQL, Angular and directed browser regression validation.
+
+
+## Documentation review — 2026-11-27 / Revisión documental
+
+- Phase 3 administrative closure: PR #10 merged (`400adab`), 368 cumulative tests, 49 focused regression tests (not additive), 30/30 original migrations, executed CI checks passed. / Fase 3 integrada; controles ejecutados aprobados.
+- Bilingual manual setup, configuration, Global bootstrap, structure, backup and Postman guides; static route matrix. / Guías bilingües, instalación manual, variables, Global, estructura, respaldos y Postman.
+- SMTP not required; administrative activation; consolidated collection with isolated-local confirmation. / SMTP no requerido; activación administrativa y colección consolidada.
+- Pending: clean Windows/SQL and Postman execution, manual 110–112 evidence, SQL restore test, skipped CodeQL and production controls. / Pendiente ejecución limpia, evidencia, restauración y producción.
+- No runtime source or schema changes in this review. / Sin cambios de código funcional ni esquema.

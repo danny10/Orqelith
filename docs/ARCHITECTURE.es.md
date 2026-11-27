@@ -1,4 +1,4 @@
-> **Corte vigente: 27/11/2026, validación local.** 260 pruebas xUnit no SQL y 104 Vitest aprobadas; publicación, auditoría final y CI remoto pendientes. [Evidencia y límites](TESTING.es.md).
+> **Corte: 27/11/2026, Fase 3 integrada en `main` mediante PR #10 (`400adab`).** 368 pruebas acumuladas y 49 regresiones focalizadas aprobadas; 30/30 migraciones del original. CI ejecutado aprobado; SQL/CodeQL omitidos. Revisión documental estática; instalación limpia y colección nueva pendientes de ejecución. [Evidencia](TESTING.es.md).
 
 # Arquitectura
 

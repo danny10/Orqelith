@@ -1,73 +1,44 @@
-> **Current security update:** [Security and acceptance guide](SECURITY-HARDENING.md). Includes general rate limiting, CSP, 30-minute recovery, 24-hour email confirmation, MFA data protection, Gitleaks, CodeQL and CI evidence. Conflicting historical instructions are superseded.
+# Postman guide — fresh installation and testing
 
-# Full Postman guide — 115 requests
+[Español](POSTMAN.es.md) · [Index](INDEX.md) · [Setup](SETUP.md) · [Request index](../postman/TESTING-GUIDE.md)
 
-> **Current update:** [Organization administration](ORGANIZACIONES_ADMIN.md). This specification supersedes historical public registration, recent-MFA, Postman and unscoped global-access workflows.
+## 1. Before importing
 
-[Español](POSTMAN.es.md) · [Index](INDEX.md)
+Complete the [fresh setup](SETUP.md): SQL variables, migrations, first Global offline bootstrap and API startup. Use **isolated databases only**, never original or production data. The collection contains 197 requests. New requests have not been run in this review; legacy advanced scenarios require preparation and review before each Send. Never run the whole collection.
 
-Files: `postman/Orqelith.postman_collection.json` and `postman/Orqelith.postman_environment.example.json` (a **secret-free** environment). No need to construct requests manually. **Never commit an exported environment after testing**; Postman stores session JWT/refresh values during the demo.
+1. In Postman Desktop choose Import, select `postman/Orqelith.postman_collection.json` and `postman/Orqelith.postman_environment.example.json`, then select the imported environment. Do not replace your private working environment.
+2. Enter private local values in Environments. Set `confirmarValidacion` to `BD_AISLADA_VERIFICADA` only after independently confirming all three isolated SQL destinations. The collection restricts localhost ports 5101–5103; this is not proof of actual SQL identity. Disable or clear the cookie jar for bearer tests, use cookies only for their separate transport scenario.
+3. Select one request, check Authorization, Params and Body, Send, then Test Results. The request index lists every request and its variables/assertions. Stop for unresolved variables. Verify actual response before using captured IDs or tokens. Never invent resource GUIDs.
 
-**Filtered lists:** existing list requests now use JSON-body POST instead of GET; no duplicate list operations were added. The collection grew from 76 to 99 requests due to the pagination/readiness folder. Re-import the collection **without overwriting your private environment**. See [Pagination and SignalR](PAGINATION_AND_REALTIME.md) for filtering/sorting examples.
+## 2. Initial values
 
-## 1. Import and connect
+- `adminEmail`, `adminPassword`: your chosen bootstrap credentials; no default. `adminCodigoMfa`: current TOTP after MFA activation, never the TOTP secret.
+- `organizacionNombre`, `organizacionNIT`, `organizacionBNIT`: unique fictional organization A/B names/identifiers. `adminEmpresaEmail`, `adminEmpresaPassword`, `adminEmpresaDocumento`; B equivalents `adminEmpresaBEmail`, `adminEmpresaBPassword`, `adminEmpresaBDocumento`; `demoUserEmail`, `demoUserPassword`, `demoUserDocumento`: unique new test accounts and fictional documents. Strong passwords: minimum 12 chars, four distinct, upper/lowercase, digit and symbol. `adminEmpresaNewPassword`, `demoUserNewPassword`: distinct replacement passwords. `adminEmpresaCodigoMfa`: code from that user's own authenticator.
+- `personalEmail`, `personalPassword`, `personalNewPassword`, `personalDocumento`: a separate personal account. `runSuffix`: short unique alphanumeric code. `fechaVencimiento`: future due date. `recoveryNewPassword`: fictional strong value for negative test only.
+- `authUrl`, `clientesUrl`, `cobrosUrl`: localhost ports 5101, 5102, 5103. Start with empty tokens/IDs/versions. Global login/context saves `globalAccessToken`; business uses `accessToken`; A creation captures `organizacionId`, context captures `data.contextId` as `contextoId`; customer/charge creations save `personaId`, `empresaId`, `cobroId`. Branch creation/list capture `sucursalId` and versions. Administrative provisioning captures `adminEmpresaUserId` and `demoUserId`. Rule creation captures code/version; request creation generates a GUID and captures version. Preserve `solicitudId` only for replay. Do not use stale versions except in explicit negative tests.
 
-1. Start the APIs (`:5101`, `:5102`, `:5103`) and verify `/health`.
-2. Click **Import** in Postman and select both JSON files.
-3. Select the imported environment (you may rename it locally).
-4. Set `adminEmail` and `adminPassword` for your **own locally bootstrapped Global** user. Update `adminCodigoMfa` with a fresh six-digit code as needed; this is *not* the TOTP secret.
-5. Adjust collection variables `authUrl`, `clientesUrl`, `cobrosUrl` only if you changed the default ports.
+## 3. Order from the first Global administrator
 
-## 2. Suggested sequence
+| Stage | Action | Expected |
+|---|---|---|
+| 00 | Six health/readiness checks | 200 |
+| 01.01 | First Global login, MFA not yet enabled | 200, tokens saved |
+| 01.02 | MFA setup; enter returned secret into authenticator only | 200 |
+| 01.03 | Set current `adminCodigoMfa`, enable | 204, sessions revoked |
+| 01.04–01.08 | Login with fresh TOTP, profile, roles and sessions | 200 |
+| 02 | Create A using administrative activation, list, enter context, memberships/audit | 201/200 |
+| 03–04 | Customers, charge, installment, payment; intentional idempotency repeats | 201/200, zero balance and expected negatives |
+| 05 | Create operator; initial admin/operator logins, mandatory password changes, new logins, admin MFA and relogin, A context | 201/204/200 |
+| 06 | Global A creates/edits branch, assigns operator, operator checks own assignments | 201/200/204 |
+| 07 | Catalog, reconciliation, pause/resume charge admission; reread version before changes | 200/204, paused 409 |
+| 08 | Global A requests; distinct eligible enterprise admin then operator approve | 200, new version per decision |
+| 09 | Global exits A; provisions personal account; mandatory password change, own workspace, disable/enable; return to A | 200/201/204 |
+| 10–11 | Session activity and permission negatives with valid tokens | 204 and assertion codes |
+| 12 | Create B, B customers/charge, check isolation from A | 201/200/404 |
+| 13–25 | Independent advanced scenarios: disabled mail, revocation, pagination, suspension, cookies, regressions | Prepare fresh contexts and versions first |
 
-| Folder | Requests | Expectations / instructions |
-|---|---:|---|
-| **00 — Health** | 3 | Three `200` responses. |
-| **01 — Global admin** | 5 | Login, user, roles and sessions; saves `globalAccessToken`. |
-| **02 — MFA** | 2 | **One-time for a new Global**. Setup returns a secret; register in an authenticator app, then enable with current TOTP. Skip if already enabled. |
-| **03 — Tenant context** | 5 | Create tenant A, list, select context, audit. `accessToken` needs tenant context. |
-| **04 — Customers** | 8 | Create/update natural and corporate customers in current tenant. |
-| **05 — Charges/payments** | 18 | COP 500,000 → installment 200,000 → 300,000 due → payment 300,000 → balance zero; expected `409` conflicts and idempotency checks. |
-| **06 — Onboarding** | 12 | Add Company Admin and Operator; **confirm email before membership assignment**; Company Admin needs their own MFA. |
-| **07 — Negative security** | 8 | `401` no token, `403` denied permissions, `200` permitted reads. |
-| **08 — Tenant A/B isolation** | 6 | Global creates tenant B/person B; Operator A and Admin A receive `404`; Global in B receives `200`. |
-| **09 — Sessions/account** | 9 | Refresh, email, reset, revoke and logout. **Manual and disruptive**, not for bulk Runner. |
-| **10 — Paging and readiness** | 8 | Filtered JSON POST listings, page boundaries and `/health/ready`. |
+Advanced scenarios may revoke sessions, suspend accounts or change state. Log in again with appropriate context and reread detail to capture versions. Preserve `oldRowVersion` only for stale-version tests. For batch changes first inspect impact and select real IDs/versions from response. For session IDs inspect the current session list. A new Global session in B may be necessary to keep `orgBToken` valid independently of A; never reuse A's token for B. Browser transport uses its own handle/cookies. Disabled email flows reject calls; the confirmation route with an invalid token returns 401. Never generate email tokens from SQL. The advanced groups are not certified as an unattended fresh-install run.
 
-Do **not** run the whole collection blindly: MFA enrollment and session revocation mutate state. Negative HTTP results `401`, `403`, `404` and `409` are often *expected*; inspect Postman's **Test Results**.
+## 4. Results and recovery
 
-## 3. Key variables
-
-| Variable | Populated by |
-|---|---|
-| `globalAccessToken` | Global login (01-01) |
-| `organizacionId` | Create tenant (03-01) |
-| `accessToken` | Switch tenant context (03-03) |
-| `personaId`, `empresaId` | Create customers (04) |
-| `cobroId` and idempotency keys | Financial flow (05) |
-| `adminEmpresaToken`, `operadorToken` | Login/context (06) |
-| `organizacionBId`, `orgBToken`, `personaBId` | Tenant isolation (08) |
-| `emailConfirmUserId`, `emailConfirmToken` | Confirmation email through Mailpit/SMTP (09-04) |
-| `recoveryUserId`, `recoveryToken`, `recoveryNewPassword` | Reset email and test-only new password (09-06) |
-| `sesionId` | POST sessions 09-01; select a real session belonging to the user (09-07) |
-
-## 4. MFA and HTTP codes
-
-- Each account has its **own** TOTP secret; do not use the Global authenticator entry for Company Admin.
-- A `401` on an Operator permissions check might be an expired session: rerun 06-10 and 06-11, then retry. A properly authenticated denied action should return the **expected 403**.
-- The author's current local recent-admin-MFA authorization window is **60 minutes**, while an access JWT can expire after 30 minutes. Verify this change is included when exporting live local source.
-- A `403` while attempting to read tenant B's person from tenant A can be caused by the recent-MFA rule, not actual record isolation. Test 08-05 expects **404** using a freshly authenticated tenant-A administrator.
-
-## 5. Email-token cases still pending
-
-- **09-04** requires a real Identity email-confirmation `UsuarioId` (GUID) and a **delivered confirmation token** (not stored as plaintext in SQL Server).
-- **09-06** requires a real reset `UsuarioId` and token plus a new **test account** password; may revoke sessions.
-- Local Mailpit **has not yet been installed**. The integration exists, but these two Postman requests **must not be marked as passed**. See [Mail](MAIL.md).
-
-## 6. Fresh-clone note
-
-Reviewers should provision a Global and tenant before testing; later folders depend on values created earlier. No reusable JWT, account password or actual TOTP secret is committed. A quick functional demo can stop after folders 00–05.
-
-
-## Secure session transport and acceptance
-See [hardening and acceptance](HARDENING.md). JSON refresh is Development-only for non-browser clients; Angular uses an HttpOnly cookie.
+Green Test Results means the current assertion passed, not complete business coverage. Keep only sanitized evidence (request number, status, verified environment and non-sensitive error). Do not blindly repeat financial writes; an idempotent retry uses exactly the original body and key, a new charge uses a new key. Reauthenticate after revocation and select correct context. Clear private environment and cookies after testing; never export filled values. See [route matrix](API-ROUTES.md), [testing](TESTING.md) and [troubleshooting](TROUBLESHOOTING.md).

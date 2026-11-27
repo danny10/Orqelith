@@ -1,4 +1,4 @@
-> **Corte vigente: 27/11/2026, validación local.** 260 pruebas xUnit no SQL y 104 Vitest aprobadas; publicación, auditoría final y CI remoto pendientes. [Evidencia y límites](docs/TESTING.es.md).
+> **Corte: 27/11/2026, Fase 3 integrada en `main` mediante PR #10 (`400adab`).** 368 pruebas acumuladas y 49 regresiones focalizadas aprobadas; 30/30 migraciones del original. CI ejecutado aprobado; SQL/CodeQL omitidos. Revisión documental estática; instalación limpia y colección nueva pendientes de ejecución. [Evidencia](docs/TESTING.es.md).
 
 > **Actualización de seguridad vigente:** [Guía de seguridad y aceptación](docs/SECURITY-HARDENING.es.md). Incluye rate limit general, CSP, recuperación de 30 min, confirmación de correo de 24 h, migración de secretos MFA, Gitleaks, CodeQL y evidencia CI. Las instrucciones anteriores que contradigan esta guía quedan sustituidas.
 
@@ -25,7 +25,7 @@ Orqelith es una plataforma de gestión para profesionales independientes y empre
 
 ## Funcionalidades implementadas
 
-- Alta administrativa (registro público denegado), login, confirmación/recuperación de cuentas mediante tokens de Identity; servicio de correo con perfiles **Mailpit (Development)** y **SMTP real (configurable)**. La entrega de correos aún está pendiente de verificación end-to-end.
+- Alta administrativa, login y cambio obligatorio de contraseña inicial. Registro público denegado. El adaptador Mailpit/SMTP existe, pero los flujos de entrega están deshabilitados por defecto; correo real pendiente.
 - Autenticación JWT y rotación de refresh tokens; revocación de sesiones, logout y logout global.
 - MFA verificado al inicio de la sesión; JWT 15 min, inactividad 30 min, máximo 8 h; bloqueo tras cinco fallos.
 - Organizaciones y membresías; aislamiento por organización en consultas y operaciones de negocio, más trazas de auditoría.
@@ -34,21 +34,11 @@ Orqelith es una plataforma de gestión para profesionales independientes y empre
 
 ## Inicio rápido — Windows, sin Docker
 
-**Requisitos:** .NET 10 SDK, SQL Server Developer/Express/2022 o compatible disponible localmente, PowerShell 5.1+ y Postman. Visual Studio es opcional.
-
-1. Clona el repositorio y abre PowerShell **en la carpeta raíz**.
-2. Ejecuta `powershell -ExecutionPolicy Bypass -File .\scripts\SETUP_WINDOWS.ps1`. Este script únicamente acepta instancias SQL locales con autenticación Windows. **Se detiene si ya existen las tres bases esperadas**, salvo que uses el modo explícito para bases existentes. Genera una clave JWT privada compartida para los tres servicios y aplica las migraciones a las bases del proyecto.
-3. **Antes de iniciar las APIs**, ejecuta `powershell -ExecutionPolicy Bypass -File .\scripts\CREAR_ADMIN_GLOBAL_LOCAL.ps1` para crear el primer usuario de forma offline. Después inicia los servicios con `powershell -ExecutionPolicy Bypass -File .\scripts\INICIAR_LOCAL.ps1`.
-4. Visita [Auth](http://localhost:5101/swagger), [Clientes](http://localhost:5102/swagger) y [Cobros](http://localhost:5103/swagger).
-5. Activa MFA (TOTP) para el Global recién creado y sigue [la guía de Postman](docs/POSTMAN.es.md). El setup no incorpora usuarios ni contraseñas de demostración.
-
-**Ruta manual, SQL autenticado y errores frecuentes:** [Guía completa de instalación](docs/SETUP.es.md).
+Sigue [instalación completa](docs/SETUP.es.md): instala requisitos, configura variables SQL y JWT, aplica migraciones, crea primer Global offline, inicia API, activa MFA, prueba Postman y ejecuta Angular. La guía manual evita el problema conocido de `SETUP_WINDOWS.ps1`. No requiere SMTP. Para actualización sin pérdida de datos consulta [respaldos](docs/BACKUP-RECOVERY.es.md).
 
 ## Probar con Postman
 
-Incluye `postman/Orqelith.postman_collection.json` (**115 solicitudes, carpetas 00–14**) y `postman/Orqelith.postman_environment.example.json` (**sin secretos**). La colección guía un flujo de login → organización → contexto → clientes → cobros y pagos; además, incluye pruebas negativas de seguridad y aislamiento multiempresa. Lee [POSTMAN en español](docs/POSTMAN.es.md) antes de ejecutar pruebas que revocan sesiones.
-
-Las pruebas manuales previamente reportadas por el autor cubrieron las carpetas 06–08 y 7 de 9 solicitudes de la carpeta 09; **las dos confirmaciones que requieren tokens recibidos por correo siguen pendientes**. Esos resultados no sustituyen una ejecución independiente por el revisor.
+Incluye 197 solicitudes en 26 carpetas, entorno importable sin secretos y [guía numerada](docs/POSTMAN.es.md). [Índice por solicitud](postman/TESTING-GUIDE.es.md) · [Matriz de rutas](docs/API-ROUTES.es.md). Solo SQL de validación aislado; nunca Run all. Pendiente ejecución limpia de esta colección.
 
 ## Documentación ES / EN
 
@@ -81,4 +71,7 @@ Para instalaciones existentes, consulta [actualización de secretos MFA](docs/SE
 
 ## Estado de Fase 3
 
-La administración modular, estructura empresarial, asignaciones, cuentas/espacio personal, aprobaciones de dos etapas y conciliación/Outbox de pagos están implementados. No hay publicador Outbox ni RabbitMQ; interfaces comerciales y finanzas personales pendientes. El 27/11 se aprobaron 260 pruebas xUnit no SQL y 104 Vitest, compilaciones y formato, y se verificaron 450 fuentes coincidentes tras el traslado a validación. La configuración permanente Prettier está confirmada. Ver [funcionalidades](docs/FEATURES.es.md), [frontend](docs/FRONTEND.es.md) y [pruebas](docs/TESTING.es.md). Publicación, auditoría final y traslado al original pendientes.
+La administración modular, estructura empresarial, asignaciones, cuentas/espacio personal, aprobaciones de dos etapas y conciliación/Outbox de pagos están implementados. No hay publicador Outbox ni RabbitMQ; interfaces comerciales y finanzas personales pendientes. El 27/11 se aprobaron 260 pruebas xUnit no SQL y 104 Vitest, compilaciones y formato, y se verificaron 450 fuentes coincidentes tras el traslado a validación. La configuración permanente Prettier está confirmada. Ver [funcionalidades](docs/FEATURES.es.md), [frontend](docs/FRONTEND.es.md) y [pruebas](docs/TESTING.es.md). Integración PR #10, original y auditoría local completados; quedan evidencias y controles de producción indicados en TESTING.
+
+
+[Project structure](docs/PROJECT-STRUCTURE.es.md) · [Setup](docs/SETUP.es.md) · [Backup and recovery](docs/BACKUP-RECOVERY.es.md) · [Postman index](postman/TESTING-GUIDE.es.md)

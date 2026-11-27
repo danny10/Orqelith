@@ -17,3 +17,10 @@
 | Operación | EF Core, health checks, Serilog, Swagger Development, xUnit, Vitest, SMTP configurable | Correo real y despliegue productivo sin certificación |
 
 La API es fuente de verdad. Ver [evidencia de pruebas](TESTING.es.md).
+
+
+## Referencias vigentes
+
+[Setup](SETUP.es.md) · [Project structure](PROJECT-STRUCTURE.es.md) · [Postman](POSTMAN.es.md) · [HTTP route inventory](API-ROUTES.es.md) · [Backup and recovery](BACKUP-RECOVERY.es.md).
+
+Correo real pendiente; no exigir SMTP. Prevalece la guía de instalación y activación administrativa. PR #10 integrado; nueva revisión de Postman pendiente de ejecución.

@@ -62,3 +62,9 @@ Development commands in frontend: `npm.cmd run format:check`, `npm.cmd run lint`
 - Original-project local functional acceptance confirmed.
 - The 49 regression tests are not counted as new test cases.
 - Hosted CI, final secret scanning and production controls remain pending.
+
+
+## PR #10 closure
+
+> **Cutoff: 2026-11-27, Phase 3 merged into `main` via PR #10 (`400adab`).** 368 cumulative tests and 49 focused regressions passed; 30/30 original migrations. Executed CI checks passed; SQL/CodeQL skipped. Documentation static review; fresh installation and new collection not yet run. [Evidence](TESTING.md).
+Do not add the 49 targeted regressions to the 368 cumulative cases. Manual cases 110–112 lack specific evidence; SQL restore test, skipped CodeQL, fresh Postman run and production controls remain pending.

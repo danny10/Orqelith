@@ -6,7 +6,7 @@
 |---|---|---|
 | Backend foundation | Implemented | Identity, Customers, Charges and Payments |
 | Administrative Phase 3 | Development and design accepted locally | Multi-tenancy, permissions, modules, structure, personal accounts/space and approvals |
-| Phase 3 closure | In progress | Formatting and validation transfer confirmed; documentation, final audit, backup, original-project transfer, targeted regression, PR and CI pending |
+| Phase 3 closure | Merged into main, PR #10 | 400adab; documentation refresh and clean execution pending |
 | Commercial interfaces | Planned | Customers, Charges and Payments on existing contracts |
 | Commercial operations | Planned | Sales, CRM, purchasing, suppliers, inventory and logistics |
 | Finance | Planned | Personal finance, payables, expenses, reports and electronic invoicing |

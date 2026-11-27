@@ -31,6 +31,6 @@ In-memory access token and HttpOnly refresh. Guards support UX; APIs enforce ses
 
 ## Development and formatting
 
-From `frontend`: `npm.cmd ci` for clean installations only; `npm.cmd start` (4200). APIs on 5101–5103. Source format: two spaces, `printWidth: 100`, single quotes, trailing comma `all`, HTML sensitivity `strict`, embedded formatting `off`. Protect generated catalogs and lockfile. `npm.cmd run format:check`, `npm.cmd run lint`, `npm.cmd run build`, `npm.cmd test`. Permanent Prettier configuration locally confirmed on November 27; hooks, format-on-save and CI format gate remain to be integrated. Embedded templates may retain long lines.
+From `frontend`: `npm.cmd ci` for clean installations only; `npm.cmd start` (4200). APIs on 5101–5103. Source format: two spaces, `printWidth: 100`, single quotes, trailing comma `all`, HTML sensitivity `strict`, embedded formatting `off`. Protect generated catalogs and lockfile. `npm.cmd run format:check`, `npm.cmd run lint`, `npm.cmd run build`, `npm.cmd test`. Permanent Prettier configuration locally confirmed on November 27; hooks and CI format gate present; verify editor settings. Embedded templates may retain long lines.
 
 See [testing](TESTING.md) and [development](DEVELOPMENT.md).

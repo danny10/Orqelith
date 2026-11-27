@@ -1,4 +1,4 @@
-> **Current cutoff: 2026-11-27, local validation.** 260 non-SQL xUnit and 104 Vitest tests passed; final audit, publication and hosted CI remain pending. [Evidence and limitations](docs/TESTING.md).
+> **Cutoff: 2026-11-27, Phase 3 merged into `main` via PR #10 (`400adab`).** 368 cumulative tests and 49 focused regressions passed; 30/30 original migrations. Executed CI checks passed; SQL/CodeQL skipped. Documentation static review; fresh installation and new collection not yet run. [Evidence](docs/TESTING.md).
 
 > **Current security update:** [Security and acceptance guide](docs/SECURITY-HARDENING.md). Includes general rate limiting, CSP, 30-minute recovery, 24-hour email confirmation, MFA data protection, Gitleaks, CodeQL and CI evidence. Conflicting historical instructions are superseded.
 
@@ -25,30 +25,20 @@ Orqelith is a business platform for freelancers and businesses, covering identit
 
 ## Implemented features
 
-- Administrative provisioning (public registration denied) and login; Identity email verification and password-reset token flows; configurable **Mailpit (development)** or **real SMTP** delivery. End-to-end mail delivery remains unverified.
+- Administrative provisioning, login and mandatory initial password change; public registration denied. Mailpit/SMTP adapter exists, but delivery flows are disabled by default; real delivery pending.
 - JWT authentication, rotating refresh tokens, session revocation and global logout.
 - MFA verified at login; JWT 15 min, idle 30 min, absolute 8 h; lockout after five failures.
 - Tenant organizations, memberships, tenant-scoped data access and audit trail mechanisms.
 - Natural-person and business customers (distinct from tenant organizations).
 - Transactional charges, installments and settlements, overpayment prevention, balances, history, idempotency.
 
-## Quick start — Windows, no Docker
+## Quick start — Windows without Docker
 
-**Requirements:** .NET 10 SDK, a local SQL Server Developer/Express/2022-compatible instance, PowerShell 5.1+, and Postman. Visual Studio is optional.
+Follow [full setup](docs/SETUP.md): prerequisites, SQL variables and JWT, migrations, first offline Global bootstrap, API startup, MFA, Postman, Angular. Manual route avoids the known setup script issue. SMTP not required. [Backup and upgrade](docs/BACKUP-RECOVERY.md).
 
-1. Clone the repository and open PowerShell in its root.
-2. Run `powershell -ExecutionPolicy Bypass -File .\scripts\SETUP_WINDOWS.ps1`. It accepts **local SQL Server with Windows authentication only**, refuses pre-existing Orqelith databases by default, creates one private shared JWT key and applies each service's existing EF migrations.
-3. Run `powershell -ExecutionPolicy Bypass -File .\scripts\INICIAR_LOCAL.ps1`, or launch the three APIs in Visual Studio.
-4. Open [Auth Swagger](http://localhost:5101/swagger), [Clientes Swagger](http://localhost:5102/swagger), and [Cobros Swagger](http://localhost:5103/swagger).
-5. Provision the initial global administrator with `scripts/CREAR_ADMIN_GLOBAL_LOCAL.ps1`, enroll TOTP MFA and follow the [Postman walkthrough](docs/POSTMAN.md). No test admin credentials are embedded in the repository.
+## Test with Postman
 
-For manual setup, SQL-auth configurations, and troubleshooting, see [Setup](docs/SETUP.md).
-
-## Postman demo
-
-The repository includes `postman/Orqelith.postman_collection.json` (**115 requests in folders 00–14**) and a **secret-free** environment sample. The runbook covers login → create organization → select context → customers → charges/payments, followed by negative security and tenant isolation cases. Session revocation and password reset are **disruptive**; read [Postman](docs/POSTMAN.md) first.
-
-Developer-reported manual tests covered folders 06–08 and seven of the nine account-security calls; two email-token confirmation calls remain pending until mail delivery is verified. These reports do not constitute an independently executed test of this archive.
+Includes 197 requests in 26 folders, an importable secret-free environment and [numbered guide](docs/POSTMAN.md). [Request index](postman/TESTING-GUIDE.md) · [Route matrix](docs/API-ROUTES.md). Isolated SQL validation only; never Run all. Fresh execution pending.
 
 ## Documentation ES / EN
 
@@ -81,4 +71,7 @@ For existing installations, see the [MFA data upgrade](docs/SECURITY-HARDENING.m
 
 ## Phase 3 status
 
-Module administration, enterprise structure, assignments, personal accounts/space, two-stage approvals and payment reconciliation/outbox are implemented. No outbox publisher or RabbitMQ; commercial screens and personal finance pending. On November 27, 260 non-SQL xUnit and 104 Vitest tests, builds and formatting passed; 450 source hashes matched after validation transfer. Permanent Prettier configuration confirmed. See [features](docs/FEATURES.md), [frontend](docs/FRONTEND.md) and [testing](docs/TESTING.md). Publication, final audit and original-project transfer remain pending.
+Module administration, enterprise structure, assignments, personal accounts/space, two-stage approvals and payment reconciliation/outbox are implemented. No outbox publisher or RabbitMQ; commercial screens and personal finance pending. On November 27, 260 non-SQL xUnit and 104 Vitest tests, builds and formatting passed; 450 source hashes matched after validation transfer. Permanent Prettier configuration confirmed. See [features](docs/FEATURES.md), [frontend](docs/FRONTEND.md) and [testing](docs/TESTING.md). PR #10, original-project transfer and local audits completed; see TESTING for remaining evidence and production checks.
+
+
+[Project structure](docs/PROJECT-STRUCTURE.md) · [Setup](docs/SETUP.md) · [Backup and recovery](docs/BACKUP-RECOVERY.md) · [Postman index](postman/TESTING-GUIDE.md)

@@ -42,4 +42,11 @@ Para Cobros, usar `http://localhost:5102/` únicamente en Development local o un
 
 ## Formato aprobado
 
-C# cuatro espacios, 120 caracteres recomendados; `.editorconfig` y `dotnet format whitespace` con exclusión de migraciones, snapshots y fuentes generadas. No aplicar `dotnet format style` indiscriminadamente. Angular: configuración de [Frontend](FRONTEND.es.md), `npm.cmd run format:check`. Mantener `package-lock.json` y dependencias sin cambios por formato. Comparar diferencias y usar commits separados de formato; no confiar solo en `git diff -w`. Formato al guardar, hooks y gates de CI pendientes. Para iniciar la instalación existente no regenerar claves, migraciones ni MFA.
+C# cuatro espacios, 120 caracteres recomendados; `.editorconfig` y `dotnet format whitespace` con exclusión de migraciones, snapshots y fuentes generadas. No aplicar `dotnet format style` indiscriminadamente. Angular: configuración de [Frontend](FRONTEND.es.md), `npm.cmd run format:check`. Mantener `package-lock.json` y dependencias sin cambios por formato. Comparar diferencias y usar commits separados de formato; no confiar solo en `git diff -w`. Hooks y gates de formato CI presentes; configurar el editor local. Para iniciar la instalación existente no regenerar claves, migraciones ni MFA.
+
+
+## Referencias vigentes
+
+[Setup](SETUP.es.md) · [Project structure](PROJECT-STRUCTURE.es.md) · [Postman](POSTMAN.es.md) · [HTTP route inventory](API-ROUTES.es.md) · [Backup and recovery](BACKUP-RECOVERY.es.md).
+
+Correo real pendiente; no exigir SMTP. Prevalece la guía de instalación y activación administrativa. PR #10 integrado; nueva revisión de Postman pendiente de ejecución.
