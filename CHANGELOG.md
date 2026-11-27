@@ -2,6 +2,8 @@
 
 ## Unreleased — Phase 4 hardening / Endurecimiento Fase 4
 
+- ORQ-AUD-006: complete obsolete non-auth HTTP requests without delivering their errors to local or global handlers, using the existing session/context comparison. Preserve auth endpoint handling and current-context retries. Added interceptor regression tests; execution pending. / Se descartan errores de solicitudes HTTP obsoletas ajenas a autenticación mediante la comparación existente de sesión y contexto. Se conservan los endpoints de autenticación y los reintentos del contexto vigente. Pruebas de regresión añadidas; ejecución pendiente.
+
 - ORQ-AUD-005: apply the existing Clientes HTTP timeout across headers and response body, preserving caller cancellation and dependency errors. Added regression tests for delayed headers, delayed body and caller cancellation. Execution pending. / Se aplica el timeout HTTP existente de Clientes a cabeceras y cuerpo, conservando la cancelación del solicitante y los errores de dependencia. Pruebas de regresión para cabeceras y cuerpo lentos y cancelación del solicitante; ejecución pendiente.
 
 - ORQ-AUD-001: normalize financial idempotency UUIDs to lowercase D format before lookup and persistence; reject empty UUIDs and inputs over 128 characters. Existing canonical keys remain compatible. Before rollout, check all target databases for noncanonical, empty or duplicate keys; stop on findings. No schema or historical data changes. / Normalización de UUID de idempotencia financiera antes de consultar y guardar; se rechazan UUID vacíos y entradas de más de 128 caracteres. Verificar claves existentes en cada base antes de desplegar, detenerse si hay hallazgos. Sin cambios de esquema ni datos históricos.

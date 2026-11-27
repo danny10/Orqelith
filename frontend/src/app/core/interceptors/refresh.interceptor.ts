@@ -1,6 +1,6 @@
 import { HttpErrorResponse, HttpEventType, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { catchError, filter, switchMap, throwError } from 'rxjs';
+import { EMPTY, catchError, filter, switchMap, throwError } from 'rxjs';
 import { RefreshService } from '../auth/refresh.service';
 import { SessionStore } from '../auth/session.store';
 /** Never replay an operation in a different user/session/company context. */
@@ -57,5 +57,10 @@ export const refreshInterceptor: HttpInterceptorFn = (request, next) => {
         );
     }),
     filter((event) => event.type !== HttpEventType.Response || isAuthEndpoint || same()),
+    catchError((error: unknown) => {
+      // Errors bypass filter; obsolete requests must not reach global or local error handlers.
+      if (!isAuthEndpoint && !same()) return EMPTY;
+      return throwError(() => error);
+    }),
   );
 };
