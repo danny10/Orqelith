@@ -96,7 +96,7 @@ jobs:
           password="$(openssl rand -hex 24)Aa9!"
           echo "::add-mask::$password"
           export MSSQL_SA_PASSWORD="$password"
-          export ORQELITH_TEST_SQL_CONNECTION="Server=localhost;User ID=sa;Password=$password;Encrypt=True;TrustServerCertificate=True;Connect Timeout=30"
+          export ORQELITH_TEST_SQL_CONNECTION="Server=localhost;Database=master;User ID=sa;Password=$password;Encrypt=True;TrustServerCertificate=True;Connect Timeout=30"
           echo "::add-mask::$ORQELITH_TEST_SQL_CONNECTION"
           export ORQELITH_ENABLE_SQL_TESTS=1
           trap 'docker rm -f orq-sql-ci >/dev/null 2>&1 || true' EXIT
