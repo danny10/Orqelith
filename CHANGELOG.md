@@ -1,5 +1,9 @@
 # Changelog / Historial de cambios
 
+## Unreleased — B2.8 .NET servicing / Mantenimiento .NET
+
+- Align existing ASP.NET Core and EF Core package references and the local EF CLI to 10.0.15; retain .NET 10 LTS and SqlClient 6.1.8. No application or schema changes. CI and SQL validation pending. / Alineación de las referencias existentes de ASP.NET Core, EF Core y la herramienta local EF a 10.0.15; se conservan .NET 10 LTS y SqlClient 6.1.8. Sin cambios de aplicación ni de esquema. Validación CI y SQL pendiente.
+
 ## Unreleased — E6 local update / Actualización local E6 (2026-11-29)
 
 - C# formatting and clean E5 source Gitleaks passed; original installation verified against 684 E5 hashes, existing databases backed up and migrated to 34/34; local backend and frontend startup confirmed. Hosted CI, Git history scan, CodeQL and production remain pending. / Formato C# y Gitleaks del código limpio E5 aprobados; original verificado con 684 hashes E5, bases existentes respaldadas y actualizadas a 34/34 migraciones; arranque local confirmado. CI remoto, historial Git, CodeQL y producción pendientes.

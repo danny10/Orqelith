@@ -157,7 +157,7 @@ dotnet tool restore
 dotnet build Orqelith.sln -c Release --no-restore
 ```
 
-Detente si hay errores. `dotnet tool restore` recupera dotnet-ef 10.0.12 según `.config/dotnet-tools.json`. Para crear el esquema usa las migraciones ya incluidas, no crees una migración inicial nueva. Ejecuta una a una y comprueba el resultado antes de la siguiente:
+Detente si hay errores. `dotnet tool restore` recupera dotnet-ef 10.0.15 según `.config/dotnet-tools.json`. Para crear el esquema usa las migraciones ya incluidas, no crees una migración inicial nueva. Ejecuta una a una y comprueba el resultado antes de la siguiente:
 
 ```powershell
 dotnet ef database update --project OrqelithAuth --startup-project OrqelithAuth --context AuthDbContext

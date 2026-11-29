@@ -129,7 +129,7 @@ dotnet tool restore
 dotnet build Orqelith.sln -c Release --no-restore
 ```
 
-Stop at any error. EF CLI 10.0.12 comes from `.config/dotnet-tools.json`. Apply existing migrations one at a time; do not generate an InitialCreate migration:
+Stop at any error. EF CLI 10.0.15 comes from `.config/dotnet-tools.json`. Apply existing migrations one at a time; do not generate an InitialCreate migration:
 
 ```powershell
 dotnet ef database update --project OrqelithAuth --startup-project OrqelithAuth --context AuthDbContext
