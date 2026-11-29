@@ -74,6 +74,13 @@ namespace OrqelithClientes.Migrations
                         .HasColumnType("nvarchar(180)")
                         .HasColumnName("REPRESENTANTE_LEGAL");
 
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion")
+                        .HasColumnName("ROW_VERSION");
+
                     b.HasKey("PersonaId");
 
                     b.ToTable("Empresa");
@@ -168,6 +175,13 @@ namespace OrqelithClientes.Migrations
                     b.Property<int>("TipoPersona")
                         .HasColumnType("int")
                         .HasColumnName("TIPO_PERSONA");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion")
+                        .HasColumnName("ROW_VERSION");
 
                     b.HasKey("Id");
                     b.HasIndex("OrganizacionId", "FechaCreacionUtc", "Id").HasDatabaseName("IX_Persona_ORG_FECHA_ID");

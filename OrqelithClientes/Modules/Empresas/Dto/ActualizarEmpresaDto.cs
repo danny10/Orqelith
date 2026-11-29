@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 using OrqelithCommon.Contracts.Clientes;
 
 namespace OrqelithClientes.Modules.Empresas.Dto;
@@ -6,6 +7,19 @@ namespace OrqelithClientes.Modules.Empresas.Dto;
 /// <summary>PUT completo de datos empresariales. El NIT no se modifica en esta operación.</summary>
 public sealed class ActualizarEmpresaDto
 {
+    [Required, MinLength(8), MaxLength(8)]
+    public byte[]? RowVersion
+    {
+        get; set;
+    }
+
+    // null explícito solo cuando no existe aún el detalle empresarial.
+    [JsonRequired, MinLength(8), MaxLength(8)]
+    public byte[]? EmpresaRowVersion
+    {
+        get; set;
+    }
+
     [Required, StringLength(ClienteFieldLimits.RazonSocial)]
     public string RazonSocial { get; set; } = string.Empty;
 

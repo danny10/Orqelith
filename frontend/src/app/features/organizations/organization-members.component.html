@@ -71,6 +71,7 @@
   @if (notice()) {
     <p class="notice" role="status">{{notice()}}</p>
   }
+
   <div class="toolbar"
     ><span>{{selection().length}} seleccionados</span
     ><button
@@ -113,6 +114,7 @@
                 type="checkbox"
                 aria-label="Seleccionar página"
                 [checked]="allSelected()"
+                [indeterminate]="selection().length>0&&!allSelected()"
                 [disabled]="mode()!=='none'||loading()"
                 (change)="toggleAll()"
             /></th>
@@ -134,9 +136,10 @@
           ></thead
         ><tbody>
           @for (m of p.registros; track key(m)) {
-            <tr
+            <tr [orqRowSelection]="rowCheckbox"
               ><td
                 ><input
+                  #rowCheckbox
                   type="checkbox"
                   [attr.aria-label]="'Seleccionar '+m.nombreCompleto"
                   [checked]="checked(m)"
@@ -252,12 +255,25 @@
       } @else {
         <p>{{selected()?.nombreCompleto}} · {{selected()?.email}} · {{selected()?.organizacion}}</p>
       }
+      @if (writeConflict.blocked() && !writeConflict.presenting() && !reviewing()) {
+        <app-conflict-notice [busy]="reviewing()" (review)="reviewAccount()" />
+        @if (reviewError()) {
+          <p class="form-error" role="alert">{{reviewError()}}</p>
+        }
+      }
       @if (mode()==='account') {
-        <app-personal-fields
-          [model]="personal"
-          [showErrors]="true"
-          (changed)="provisionChanged()"
-        /><p
+        @if (accountProfileIncomplete()) {
+          <p role="status"
+            >La cuenta tiene datos personales incompletos. Completa los campos obligatorios con
+            información verificada; no se han inventado valores a partir del nombre visible.</p
+          >
+        }
+        <div [attr.inert]="reviewing() || pending() ? '' : null"
+          ><app-personal-fields
+            [model]="personal"
+            [showErrors]="false"
+            (changed)="provisionChanged()" /></div
+        ><p
           >La identidad de la cuenta es compartida. El correo, contraseña y MFA se gestionan
           mediante sus flujos de seguridad.</p
         >
@@ -283,10 +299,11 @@
         <p role="alert" class="form-error">{{error()}}</p>
       }
       <div class="toolbar"
-        ><button mat-stroked-button [disabled]="pending()" (click)="cancelEditor()">Cancelar</button
+        ><button mat-stroked-button [disabled]="pending() || reviewing()" (click)="cancelEditor()"
+          >Cancelar</button
         ><button
           mat-flat-button
-          [disabled]="pending()||(mode()==='create'&&!valid())||(mode()==='account'&&!validPersonal(personal))"
+          [disabled]="pending()||reviewing()||writeConflict.blocked()||(mode()==='create'&&!valid())||(mode()==='account'&&!validPersonal(personal))"
           (click)="save()"
           >Guardar</button
         ></div

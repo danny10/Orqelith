@@ -11,6 +11,7 @@ using OrqelithClientes.Modules.Personas.Mapper;
 using OrqelithClientes.Modules.Personas.Repository;
 using OrqelithCommon.Contracts.Clientes;
 using OrqelithCommon.Exceptions;
+using OrqelithCommon.Contracts;
 using OrqelithCommon.Security;
 
 namespace OrqelithClientes.Modules.Personas.Services;
@@ -83,6 +84,7 @@ public sealed class PersonaService : IPersonaService
             ? await _repository.GetByIdAsync(id, propietarioUsuarioId, true)
             : await _repository.GetByIdAsync(id, propietarioUsuarioId))
             ?? throw new NotFoundException("Persona no encontrada.");
+        ConcurrencyVersion.RequireMatch(dto.RowVersion, persona.RowVersion);
         ValidateName(persona.TipoPersona, dto.Nombres, dto.Apellidos, dto.RazonSocial);
         persona.Nombres = dto.Nombres?.Trim();
         persona.Apellidos = dto.Apellidos?.Trim();
@@ -95,7 +97,14 @@ public sealed class PersonaService : IPersonaService
         persona.Pais = dto.Pais.Trim();
         persona.Activo = dto.Activo;
         persona.FechaActualizacionUtc = DateTimeOffset.UtcNow;
-        await _repository.SaveChangesAsync();
+        try
+        {
+            await _repository.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new ConflictException(ConcurrencyVersion.ConflictMessage);
+        }
         return PersonaMapper.ToResponse(persona);
     }
 

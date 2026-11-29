@@ -19,6 +19,9 @@ import {
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
+import { EMPTY, finalize, map, switchMap } from 'rxjs';
+import { ConflictNoticeComponent } from '../../shared/ui/conflict-notice.component';
+import { stateIntentPlan } from '../../shared/ui/state-intent-review';
 import { MatButtonModule } from '@angular/material/button';
 import { AuthTokens } from '../../core/api/contracts';
 import { BranchAssignmentApi } from '../../core/api/branch-assignment.api';
@@ -29,12 +32,14 @@ import {
   matchesBranchContext,
 } from '../../core/api/branch-assignment.contracts';
 import { problemMessage } from '../../core/api/problem-message';
+import { isWriteConflict, WriteConflict } from '../../shared/ui/write-conflict';
 import { SessionStore } from '../../core/auth/session.store';
 
 type Context = { org: string; ctx: string; branch: string };
 type State = { kind: 'ready'; data: BranchAssignmentPage } | { kind: 'error'; message: string };
-type Draft = Context & { member: BranchMember; motivo: string };
+type Draft = Context & { ownerKey: string; member: BranchMember; motivo: string };
 @Component({
+  providers: [WriteConflict],
   selector: 'app-branch-assignments',
   standalone: true,
   imports: [
@@ -44,6 +49,7 @@ type Draft = Context & { member: BranchMember; motivo: string };
     MatDialogModule,
     DraftDialogDirective,
     OperationNoticeComponent,
+    ConflictNoticeComponent,
     RouterLink,
     FormsModule,
     MatButtonModule,
@@ -53,6 +59,7 @@ type Draft = Context & { member: BranchMember; motivo: string };
   styleUrl: '../structure/structure.component.css',
 })
 export class BranchAssignmentsComponent {
+  readonly writeConflict = inject(WriteConflict);
   private readonly session = inject(SessionStore);
   readonly canManage = computed(() => workflowAccess(this.session.tokens()).admin);
   private readonly api = inject(BranchAssignmentApi);
@@ -72,9 +79,13 @@ export class BranchAssignmentsComponent {
     if (page >= 1 && page <= 10000 && !this.saving() && !this.activeDraft()) this.page.set(page);
   }
   dismiss(): void {
+    this.writeConflict.reset();
     this.draft.set(null);
+    this.refresh.update((n) => n + 1);
   }
   readonly saving = signal(false);
+  readonly reviewing = signal(false);
+  readonly reviewError = signal('');
   private readonly response = signal<
     (Context & { tokens: AuthTokens; page: number; size: number; state: State }) | null
   >(null);
@@ -101,7 +112,7 @@ export class BranchAssignmentsComponent {
   });
   readonly activeDraft = computed(() => {
     const d = this.draft();
-    return d && this.current(d) ? d : null;
+    return d && this.current(d) && this.writeConflict.isCurrent(d.ownerKey) ? d : null;
   });
   readonly activeMessage = computed(() => {
     const m = this.message();
@@ -144,7 +155,6 @@ export class BranchAssignmentsComponent {
     });
   }
   reload(): void {
-    this.response.set(null);
     this.refresh.update((x) => x + 1);
   }
   turn(delta: number): void {
@@ -156,26 +166,34 @@ export class BranchAssignmentsComponent {
       org = this.session.organizationId(),
       ctx = this.session.contextId(),
       branch = this.branch();
+    const ownerKey = this.writeConflict.contextKey();
     if (
+      !ownerKey ||
       !org ||
       !ctx ||
       !this.canManage() ||
       state?.kind !== 'ready' ||
       this.saving() ||
+      this.activeDraft() ||
       !canChangeAssignment(member, state.data.sucursalActiva)
     )
       return;
+    this.writeConflict.reset();
     this.message.set(null);
-    this.draft.set({ org, ctx, branch, member, motivo: '' });
+    this.reviewError.set('');
+    this.draft.set({ org, ctx, branch, ownerKey, member, motivo: '' });
   }
   edit(value: string): void {
-    if (!this.saving()) this.draft.update((d) => (d ? { ...d, motivo: value } : null));
+    if (!this.saving() && !this.reviewing())
+      this.draft.update((d) => (d ? { ...d, motivo: value } : null));
   }
   cancel(): void {
-    if (!this.saving()) this.draft.set(null);
+    if (!this.saving() && !this.reviewing()) this.dismiss();
   }
   valid(d: Draft): boolean {
     return (
+      !this.writeConflict.blocked() &&
+      !this.reviewing() &&
       d.motivo.trim().length >= 5 &&
       d.motivo.trim().length <= 500 &&
       ![...d.motivo].some((c) => {
@@ -184,12 +202,116 @@ export class BranchAssignmentsComponent {
       })
     );
   }
+  reviewDifferences(): void {
+    const d = this.activeDraft();
+    if (!d || !this.writeConflict.blocked() || this.saving() || this.reviewing()) return;
+    const page = this.page(),
+      size = this.pageSize();
+    const stillCurrent = () =>
+      this.activeDraft() === d &&
+      this.writeConflict.blocked() &&
+      this.page() === page &&
+      this.pageSize() === size;
+    this.reviewError.set('');
+    this.reviewing.set(true);
+    this.api
+      .list(d.branch, page, size)
+      .pipe(
+        switchMap((data) => {
+          if (!stillCurrent()) return EMPTY;
+          const member = data.miembros.find((entry) => entry.usuarioId === d.member.usuarioId);
+          if (!matchesBranchContext(data, d.org, d.ctx, d.branch, page) || !member) {
+            this.draft.set(null);
+            this.writeConflict.inform(
+              'No se puede continuar',
+              'No se pudo recuperar la misma asignación autorizada.',
+              false,
+              () => this.reload(),
+            );
+            return EMPTY;
+          }
+          const plan = stateIntentPlan(
+            `Asignación: ${member.nombre} (${member.rol})`,
+            d.member.asignada,
+            member.asignada,
+            'Asignada',
+            'Sin asignar',
+          );
+          if (!plan) {
+            this.draft.set(null);
+            this.writeConflict.inform(
+              'Operación ya realizada',
+              'La asignación ya tiene el estado solicitado. No se enviará otra operación.',
+              true,
+              () => this.reload(),
+            );
+            return EMPTY;
+          }
+          if (
+            !canChangeAssignment(member, data.sucursalActiva) ||
+            (member.asignada && !member.version)
+          ) {
+            this.draft.set(null);
+            this.writeConflict.inform(
+              'No se puede continuar',
+              'La asignación ya no permite esta operación.',
+              false,
+              () => this.reload(),
+            );
+            return EMPTY;
+          }
+          return this.writeConflict.review(plan).pipe(map((values) => ({ data, member, values })));
+        }),
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => {
+          this.reviewing.set(false);
+          this.writeConflict.resumeEditor();
+        }),
+      )
+      .subscribe({
+        next: ({ data, member, values }) => {
+          if (!stillCurrent()) return;
+          if (!values) {
+            this.dismiss();
+            return;
+          }
+          const tokens = this.session.tokens();
+          if (!tokens) return;
+          if (values.get('state')?.[0] !== (d.member.asignada ? 'Sin asignar' : 'Asignada')) {
+            this.dismiss();
+            return;
+          }
+          this.response.set({
+            org: d.org,
+            ctx: d.ctx,
+            branch: d.branch,
+            tokens,
+            page,
+            size,
+            state: { kind: 'ready', data },
+          });
+          this.draft.set({ ...d, member });
+          this.writeConflict.reset();
+        },
+        error: (err: unknown) => {
+          if (stillCurrent()) {
+            this.reviewing.set(false);
+            this.writeConflict.reject(
+              problemMessage(err),
+              true,
+              () => this.reviewDifferences(),
+              () => this.dismiss(),
+            );
+          }
+        },
+      });
+  }
   save(): void {
     const d = this.activeDraft();
     if (!d || this.saving() || !this.valid(d)) return;
     const state = this.state();
+    if (state?.kind !== 'ready') return;
     if (
-      state?.kind !== 'ready' ||
       !state.data.miembros.some(
         (m) =>
           m.usuarioId === d.member.usuarioId &&
@@ -197,14 +319,16 @@ export class BranchAssignmentsComponent {
           m.asignada === d.member.asignada &&
           canChangeAssignment(m, state.data.sucursalActiva),
       )
-    )
+    ) {
+      this.writeConflict.prepare(() => this.reviewDifferences());
       return;
+    }
     this.saving.set(true);
     this.message.set(null);
     const finish = (text: string, error: boolean) => {
       this.saving.set(false);
-      this.draft.set(null);
-      if (this.current(d)) {
+      if (this.current(d) && this.writeConflict.isCurrent(d.ownerKey)) {
+        this.draft.set(null);
         this.message.set({ ...d, text, error });
         this.reload();
       }
@@ -217,10 +341,23 @@ export class BranchAssignmentsComponent {
         activa: !d.member.asignada,
         motivo: d.motivo.trim(),
       })
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.saving.set(false)),
+      )
       .subscribe({
         next: () => finish('Asignación actualizada.', false),
-        error: (err: unknown) => finish(problemMessage(err), true),
+        error: (err: unknown) => {
+          if (
+            this.current(d) &&
+            this.writeConflict.isCurrent(d.ownerKey) &&
+            isWriteConflict(err) &&
+            !!this.activeDraft()
+          ) {
+            this.saving.set(false);
+            this.writeConflict.prepare(() => this.reviewDifferences());
+          } else finish(problemMessage(err), true);
+        },
       });
   }
 }

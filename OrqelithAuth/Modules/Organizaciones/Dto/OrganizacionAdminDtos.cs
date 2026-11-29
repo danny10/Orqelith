@@ -155,7 +155,7 @@ public sealed record EstadoOrganizacionDto(bool Activa,
     [param: Required, StringLength(500)] string Motivo, [param: Required] string RowVersion);
 public sealed record AltaMiembroDto([param: Required] AltaUsuarioOrganizacionDto Usuario,
     [param: Required] string Rol, string[]? Permisos);
-public sealed record CambiarMiembroDto([param: Required] string Rol, string[]? Permisos, bool Activa);
+public sealed record CambiarMiembroDto([param: Required] string Rol, string[]? Permisos, bool Activa, byte[]? MembresiaVersion = null);
 public sealed class MiembrosListRequestDto : ListRequestDto
 {
     public string? Busqueda
@@ -175,7 +175,7 @@ public sealed record OrganizacionItem(Guid Id, string Nombre, bool Activa, strin
     string? NumeroIdentificacion, string? CorreoCorporativo, string? Ciudad, string? Pais,
     string? Moneda, DateTimeOffset CreadaUtc, DateTimeOffset? ActualizadaUtc, int Usuarios, byte[] RowVersion);
 public sealed record MiembroItem(Guid UsuarioId, string NombreCompleto, string? Email, string Rol,
-    string Permisos, bool Activa, bool UsuarioActivo, bool EmailConfirmado, bool OrganizacionActiva = true);
+    string Permisos, bool Activa, bool UsuarioActivo, bool EmailConfirmado, bool OrganizacionActiva = true, byte[]? MembresiaVersion = null);
 
 [System.Text.Json.Serialization.JsonDerivedType(typeof(OrganizacionAdministrativaDto))]
 public record OrganizacionPublicaDto(Guid Id, string Nombre, bool Activa, string? NombreComercial,

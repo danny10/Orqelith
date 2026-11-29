@@ -12,6 +12,7 @@ using OrqelithAuth.Modules.Organizaciones.Dto;
 using OrqelithAuth.Modules.Organizaciones.Entities;
 using OrqelithAuth.Modules.Users.Entities;
 using OrqelithCommon.Dto;
+using OrqelithCommon.Contracts;
 using OrqelithCommon.Exceptions;
 using OrqelithCommon.Security;
 using CompanyRoles = OrqelithCommon.Constants.Roles;
@@ -83,7 +84,7 @@ public sealed partial class OrganizacionesService
             Ciudad = m.Usuario.Ciudad,
             Direccion = m.Usuario.Direccion,
             Telefono = m.Usuario.PhoneNumber
-        } : null, m.Usuario.ActivacionAdministrativa, m.Usuario.CambioContrasenaPendiente, m.Organizacion.Activa, null, null, m.Usuario.SuspendidoPorOrganizacion));
+        } : null, m.Usuario.ActivacionAdministrativa, m.Usuario.CambioContrasenaPendiente, m.Organizacion.Activa, null, null, m.Usuario.SuspendidoPorOrganizacion, m.RowVersion));
         var items = await Project(ordered.ThenBy(m => m.OrganizacionId).ThenBy(m => m.UsuarioId).Skip((request.Pagina - 1) * request.TamanoPagina).Take(request.TamanoPagina)).ToListAsync(ct);
         if (grouped && items.Count > 0)
         {
@@ -138,7 +139,7 @@ public sealed partial class OrganizacionesService
     {
         if (string.IsNullOrWhiteSpace(dto.Motivo) || dto.Motivo.Length > 500)
             throw new BusinessException("Motivo obligatorio.");
-        if (dto.Seleccion is null || dto.Seleccion.Length is < 1 or > 100 || dto.Seleccion.Any(x => x is null) || dto.Seleccion.Distinct().Count() != dto.Seleccion.Length || dto.DestinoId.HasValue == dto.Activa.HasValue)
+        if (dto.Seleccion is null || dto.Seleccion.Length is < 1 or > 100 || dto.Seleccion.Any(x => x is null) || dto.Seleccion.Select(x => (x.OrganizacionId, x.UsuarioId)).Distinct().Count() != dto.Seleccion.Length || dto.DestinoId.HasValue == dto.Activa.HasValue)
             throw new BusinessException("Selecciona entre 1 y 100 membresías y una única acción.");
         if (dto.DestinoId.HasValue && dto.Seleccion.Select(x => x.UsuarioId).Distinct().Count() != dto.Seleccion.Length)
             throw new BusinessException("Selecciona una sola membresía de origen por usuario.");
@@ -154,6 +155,7 @@ public sealed partial class OrganizacionesService
             foreach (var item in dto.Seleccion)
             {
                 var source = await Source(item, actor, ct);
+                ConcurrencyVersion.RequireMatch(item.MembresiaVersion, source.RowVersion);
                 if (!source.Activa || !source.Usuario.Activo || !source.Usuario.AccesoHabilitado || !await db.Organizaciones.AnyAsync(o => o.Id == source.OrganizacionId && o.Activa, ct))
                     throw new BusinessException("Solo se asignan cuentas habilitadas, activas y con membresía activa.");
                 if (await db.Membresias.AnyAsync(m => m.OrganizacionId == dest && m.UsuarioId == item.UsuarioId, ct))
@@ -183,6 +185,7 @@ public sealed partial class OrganizacionesService
             foreach (var item in dto.Seleccion)
             {
                 var member = await Source(item, actor, ct);
+                ConcurrencyVersion.RequireMatch(item.MembresiaVersion, member.RowVersion);
                 // Only state changes are requested by this branch; never skip scope or organization checks.
                 var active = dto.Activa!.Value;
                 if (member.Activa == active)
@@ -193,7 +196,7 @@ public sealed partial class OrganizacionesService
                     omitted++;
                     continue;
                 }
-                await ChangeMemberCore(item.OrganizacionId, item.UsuarioId, new CambiarMiembroDto(member.Rol, member.Permisos.Split(',', StringSplitOptions.RemoveEmptyEntries), active), actor, trace, ct, dto.Motivo.Trim());
+                await ChangeMemberCore(item.OrganizacionId, item.UsuarioId, new CambiarMiembroDto(member.Rol, member.Permisos.Split(',', StringSplitOptions.RemoveEmptyEntries), active, item.MembresiaVersion), actor, trace, ct, dto.Motivo.Trim());
                 processed++;
             }
         await tx.CommitAsync(ct);
@@ -204,6 +207,7 @@ public sealed partial class OrganizacionesService
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         await UserAdminScope(actor, ct);
         var member = await Source(new(org, id), actor, ct);
+        ConcurrencyVersion.RequireMatch(dto.Cambios.MembresiaVersion, member.RowVersion);
         if (member.Rol != dto.RolAnterior || member.Permisos != dto.PermisosAnteriores || member.Activa != dto.ActivaAnterior)
             throw new ConflictException("La membresía cambió. Actualiza el listado.");
         await ChangeMemberCore(org, id, dto.Cambios, actor, trace, ct);
@@ -231,6 +235,8 @@ public sealed partial class OrganizacionesService
         }
         if (string.IsNullOrWhiteSpace(dto.NombreCompleto) || dto.NombreCompleto.Trim().Length > 180)
             throw new BusinessException("Nombre obligatorio.");
+        if (string.IsNullOrWhiteSpace(dto.Version))
+            throw new BusinessException("Versión de cuenta obligatoria.");
         if (dto.Version != user.ConcurrencyStamp)
             throw new ConflictException("La cuenta fue modificada. Actualiza el listado.");
         var before = AccountSnapshot(user);
@@ -283,6 +289,9 @@ public sealed partial class OrganizacionesService
             throw new BusinessException("Motivo obligatorio.");
         if (dto.Usuarios is null || dto.Usuarios.Length is < 1 or > 100 || dto.Usuarios.Distinct().Count() != dto.Usuarios.Length)
             throw new BusinessException("Selección inválida.");
+        if (dto.Versiones is null || dto.Versiones.Count != dto.Usuarios.Length ||
+            dto.Usuarios.Any(id => !dto.Versiones.TryGetValue(id, out var version) || string.IsNullOrWhiteSpace(version)))
+            throw new BusinessException("Cada cuenta seleccionada requiere su versión.");
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         var processed = 0;
         var omitted = 0;
@@ -291,6 +300,8 @@ public sealed partial class OrganizacionesService
             var user = await users.FindByIdAsync(id.ToString()) ?? throw new NotFoundException("Cuenta no encontrada.");
             if (id == actor.RequiredUserId() || await users.IsInRoleAsync(user, CompanyRoles.AdministradorGlobal))
                 throw new ForbiddenAppException("Cuenta no administrable desde esta vista.");
+            if (dto.Versiones[id] != user.ConcurrencyStamp)
+                throw new ConflictException(ConcurrencyVersion.ConflictMessage);
             var memberships = await db.Membresias.Where(m => m.UsuarioId == id).ToListAsync(ct);
             if (memberships.Count == 0)
                 throw new ConflictException("La cuenta no tiene organización.");

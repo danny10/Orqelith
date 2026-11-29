@@ -71,13 +71,15 @@ public class CobrosAuthorizationSqlTests
                 var repo = new CobroRepository(db);
                 Assert.Null(await repo.GetByIdAsync(cobroId, otroUsuario));
                 Assert.Empty(await repo.GetByPersonaAsync(personaId, otroUsuario));
-                Assert.False(await repo.TryUpdatePendienteAsync(cobroId, otroUsuario,
+                var current = await repo.GetByIdAsync(cobroId, userId);
+                Assert.NotNull(current);
+                Assert.Null(await repo.TryUpdatePendienteAsync(cobroId, otroUsuario, current!.RowVersion,
                     "Intento ajeno", DateOnly.FromDateTime(DateTime.UtcNow.AddDays(7)), DateTimeOffset.UtcNow));
                 Assert.NotNull(await repo.GetByIdAsync(cobroId, userId));
                 // El Administrador del sistema tiene acceso global, pero debe utilizar un JWT con ese rol.
                 Assert.NotNull(await repo.GetByIdAsync(cobroId, otroUsuario, true));
                 Assert.Single(await repo.GetByPersonaAsync(personaId, otroUsuario, true));
-                Assert.True(await repo.TryUpdatePendienteAsync(cobroId, otroUsuario,
+                Assert.NotNull(await repo.TryUpdatePendienteAsync(cobroId, otroUsuario, current.RowVersion,
                     "Modificado por administrador", DateOnly.FromDateTime(DateTime.UtcNow.AddDays(7)), DateTimeOffset.UtcNow, true));
                 var pagos = new PagoRepository(db);
                 await Assert.ThrowsAsync<NotFoundException>(() => pagos.ObtenerCobroAutorizadoAsync(cobroId, otroUsuario));

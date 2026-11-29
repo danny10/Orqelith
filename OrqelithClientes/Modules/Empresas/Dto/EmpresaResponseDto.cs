@@ -9,6 +9,11 @@ namespace OrqelithClientes.Modules.Empresas.Dto;
 /// </summary>
 public sealed class EmpresaResponseDto
 {
+    public byte[] RowVersion { get; set; } = Array.Empty<byte>();
+    public byte[]? EmpresaRowVersion
+    {
+        get; set;
+    }
     public Guid Id
     {
         get; set;

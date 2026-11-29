@@ -105,6 +105,12 @@
           ><app-icon [name]="d.usuario ? 'users' : d.account?.activo ? 'pause' : 'check'" />
           {{d.usuario ? 'Nueva cuenta personal' : d.account?.activo ? 'Desactivar cuenta' : 'Reactivar cuenta'}}</h2
         ><div mat-dialog-content class="orq-operation-fields">
+          @if (writeConflict.blocked()) {
+            <app-conflict-notice [busy]="reviewing()" (review)="reviewDifferences()" />
+            @if (reviewError()) {
+              <p class="form-error" role="alert">{{reviewError()}}</p>
+            }
+          }
           @if (d.usuario; as usuario) {
             <app-provision-fields
               [model]="usuario"
@@ -122,6 +128,7 @@
               [ngModel]="d.motivo"
               (ngModelChange)="editReason($event)"
               name="motivo"
+              [disabled]="saving() || reviewing()"
               required
             ></textarea>
           </label>
@@ -129,8 +136,16 @@
             <p class="form-error">Indica al menos cinco caracteres.</p>
           }</div
         ><mat-dialog-actions align="end"
-          ><button mat-stroked-button type="button" (click)="cancel()">Cancelar</button
-          ><button mat-flat-button type="submit" [disabled]="saving()"
+          ><button
+            mat-stroked-button
+            type="button"
+            (click)="cancel()"
+            [disabled]="saving() || reviewing()"
+            >Cancelar</button
+          ><button
+            mat-flat-button
+            type="submit"
+            [disabled]="saving() || reviewing() || writeConflict.blocked()"
             >Confirmar</button
           ></mat-dialog-actions
         ></form

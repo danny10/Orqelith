@@ -141,6 +141,7 @@ public sealed class ClientesOwnershipSqlTests
             await Assert.ThrowsAsync<NotFoundException>(() => personaService.UpdateAsync(natural.Id,
                 new UpdatePersonaDto
                 {
+                    RowVersion = new byte[8],
                     Nombres = "Intruso",
                     Apellidos = "Intento",
                     Email = "intruso@demo.local"
@@ -149,6 +150,8 @@ public sealed class ClientesOwnershipSqlTests
             await Assert.ThrowsAsync<NotFoundException>(() => empresaService.UpdateAsync(company.Id,
                 new ActualizarEmpresaDto
                 {
+                    RowVersion = new byte[8],
+                    EmpresaRowVersion = new byte[8],
                     RazonSocial = "Empresa intrusa",
                     Email = "intruso@demo.local",
                     Pais = "Colombia"
@@ -159,6 +162,7 @@ public sealed class ClientesOwnershipSqlTests
             var adminPersona = await personaService.UpdateAsync(natural.Id,
                 new UpdatePersonaDto
                 {
+                    RowVersion = (await persons.GetByIdAsync(natural.Id, owner))!.RowVersion,
                     Nombres = "Ana",
                     Apellidos = "Actualizada",
                     Email = "ana@demo.local",
@@ -169,6 +173,8 @@ public sealed class ClientesOwnershipSqlTests
             var adminEmpresa = await empresaService.UpdateAsync(company.Id,
                 new ActualizarEmpresaDto
                 {
+                    RowVersion = (await companies.GetPersonaJuridicaAsync(company.Id, owner))!.RowVersion,
+                    EmpresaRowVersion = (await companies.GetDetalleAsync(company.Id, owner))!.RowVersion,
                     RazonSocial = "Prueba SAS admin",
                     Email = "empresa@demo.local",
                     Pais = "Colombia"

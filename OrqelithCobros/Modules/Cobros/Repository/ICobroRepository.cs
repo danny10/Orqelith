@@ -11,12 +11,12 @@ public interface ICobroRepository
 {
     Task<Cobro?> GetByIdAsync(Guid id, Guid usuarioId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<Cobro>> GetByPersonaAsync(Guid personaId, Guid usuarioId, CancellationToken cancellationToken = default);
-    Task<bool> TryUpdatePendienteAsync(Guid id, Guid usuarioId, string descripcion, DateOnly fechaVencimiento, DateTimeOffset fechaActualizacionUtc);
+    Task<Cobro?> TryUpdatePendienteAsync(Guid id, Guid usuarioId, byte[] rowVersion, string descripcion, DateOnly fechaVencimiento, DateTimeOffset fechaActualizacionUtc);
     Task<(int Total, IReadOnlyList<Cobro> Registros)> PageByPersonaAsync(CobrosListRequestDto request, Guid usuarioId, bool esAdministrador, CancellationToken cancellationToken = default);
     Task AddAsync(Cobro cobro);
     Task SaveChangesAsync();
 
     Task<Cobro?> GetByIdAsync(Guid id, Guid usuarioId, bool esAdministrador, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<Cobro>> GetByPersonaAsync(Guid personaId, Guid usuarioId, bool esAdministrador, CancellationToken cancellationToken = default);
-    Task<bool> TryUpdatePendienteAsync(Guid id, Guid usuarioId, string descripcion, DateOnly fechaVencimiento, DateTimeOffset fechaActualizacionUtc, bool esAdministrador);
+    Task<Cobro?> TryUpdatePendienteAsync(Guid id, Guid usuarioId, byte[] rowVersion, string descripcion, DateOnly fechaVencimiento, DateTimeOffset fechaActualizacionUtc, bool esAdministrador);
 }

@@ -37,6 +37,7 @@ public sealed class ClienteFieldLimitsTests
     {
         var dto = new UpdatePersonaDto
         {
+            RowVersion = new byte[8],
             Nombres = new string('A', length),
             Apellidos = new string('B', length),
             Email = "cliente@example.test"

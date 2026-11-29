@@ -102,6 +102,13 @@ namespace OrqelithCobros.Migrations
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("VALOR_TOTAL");
 
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion")
+                        .HasColumnName("ROW_VERSION");
+
                     b.HasKey("Id");
                     b.HasIndex("OrganizacionId", "PersonaId", "FechaCreacionUtc", "Id").HasDatabaseName("IX_Cobro_ORG_PERSONA_FECHA_ID");
 

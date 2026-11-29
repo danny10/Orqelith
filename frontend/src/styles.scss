@@ -557,7 +557,7 @@ mat-card {
   outline: 2px solid var(--brand);
   outline-offset: 2px;
 }
-input:not([type='checkbox']):focus,
+input:not([type='checkbox']):not([type='radio']):focus,
 textarea:focus,
 select:focus {
   border-color: var(--brand);
@@ -653,6 +653,9 @@ textarea.ng-invalid.ng-touched {
 .orq-data-table tbody tr:hover {
   background: var(--hover-surface);
 }
+.orq-data-table tbody tr.orq-selectable-row:has(> td input[type='checkbox']:enabled) {
+  cursor: pointer;
+}
 :root {
   --mat-sys-primary: var(--brand);
   --mat-sys-on-primary: #fff;
@@ -670,15 +673,8 @@ textarea.ng-invalid.ng-touched {
 .orq-data-table .mat-sort-header-arrow {
   color: var(--header-text);
 }
-.orq-data-table th input[type='checkbox'] {
-  accent-color: var(--header-text);
-}
 .orq-data-table th :is(button, input[type='checkbox']):focus-visible {
   outline-color: var(--header-text);
-}
-input[type='radio'],
-input[type='checkbox'] {
-  accent-color: var(--brand);
 }
 
 .orq-filter-panel {
@@ -701,7 +697,7 @@ input[type='checkbox'] {
   color: var(--muted);
   font-size: 13px;
 }
-.orq-form-fields input,
+.orq-form-fields input:not([type='checkbox']):not([type='radio']),
 .orq-form-fields select {
   padding: 11px;
   border: 1px solid var(--border);
@@ -795,7 +791,7 @@ input[type='checkbox'] {
   width: 100%;
 }
 .orq-combo input,
-.orq-filter-panel label > input:not([type='checkbox']),
+.orq-filter-panel label > input:not([type='checkbox']):not([type='radio']),
 .orq-filter-panel label > select {
   display: block;
   width: 100%;
@@ -1018,16 +1014,6 @@ input[type='checkbox'] {
   .orq-list-filters .orq-filter-actions {
     grid-column: 1/-1;
   }
-}
-.orq-data-table input[type='checkbox'],
-.orq-check input[type='checkbox'],
-.checkbox input[type='checkbox'] {
-  accent-color: #059669;
-  width: 17px;
-  height: 17px;
-  cursor: pointer;
-  margin: 0;
-  flex: none;
 }
 .mat-mdc-menu-panel.orq-row-actions {
   background: var(--surface);
@@ -1383,7 +1369,7 @@ input[type='checkbox'] {
     sans-serif;
   color: var(--muted);
 }
-.orq-field input,
+.orq-field input:not([type='checkbox']):not([type='radio']),
 .orq-field select,
 .orq-field textarea,
 .orq-reviewer-paging select {
@@ -1400,7 +1386,7 @@ input[type='checkbox'] {
     sans-serif;
   padding: 10px 12px;
 }
-.orq-field input,
+.orq-field input:not([type='checkbox']):not([type='radio']),
 .orq-field select {
   height: var(--field-height);
 }
@@ -1421,13 +1407,6 @@ input[type='checkbox'] {
   align-items: center;
   gap: 8px;
   margin: 0;
-}
-.orq-operation-fields > .orq-check input {
-  width: 17px;
-  height: 17px;
-  flex: none;
-  margin: 0;
-  accent-color: var(--brand);
 }
 .orq-reviewer-paging {
   display: flex;
@@ -1469,7 +1448,7 @@ input[type='checkbox'] {
 }
 
 /* Shared presentation for auth and all administrative forms. */
-.orq-field input,
+.orq-field input:not([type='checkbox']):not([type='radio']),
 .orq-field textarea,
 .orq-field select {
   box-sizing: border-box;
@@ -1613,5 +1592,105 @@ input[type='checkbox'] {
 @media (max-width: 600px) {
   .orq-dialog-facts {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* One visual size (14px) and one native interaction target (24px). */
+input:is([type='checkbox'], [type='radio']) {
+  --choice-border: #047857;
+  --choice-fill: #047857;
+  --choice-surface: var(--surface);
+  appearance: none;
+  display: inline-block;
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  flex: 0 0 24px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  vertical-align: middle;
+  background-color: transparent;
+  background-position: center;
+  background-repeat: no-repeat;
+  accent-color: var(--choice-fill);
+  cursor: pointer;
+}
+.dark-theme input:is([type='checkbox'], [type='radio']) {
+  --choice-border: #34d399;
+}
+.orq-data-table th input:is([type='checkbox'], [type='radio']) {
+  --choice-border: var(--header-text);
+  --choice-surface: var(--header-background);
+}
+input[type='checkbox'] {
+  background-image:
+    linear-gradient(var(--choice-surface), var(--choice-surface)),
+    linear-gradient(var(--choice-border), var(--choice-border));
+  background-size:
+    12px 12px,
+    14px 14px;
+}
+input[type='checkbox']:checked {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8l3 3 7-7' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"),
+    linear-gradient(var(--choice-fill), var(--choice-fill)),
+    linear-gradient(var(--choice-border), var(--choice-border));
+  background-size:
+    12px 12px,
+    12px 12px,
+    14px 14px;
+}
+input[type='checkbox']:indeterminate {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8h10' stroke='white' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E"),
+    linear-gradient(var(--choice-fill), var(--choice-fill)),
+    linear-gradient(var(--choice-border), var(--choice-border));
+  background-size:
+    12px 12px,
+    12px 12px,
+    14px 14px;
+}
+input[type='radio'] {
+  background-image: radial-gradient(
+    circle,
+    var(--choice-surface) 5px,
+    var(--choice-border) 6px,
+    var(--choice-border) 6.5px,
+    transparent 7px
+  );
+  background-size: 14px 14px;
+}
+input[type='radio']:checked {
+  background-image: radial-gradient(
+    circle,
+    var(--choice-border) 3px,
+    var(--choice-surface) 3.5px,
+    var(--choice-surface) 5px,
+    var(--choice-border) 6px,
+    var(--choice-border) 6.5px,
+    transparent 7px
+  );
+}
+input:is([type='checkbox'], [type='radio']):focus-visible {
+  outline: 2px solid var(--choice-border);
+  outline-offset: 1px;
+}
+input:is([type='checkbox'], [type='radio']):disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+@media (forced-colors: active) {
+  input:is([type='checkbox'], [type='radio']) {
+    appearance: auto;
+    background: none;
+    opacity: 1;
+    accent-color: auto;
+  }
+  input:is([type='checkbox'], [type='radio']):focus-visible {
+    outline-color: Highlight;
   }
 }

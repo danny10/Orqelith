@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
+import { LOCAL_ERROR_PRESENTATION } from '../interceptors/error.interceptor';
 import { environment } from '../../../environments/environment';
 import { Paged } from './contracts';
 import { PersonalData, normalizePersonal, fullName } from './personal-data';
@@ -28,6 +29,9 @@ import {
 @Injectable({ providedIn: 'root' })
 export class OrganizationManagementApi {
   private readonly http = inject(HttpClient);
+  private localContext() {
+    return new HttpContext().set(LOCAL_ERROR_PRESENTATION, true);
+  }
   private readonly base = `${environment.authApi}/api/organizaciones`;
   private url(id: string): string {
     return `${this.base}/${encodeURIComponent(id)}`;
@@ -41,6 +45,13 @@ export class OrganizationManagementApi {
       ...filter,
     });
   }
+  stateSelection(ids: string[]) {
+    return this.http.post<OrganizationPage>(
+      `${this.base}/listar`,
+      { ids, pagina: 1, tamanoPagina: 100, ordenCampo: 'nombre', ordenDireccion: 'asc' },
+      { context: this.localContext() },
+    );
+  }
   detail(id: string | null) {
     return this.http.get<DetailResponse>(id ? this.url(id) : `${this.base}/actual`);
   }
@@ -52,7 +63,11 @@ export class OrganizationManagementApi {
     });
   }
   update(id: string, datos: OrganizationData, rowVersion: string) {
-    return this.http.put<DetailResponse>(this.url(id), { datos, rowVersion });
+    return this.http.put<DetailResponse>(
+      this.url(id),
+      { datos, rowVersion },
+      { context: this.localContext() },
+    );
   }
   state(id: string, activa: boolean, motivo: string, rowVersion: string) {
     return this.http.patch<DetailResponse & { sesionesRevocadas: number }>(
@@ -61,14 +76,22 @@ export class OrganizationManagementApi {
     );
   }
   stateImpact(seleccion: OrganizationSelection[], activa: boolean) {
-    return this.http.post<OrganizationImpact>(`${this.base}/estado/impacto`, { seleccion, activa });
+    return this.http.post<OrganizationImpact>(
+      `${this.base}/estado/impacto`,
+      { seleccion, activa },
+      { context: this.localContext() },
+    );
   }
   batchState(seleccion: OrganizationSelection[], activa: boolean, motivo: string) {
-    return this.http.post<OrganizationBatchResult>(`${this.base}/estado/lote`, {
-      seleccion,
-      activa,
-      motivo,
-    });
+    return this.http.post<OrganizationBatchResult>(
+      `${this.base}/estado/lote`,
+      {
+        seleccion,
+        activa,
+        motivo,
+      },
+      { context: this.localContext() },
+    );
   }
   members(id: string, pagina: number, filter: MemberFilter, tamanoPagina = 20) {
     return this.http.post<Paged<Member>>(`${this.url(id)}/usuarios/listar`, {
@@ -121,17 +144,27 @@ export class OrganizationManagementApi {
     activa: boolean | null,
     motivo: string,
   ) {
-    return this.http.post<UserBatchResult>(`${this.management}/membresias/lote`, {
-      seleccion,
-      destinoId,
-      activa,
-      motivo,
-    });
+    return this.http.post<UserBatchResult>(
+      `${this.management}/membresias/lote`,
+      {
+        seleccion,
+        destinoId,
+        activa,
+        motivo,
+      },
+      { context: this.localContext() },
+    );
   }
   editAccess(m: ManagedMember, cambios: MemberChange) {
     return this.http.put<void>(
       `${this.management}/${encodeURIComponent(m.organizacionId)}/${encodeURIComponent(m.usuarioId)}/membresia`,
-      { cambios, rolAnterior: m.rol, permisosAnteriores: m.permisos, activaAnterior: m.activa },
+      {
+        cambios: { ...cambios, membresiaVersion: m.membresiaVersion ?? null },
+        rolAnterior: m.rol,
+        permisosAnteriores: m.permisos,
+        activaAnterior: m.activa,
+      },
+      { context: this.localContext() },
     );
   }
   editAccount(m: ManagedMember, personal: PersonalData) {
@@ -143,14 +176,29 @@ export class OrganizationManagementApi {
         datosPersonales: normalizePersonal(personal),
         version: m.version,
       },
+      { context: this.localContext() },
     );
   }
-  accountState(usuarios: string[], activo: boolean, motivo: string) {
-    return this.http.post<UserBatchResult>(`${this.management}/cuentas/estado`, {
-      usuarios,
-      activo,
-      motivo,
-    });
+  accountState(rows: ManagedMember[], activo: boolean, motivo: string) {
+    const usuarios = [...new Set(rows.map((m) => m.usuarioId))];
+    const versiones = Object.fromEntries(
+      usuarios.map((id) => {
+        const stamps = new Set(
+          rows.filter((m) => m.usuarioId === id).map((m) => m.version ?? null),
+        );
+        return [id, stamps.size === 1 ? [...stamps][0] : null];
+      }),
+    );
+    return this.http.post<UserBatchResult>(
+      `${this.management}/cuentas/estado`,
+      {
+        usuarios,
+        versiones,
+        activo,
+        motivo,
+      },
+      { context: this.localContext() },
+    );
   }
   audit(id: string, pagina: number, filter: AuditFilter, tamanoPagina = 20) {
     return this.http.post<Paged<AuditEntry>>(

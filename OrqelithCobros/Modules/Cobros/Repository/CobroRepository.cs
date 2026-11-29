@@ -69,23 +69,23 @@ public sealed class CobroRepository : ICobroRepository
     }
 
     // Evita que una edición iniciada como Pendiente se confirme tras un pago concurrente.
-    public Task<bool> TryUpdatePendienteAsync(Guid id, Guid usuarioId, string descripcion, DateOnly fechaVencimiento, DateTimeOffset fechaActualizacionUtc) =>
-        TryUpdatePendienteAsync(id, usuarioId, descripcion, fechaVencimiento, fechaActualizacionUtc, false);
+    public Task<Cobro?> TryUpdatePendienteAsync(Guid id, Guid usuarioId, byte[] rowVersion, string descripcion, DateOnly fechaVencimiento, DateTimeOffset fechaActualizacionUtc) =>
+        TryUpdatePendienteAsync(id, usuarioId, rowVersion, descripcion, fechaVencimiento, fechaActualizacionUtc, false);
 
-    public async Task<bool> TryUpdatePendienteAsync(Guid id, Guid usuarioId, string descripcion, DateOnly fechaVencimiento, DateTimeOffset fechaActualizacionUtc, bool esAdministrador)
+    public async Task<Cobro?> TryUpdatePendienteAsync(Guid id, Guid usuarioId, byte[] rowVersion, string descripcion, DateOnly fechaVencimiento, DateTimeOffset fechaActualizacionUtc, bool esAdministrador)
     {
         // La escritura y la auditoría se confirman en la misma transacción.
         var orgId = _db.TenantId ?? throw new UnauthorizedAppException("Seleccione una organización para modificar cobros.");
         await using var transaction = await _db.Database.BeginTransactionAsync();
         var affected = await _db.Cobros
             .Where(c => c.Id == id && (esAdministrador || c.UsuarioId == usuarioId) &&
-                        c.Estado == EstadoCobro.Pendiente)
+                        c.Estado == EstadoCobro.Pendiente && c.RowVersion == rowVersion)
             .ExecuteUpdateAsync(set => set
                 .SetProperty(c => c.Descripcion, descripcion)
                 .SetProperty(c => c.FechaVencimiento, fechaVencimiento)
                 .SetProperty(c => c.FechaActualizacionUtc, (DateTimeOffset?)fechaActualizacionUtc));
         if (affected != 1)
-            return false;
+            return null;
         _db.AuditoriaOperaciones.Add(new AuditRecord
         {
             OrganizacionId = orgId,
@@ -95,8 +95,10 @@ public sealed class CobroRepository : ICobroRepository
             Operacion = "ACTUALIZAR"
         });
         await _db.SaveChangesAsync();
+        var updated = await _db.Cobros.AsNoTracking().SingleAsync(c => c.Id == id &&
+            (esAdministrador || c.UsuarioId == usuarioId));
         await transaction.CommitAsync();
-        return true;
+        return updated;
     }
 
     public async Task AddAsync(Cobro cobro) => await _db.Cobros.AddAsync(cobro);

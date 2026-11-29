@@ -1,6 +1,6 @@
 # HTTP routes and Postman coverage
 
-Static inspection of Route/Http attributes and health endpoints in baseline `400adab`. 89/89 routes have an associated request; 197 requests. Not functional coverage or execution evidence. SignalR and offline utilities are not REST routes.
+Static inspection of Route/Http attributes and health endpoints in baseline `400adab`. 89/89 routes have an associated request; 197 requests in that historical baseline; 207 in E1-P1. Not functional coverage or execution evidence. SignalR and offline utilities are not REST routes.
 
 | Service | HTTP | Route | Controller / source | Postman |
 |---|---|---|---|---|
@@ -72,19 +72,19 @@ Static inspection of Route/Http attributes and health endpoints in baseline `400
 | authUrl | PUT | `/api/personal/espacio` | `OrqelithAuth/Modules/Personal/EspacioPersonalController.cs` | 09.09 |
 | authUrl | PUT | `/api/usuarios/gestion/{org:guid}/{id:guid}` | `OrqelithAuth/Modules/Users/GestionUsuariosController.cs` | 20.05 |
 | authUrl | PUT | `/api/usuarios/gestion/{org:guid}/{id:guid}/membresia` | `OrqelithAuth/Modules/Users/GestionUsuariosController.cs` | 20.09 |
-| clientesUrl | GET | `/api/empresas/{id:guid}` | `OrqelithClientes/Modules/Empresas/EmpresasController.cs` | 03.07, 18.05 |
-| clientesUrl | GET | `/api/personas/{id:guid}` | `OrqelithClientes/Modules/Personas/PersonasController.cs` | 03.04, 11.06, 12.06, 12.07, 12.08, 24.03, 24.06, 24.07 |
+| clientesUrl | GET | `/api/empresas/{id:guid}` | `OrqelithClientes/Modules/Empresas/EmpresasController.cs` | 03.07, 03.08d, 18.05 |
+| clientesUrl | GET | `/api/personas/{id:guid}` | `OrqelithClientes/Modules/Personas/PersonasController.cs` | 03.04, 03.05c, 11.06, 12.06, 12.07, 12.08, 24.03, 24.06, 24.07 |
 | clientesUrl | GET | `/health` | `OrqelithClientes/Program.cs` | 00.02, 18.02 |
 | clientesUrl | GET | `/health/ready` | `OrqelithClientes/Program.cs` | 00.05 |
 | clientesUrl | POST | `/api/empresas` | `OrqelithClientes/Modules/Empresas/EmpresasController.cs` | 03.02, 11.05, 12.04 |
 | clientesUrl | POST | `/api/empresas/listar` | `OrqelithClientes/Modules/Empresas/EmpresasController.cs` | 03.06, 14.03 |
 | clientesUrl | POST | `/api/personas` | `OrqelithClientes/Modules/Personas/PersonasController.cs` | 03.01, 12.03 |
 | clientesUrl | POST | `/api/personas/listar` | `OrqelithClientes/Modules/Personas/PersonasController.cs` | 03.03, 14.01, 14.02, 14.05, 15.08, 23.02, 24.01, 24.02, 24.04, 24.05, 25.05 |
-| clientesUrl | PUT | `/api/empresas/{id:guid}` | `OrqelithClientes/Modules/Empresas/EmpresasController.cs` | 03.08 |
-| clientesUrl | PUT | `/api/personas/{id:guid}` | `OrqelithClientes/Modules/Personas/PersonasController.cs` | 03.05, 18.04 |
+| clientesUrl | PUT | `/api/empresas/{id:guid}` | `OrqelithClientes/Modules/Empresas/EmpresasController.cs` | 03.08, 03.08a, 03.08b, 03.08c |
+| clientesUrl | PUT | `/api/personas/{id:guid}` | `OrqelithClientes/Modules/Personas/PersonasController.cs` | 03.05, 03.05a, 03.05b, 18.04 |
 | cobrosUrl | GET | `/api/cobros/{cobroId:guid}/conciliacion` | `OrqelithCobros/Modules/Conciliacion/ConciliacionController.cs` | 07.03 |
 | cobrosUrl | GET | `/api/cobros/{cobroId:guid}/saldo` | `OrqelithCobros/Modules/Pagos/PagosController.cs` | 04.03, 04.06, 04.10 |
-| cobrosUrl | GET | `/api/cobros/{id:guid}` | `OrqelithCobros/Modules/Cobros/CobrosController.cs` | 04.02, 04.14, 04.18, 18.06, 25.03 |
+| cobrosUrl | GET | `/api/cobros/{id:guid}` | `OrqelithCobros/Modules/Cobros/CobrosController.cs` | 04.02, 04.14, 04.17c, 04.18, 18.06, 25.03 |
 | cobrosUrl | GET | `/health` | `OrqelithCobros/Program.cs` | 00.03, 18.03 |
 | cobrosUrl | GET | `/health/ready` | `OrqelithCobros/Program.cs` | 00.06 |
 | cobrosUrl | POST | `/api/cobros` | `OrqelithCobros/Modules/Cobros/CobrosController.cs` | 04.01, 04.16, 12.05 |
@@ -92,4 +92,4 @@ Static inspection of Route/Http attributes and health endpoints in baseline `400
 | cobrosUrl | POST | `/api/cobros/{cobroId:guid}/abonos` | `OrqelithCobros/Modules/Pagos/PagosController.cs` | 04.04, 04.05, 04.07, 04.08, 04.13, 18.07 |
 | cobrosUrl | POST | `/api/cobros/{cobroId:guid}/movimientos` | `OrqelithCobros/Modules/Pagos/PagosController.cs` | 04.12 |
 | cobrosUrl | POST | `/api/cobros/{cobroId:guid}/pagos` | `OrqelithCobros/Modules/Pagos/PagosController.cs` | 04.09, 04.11 |
-| cobrosUrl | PUT | `/api/cobros/{id:guid}` | `OrqelithCobros/Modules/Cobros/CobrosController.cs` | 04.17 |
+| cobrosUrl | PUT | `/api/cobros/{id:guid}` | `OrqelithCobros/Modules/Cobros/CobrosController.cs` | 04.17, 04.17a, 04.17b |

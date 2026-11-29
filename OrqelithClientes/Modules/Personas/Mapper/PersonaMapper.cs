@@ -26,6 +26,7 @@ public static class PersonaMapper
     public static PersonaResponseDto ToResponse(Persona p) => new()
     {
         Id = p.Id,
+        RowVersion = p.RowVersion,
         TipoPersona = p.TipoPersona,
         TipoDocumento = p.TipoDocumento,
         NumeroDocumento = p.NumeroDocumento,

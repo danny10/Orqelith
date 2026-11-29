@@ -84,12 +84,14 @@ public class PersonaServiceTests
             Id = Guid.NewGuid(),
             PropietarioUsuarioId = _usuarioId,
             TipoPersona = TipoPersona.Natural,
+            RowVersion = new byte[8],
             Nombres = "Ana",
             Apellidos = "López"
         };
         _repo.Setup(x => x.GetByIdAsync(actual.Id, _usuarioId, CancellationToken.None)).ReturnsAsync(actual);
         var dto = new UpdatePersonaDto
         {
+            RowVersion = actual.RowVersion,
             Nombres = "Ana",
             Apellidos = "",
             Email = "ana@test.local"
@@ -106,6 +108,7 @@ public class PersonaServiceTests
             Id = Guid.NewGuid(),
             PropietarioUsuarioId = _usuarioId,
             TipoPersona = TipoPersona.Natural,
+            RowVersion = new byte[8],
             TipoDocumento = "CC",
             NumeroDocumento = "123",
             Nombres = "Ana",
@@ -114,6 +117,7 @@ public class PersonaServiceTests
         _repo.Setup(x => x.GetByIdAsync(actual.Id, _usuarioId, CancellationToken.None)).ReturnsAsync(actual);
         var dto = new UpdatePersonaDto
         {
+            RowVersion = actual.RowVersion,
             Nombres = "Laura",
             Apellidos = "Pérez",
             Email = "laura@test.local"

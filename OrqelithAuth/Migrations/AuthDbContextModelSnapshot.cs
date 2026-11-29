@@ -439,6 +439,7 @@ namespace OrqelithAuth.Migrations
                     b.Property<bool>("Activa").HasColumnType("bit").HasColumnName("ACTIVA");
                     b.Property<string>("Permisos").IsRequired().HasMaxLength(1000).HasColumnType("nvarchar(1000)").HasColumnName("PERMISOS");
                     b.Property<string>("Rol").IsRequired().HasMaxLength(40).HasColumnType("nvarchar(40)").HasColumnName("ROL");
+                    b.Property<byte[]>("RowVersion").IsConcurrencyToken().IsRequired().ValueGeneratedOnAddOrUpdate().HasColumnType("rowversion").HasColumnName("ROW_VERSION");
                     b.HasKey("OrganizacionId", "UsuarioId");
                     b.HasIndex("UsuarioId");
                     b.ToTable("Membresia");

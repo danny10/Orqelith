@@ -5,6 +5,12 @@ namespace OrqelithClientes.Modules.Personas.Dto;
 
 public sealed class UpdatePersonaDto
 {
+    [Required, MinLength(8), MaxLength(8)]
+    public byte[]? RowVersion
+    {
+        get; set;
+    }
+
     [StringLength(ClienteFieldLimits.Nombres)]
     public string? Nombres
     {

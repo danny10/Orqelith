@@ -10,6 +10,7 @@
       ><app-icon name="plus" /> Nueva organización</a
     ></div
   >
+
   @if (data(); as p) {
     <div class="metrics"
       ><article
@@ -88,12 +89,8 @@
           emptyLabel="Todos los tipos"
           (valueChange)="kind=$event" /></label
       ><div class="orq-filter-actions"
-        ><button mat-flat-button type="submit" [disabled]="pending()||confirming()">Buscar</button
-        ><button
-          mat-stroked-button
-          type="button"
-          [disabled]="pending()||confirming()"
-          (click)="reset()"
+        ><button mat-flat-button type="submit" [disabled]="operationBusy()">Buscar</button
+        ><button mat-stroked-button type="button" [disabled]="operationBusy()" (click)="reset()"
           >Limpiar</button
         ></div
       ></div
@@ -110,14 +107,14 @@
       ><button
         mat-stroked-button
         class="danger-text"
-        [disabled]="!canDisable()||pending()||confirming()||loading()"
+        [disabled]="!canDisable()||operationBusy()||loading()"
         (click)="beginBatch(false)"
-        ><app-icon name="pause" /> Desactivar seleccionadas</button
+        ><app-icon name="pause" /> Desactivar seleccionadas{{disableCount() ? " ("+disableCount()+")" : ""}}</button
       ><button
         mat-stroked-button
-        [disabled]="!canEnable()||pending()||confirming()||loading()"
+        [disabled]="!canEnable()||operationBusy()||loading()"
         (click)="beginBatch(true)"
-        ><app-icon name="check" /> Reactivar seleccionadas</button
+        ><app-icon name="check" /> Reactivar seleccionadas{{enableCount() ? " ("+enableCount()+")" : ""}}</button
       ></div
     ></div
   >
@@ -141,7 +138,7 @@
                 aria-label="Seleccionar organizaciones de esta página"
                 [checked]="allSelected()"
                 [indeterminate]="selected().length>0&&!allSelected()"
-                [disabled]="loading()||pending()||confirming()"
+                [disabled]="loading()||operationBusy()"
                 (change)="toggleAll()" /></th
             ><th
               [attr.aria-sort]="sort==='nombre'?(direction==='asc'?'ascending':'descending'):'none'"
@@ -203,13 +200,14 @@
           ></thead
         ><tbody>
           @for (org of p.registros; track org.id) {
-            <tr [class.selected-row]="checked(org)"
+            <tr [class.selected-row]="checked(org)" [orqRowSelection]="rowCheckbox"
               ><td class="selection-cell"
                 ><input
+                  #rowCheckbox
                   type="checkbox"
                   [attr.aria-label]="'Seleccionar '+org.nombre"
                   [checked]="checked(org)"
-                  [disabled]="loading()||pending()||confirming()"
+                  [disabled]="loading()||operationBusy()"
                   (change)="toggle(org)" /></td
               ><td
                 ><div class="org-cell"
@@ -230,7 +228,7 @@
               ><td class="actions"
                 ><button
                   mat-flat-button
-                  [disabled]="!org.activa || pending() || session.contextChanging()"
+                  [disabled]="!org.activa || operationBusy() || session.contextChanging()"
                   (click)="enter(org)"
                   >{{session.organizationId()===org.id?'Seleccionada':'Ingresar'}}</button
                 ><button
@@ -248,7 +246,7 @@
                     mat-menu-item
                     class="orq-separated-action"
                     [class.orq-danger-action]="org.activa"
-                    [disabled]="pending()||confirming()||loading()"
+                    [disabled]="operationBusy()||loading()"
                     (click)="beginState(org)"
                     ><app-icon [name]="org.activa?'pause':'check'" />
                     {{org.activa?'Desactivar organización':'Reactivar organización'}}</button
@@ -266,7 +264,7 @@
       [pages]="p.totalPaginas"
       [total]="p.totalRegistros"
       [size]="pageSize"
-      [busy]="loading()||pending()||confirming()"
+      [busy]="loading()||operationBusy()"
       (pageChange)="page($event)"
       (sizeChange)="resize($event)"
     />

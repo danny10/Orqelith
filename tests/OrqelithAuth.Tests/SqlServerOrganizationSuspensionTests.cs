@@ -208,6 +208,49 @@ new OrganizacionSeleccionDto(b.Id,Convert.ToBase64String(new byte[8]))
             Assert.True((await db.Users.FindAsync(adminB.Id))!.Activo);
             Assert.False((await db.Users.FindAsync(disabled.Id))!.Activo);
             Assert.NotNull((await db.RefreshTokens.FindAsync(tb.Id))!.RevocadoUtc); // never restore revoked tokens
+
+            // The global exact-ID lookup is bounded, authorized and independent of the UI page.
+            var selectedPage = await service.List(new()
+            {
+                Ids = [b.Id],
+                TamanoPagina = 100
+            }, actor, default);
+            Assert.Equal(1, selectedPage.TotalRegistros);
+            Assert.Equal(b.Id, Assert.Single(selectedPage.Registros).Id);
+            Assert.Equal(2, selectedPage.Resumen.Total);
+            Assert.True(Assert.Single(selectedPage.Registros).Activa);
+            Assert.Equal(0, (await service.List(new()
+            {
+                Ids = [Guid.NewGuid()]
+            }, actor, default)).TotalRegistros);
+            await Assert.ThrowsAsync<ForbiddenAppException>(() => service.List(new() { Ids = [b.Id] }, adminActor, default));
+            var withoutMfa = new ClaimsPrincipal(new ClaimsIdentity(new[]
+            {
+                new Claim(ClaimTypes.NameIdentifier, global.Id.ToString()),
+                new Claim(ClaimTypes.Role, Roles.AdministradorGlobal)
+            }, "test"));
+            await Assert.ThrowsAsync<ForbiddenAppException>(() => service.List(new() { Ids = [b.Id] }, withoutMfa, default));
+            foreach (var invalidIds in new Guid[][] { [], [Guid.Empty], [b.Id, b.Id], Enumerable.Range(0, 101).Select(_ => Guid.NewGuid()).ToArray() })
+                await Assert.ThrowsAsync<BusinessException>(() => service.List(new() { Ids = invalidIds }, actor, default));
+
+            // A preview may return 409 even when the state/version has not changed.
+            // An inactive organization without a viable administrator cannot be reactivated.
+            var empty = new Organizacion { Nombre = "Sin administrador", Activa = false };
+            db.Organizaciones.Add(empty);
+            await db.SaveChangesAsync();
+            var emptyVersion = Convert.ToBase64String(empty.RowVersion);
+            var activateEmpty = new LoteOrganizacionesDto([new(empty.Id, emptyVersion)], true, "reactivación bloqueada");
+            var previewConflict = await Assert.ThrowsAsync<ConflictException>(() => service.PreviewState(activateEmpty, actor, default));
+            Assert.Contains("administrador", previewConflict.Message);
+            await Assert.ThrowsAsync<ConflictException>(() => service.BatchState(activateEmpty, actor, "blocked-enable", default));
+            db.ChangeTracker.Clear();
+            var emptyPage = await service.List(new()
+            {
+                Ids = [empty.Id]
+            }, actor, default);
+            Assert.False(Assert.Single(emptyPage.Registros).Activa);
+            Assert.Equal(emptyVersion, Convert.ToBase64String(Assert.Single(emptyPage.Registros).RowVersion));
+            Assert.False(await db.EventosAuditoria.AnyAsync(e => e.OrganizacionId == empty.Id));
         }
         finally
         {

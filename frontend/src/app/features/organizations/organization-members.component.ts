@@ -1,7 +1,11 @@
+import { RowSelectionDirective } from '../../shared/directives/row-selection.directive';
 import { foregroundRefreshEvents } from '../../shared/ui/foreground-refresh';
-import { MatDialog } from '@angular/material/dialog';
+import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { CatalogSelectComponent } from '../../shared/ui/catalog-select.component';
-import { PermissionPickerComponent } from '../../shared/ui/permission-picker.component';
+import {
+  PERMISSION_GROUPS,
+  PermissionPickerComponent,
+} from '../../shared/ui/permission-picker.component';
 import {
   BatchMode,
   MemberMode,
@@ -30,16 +34,19 @@ import {
   inject,
   signal,
   computed,
+  effect,
+  untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink, Router } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatMenuModule } from '@angular/material/menu';
-import { finalize, Subject, switchMap, catchError, EMPTY, Observable } from 'rxjs';
+import { finalize, Subject, switchMap, catchError, EMPTY, Observable, filter, map } from 'rxjs';
 import { Paged } from '../../core/api/contracts';
 import {
   ManagedMember,
+  MemberChange,
   ManagedFilter,
   OPERATOR_PERMISSIONS,
   UserBatchResult,
@@ -47,6 +54,19 @@ import {
 import { OrganizationManagementApi } from '../../core/api/organization-management.api';
 import { SessionStore } from '../../core/auth/session.store';
 import { problemMessage } from '../../core/api/problem-message';
+import { isWriteConflict, WriteConflict } from '../../shared/ui/write-conflict';
+import { ConflictNoticeComponent } from '../../shared/ui/conflict-notice.component';
+import { MergePlan, planMerge } from '../../shared/ui/concurrency-merge';
+import {
+  accountFields,
+  accountReviewPlan,
+  batchStateAlreadyReached,
+  findEditableAccount,
+  memberAccessPlan,
+  refreshMemberSelection,
+  reviewedAccount,
+  sameMemberIdentity,
+} from './member-conflict';
 import {
   ProvisionFieldsComponent,
   newProvision,
@@ -54,11 +74,24 @@ import {
 } from './provision-fields.component';
 import { PersonalFieldsComponent } from '../../shared/ui/personal-fields.component';
 import { newPersonal, validPersonal } from '../../core/api/personal-data';
+type OperationResult = Exclude<MemberDialogResult, { kind: 'open' }>;
+type RejectedOperation = {
+  key: string;
+  mode: MemberMode;
+  rows: ManagedMember[];
+  result: OperationResult;
+  page: number;
+  criteria: ManagedFilter;
+  size: number;
+};
 @Component({
+  providers: [WriteConflict],
   selector: 'app-organization-members',
   standalone: true,
   imports: [
+    RowSelectionDirective,
     CatalogSelectComponent,
+    ConflictNoticeComponent,
     PermissionPickerComponent,
     FormsModule,
     RouterLink,
@@ -78,6 +111,7 @@ import { newPersonal, validPersonal } from '../../core/api/personal-data';
   styleUrl: './organization-members.component.css',
 })
 export class OrganizationMembersComponent {
+  readonly writeConflict = inject(WriteConflict);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly dialog = inject(MatDialog);
   private readonly injector = inject(Injector);
@@ -97,6 +131,14 @@ export class OrganizationMembersComponent {
       : '',
   );
   readonly pending = signal(false);
+  private readonly rejectedOperation = signal<RejectedOperation | null>(null);
+  readonly operationDraft = computed(() => {
+    const d = this.rejectedOperation();
+    return d && this.writeConflict.isCurrent(d.key) ? d : null;
+  });
+  readonly reviewing = signal(false);
+  readonly operationDialogOpen = signal(false);
+  readonly reviewError = signal('');
   readonly loading = signal(false);
   readonly mode = signal<
     | 'none'
@@ -149,15 +191,45 @@ export class OrganizationMembersComponent {
   private criteria: ManagedFilter = {};
   private pageNumber = 1;
   private readonly requests = new Subject<boolean>();
+  private memberDialog: MatDialogRef<
+    MemberOperationDialogComponent,
+    MemberDialogResult | null
+  > | null = null;
   constructor() {
+    let previous = this.writeConflict.contextKey();
+    effect(() => {
+      const current = this.writeConflict.contextKey();
+      if (current === previous) return;
+      previous = current;
+      untracked(() => {
+        this.memberDialog?.close(null);
+        this.rejectedOperation.set(null);
+        this.reviewError.set('');
+        this.writeConflict.reset();
+        this.user.password = null;
+        this.user.confirmarPassword = null;
+        this.user = newProvision();
+        this.mode.set('none');
+        this.selected.set(null);
+        this.selection.set([]);
+        this.personal = newPersonal();
+        this.data.set(null);
+        this.error.set('');
+        if (current !== null) this.searchMembers();
+        else this.requests.next(true);
+      });
+    });
     this.requests
       .pipe(
         switchMap((silent) => {
+          const key = this.writeConflict.contextKey();
+          if (key === null) return EMPTY;
           this.loading.set(true);
           if (!silent) this.error.set('');
           return this.api.managedMembers(this.pageNumber, this.criteria, this.pageSize).pipe(
+            filter(() => this.writeConflict.isCurrent(key)),
             catchError((err) => {
-              if (!silent) this.error.set(problemMessage(err));
+              if (!silent && this.writeConflict.isCurrent(key)) this.error.set(problemMessage(err));
               return EMPTY;
             }),
             finalize(() => this.loading.set(false)),
@@ -170,6 +242,7 @@ export class OrganizationMembersComponent {
         if (r.pagina > Math.max(1, r.totalPaginas)) this.page(Math.max(1, r.totalPaginas));
       });
     this.destroy.onDestroy(() => {
+      this.memberDialog?.close(null);
       this.user.password = null;
       this.user.confirmarPassword = null;
     });
@@ -187,17 +260,23 @@ export class OrganizationMembersComponent {
           this.requests.next(true);
       });
   }
-  cancelEditor(): void {
-    if (this.pending()) return;
+  cancelEditor(refresh = true): void {
+    if (this.pending() || this.reviewing() || this.memberDialog) return;
+
+    this.rejectedOperation.set(null);
+    this.reviewError.set('');
     this.user.password = null;
     this.user.confirmarPassword = null;
+    this.writeConflict.reset();
     this.mode.set('none');
+    this.selection.set([]);
+    if (refresh) this.requests.next(true);
   }
   provisionChanged(): void {
     this.cdr.markForCheck();
   }
   resize(size: number): void {
-    if (!validPageSize(size)) return;
+    if (!validPageSize(size) || this.mode() !== 'none') return;
     this.pageSize = size;
     writePageSize('members', size);
     this.page(1);
@@ -290,6 +369,8 @@ export class OrganizationMembersComponent {
     );
   }
   newMember(): void {
+    if (this.pending() || this.mode() !== 'none') return;
+    this.writeConflict.reset();
     this.user = newProvision();
     this.role = 'Operador';
     this.permissions = [];
@@ -307,14 +388,61 @@ export class OrganizationMembersComponent {
     if (!this.canManage(m)) return;
     this.openOperation('manage', [m]);
   }
+  private loadEditableAccount(member: ManagedMember): Observable<ManagedMember | null> {
+    return this.api
+      .managedMembers(
+        1,
+        {
+          organizacionId: member.organizacionId,
+          busqueda: member.email ?? undefined,
+          agruparUsuarios: false,
+        },
+        100,
+      )
+      .pipe(
+        map((data) => {
+          const latest = findEditableAccount(member, data.registros);
+          return latest && this.canManage(latest) ? latest : null;
+        }),
+      );
+  }
   editAccount(m: ManagedMember): void {
-    if (!this.canManage(m) || !m.version) return;
-    this.selected.set(m);
-    this.personal = newPersonal(m.datosPersonales);
-    this.personal.telefono = m.telefono ?? this.personal.telefono;
-    this.mode.set('account');
+    const key = this.writeConflict.contextKey();
+    if (!key || !this.canManage(m) || !m.version || this.pending() || this.mode() !== 'none')
+      return;
+    this.writeConflict.reset();
+    this.pending.set(true);
     this.error.set('');
-    this.scrollEditor();
+    this.loadEditableAccount(m)
+      .pipe(
+        takeUntilDestroyed(this.destroy),
+        finalize(() => this.pending.set(false)),
+      )
+      .subscribe({
+        next: (latest) => {
+          if (!this.writeConflict.isCurrent(key) || this.mode() !== 'none') return;
+          if (!latest) {
+            this.notifications.error(
+              'No se pudo abrir la cuenta',
+              'No se recuperó la misma cuenta autorizada. Actualiza el listado.',
+            );
+            return;
+          }
+          this.selected.set(latest);
+          this.personal = accountFields(latest);
+          this.reviewError.set('');
+          this.mode.set('account');
+          this.scrollEditor();
+        },
+        error: (err: unknown) => {
+          if (this.writeConflict.isCurrent(key))
+            this.notifications.error('No se pudo abrir la cuenta', problemMessage(err));
+        },
+      });
+  }
+  accountProfileIncomplete(): boolean {
+    const member = this.selected();
+    return !!member && !validPersonal(accountFields(member));
   }
   activeCount(m: ManagedMember): number {
     return membershipsOf(m).filter((x) => x.activa && x.organizacionActiva !== false).length;
@@ -348,7 +476,13 @@ export class OrganizationMembersComponent {
         error: (err) => this.error.set(problemMessage(err)),
       });
   }
-  private perform(request: Observable<unknown>, message: string): void {
+  private perform(
+    request: Observable<unknown>,
+    message: string,
+    onConflict?: (err: unknown) => void,
+  ): void {
+    const key = this.writeConflict.contextKey();
+    if (key === null) return;
     this.pending.set(true);
     this.error.set('');
     request
@@ -358,11 +492,38 @@ export class OrganizationMembersComponent {
       )
       .subscribe({
         next: () => {
+          if (!this.writeConflict.isCurrent(key)) return;
+          this.rejectedOperation.set(null);
+          this.writeConflict.reset();
           this.mode.set('none');
           this.notifications.success(message);
           this.page(this.pageNumber);
         },
         error: (err) => {
+          if (!this.writeConflict.isCurrent(key)) return;
+          if (isWriteConflict(err)) {
+            if (onConflict) onConflict(err);
+            else {
+              this.writeConflict.report(
+                err,
+                this.mode() === 'account',
+                undefined,
+                this.mode() === 'account' ? () => this.reviewAccount() : undefined,
+              );
+              if (this.mode() !== 'account') this.page(this.pageNumber);
+            }
+            return;
+          }
+          if (this.operationDraft()) {
+            this.pending.set(false);
+            this.cancelEditor();
+            this.writeConflict.inform(
+              'No se pudo completar la operación',
+              problemMessage(err),
+              false,
+            );
+            return;
+          }
           if (this.mode() !== 'account') {
             this.mode.set('none');
             this.notifications.error('No se pudo completar la operación', problemMessage(err));
@@ -374,7 +535,10 @@ export class OrganizationMembersComponent {
     request: Observable<UserBatchResult>,
     mode: BatchMode,
     localOmitted: number,
+    onConflict: (err: unknown) => void,
   ): void {
+    const key = this.writeConflict.contextKey();
+    if (key === null) return;
     this.pending.set(true);
     this.error.set('');
     request
@@ -384,6 +548,9 @@ export class OrganizationMembersComponent {
       )
       .subscribe({
         next: (result) => {
+          if (!this.writeConflict.isCurrent(key)) return;
+          this.rejectedOperation.set(null);
+          this.writeConflict.reset();
           this.mode.set('none');
           if (!result) {
             this.notifications.warning(
@@ -400,79 +567,429 @@ export class OrganizationMembersComponent {
           this.page(this.pageNumber);
         },
         error: (err) => {
+          if (!this.writeConflict.isCurrent(key)) return;
+          if (isWriteConflict(err)) {
+            onConflict(err);
+            return;
+          }
+          if (this.operationDraft()) {
+            this.pending.set(false);
+            this.cancelEditor();
+            this.writeConflict.inform(
+              'No se pudo completar la operación',
+              problemMessage(err),
+              false,
+            );
+            return;
+          }
           this.mode.set('none');
           this.notifications.error('No se pudo completar la operación', problemMessage(err));
         },
       });
   }
   beginBatch(mode: BatchMode): void {
-    if (!this.selection().length || this.pending()) return;
+    if (!this.selection().length || this.pending() || this.mode() !== 'none') return;
     this.openOperation(mode, this.selection());
   }
-  private openOperation(mode: MemberMode, rows: ManagedMember[]): void {
-    if (this.pending() || !rows.length || rows.some((m) => !this.canManage(m))) return;
+  private openOperation(mode: MemberMode, rows: ManagedMember[], initial?: OperationResult): void {
+    const key = this.writeConflict.contextKey();
+    if (
+      key === null ||
+      this.pending() ||
+      this.memberDialog ||
+      this.reviewing() ||
+      (!!this.operationDraft() && !initial) ||
+      (!initial && this.mode() !== 'none') ||
+      !rows.length ||
+      rows.some((m) => !this.canManage(m))
+    )
+      return;
+    this.writeConflict.reset();
     this.mode.set(mode);
     this.error.set('');
     this.notice.set('');
-    this.dialog
-      .open<MemberOperationDialogComponent, MemberDialogData, MemberDialogResult | null>(
-        MemberOperationDialogComponent,
-        {
-          data: { mode, rows, global: this.isGlobal() },
-          width: '680px',
-          maxWidth: 'calc(100vw - 24px)',
-          panelClass: 'orq-confirm-dialog',
-          autoFocus: 'dialog',
-        },
-      )
+    const ref = this.dialog.open<
+      MemberOperationDialogComponent,
+      MemberDialogData,
+      MemberDialogResult | null
+    >(MemberOperationDialogComponent, {
+      data: { mode, rows, global: this.isGlobal(), initial },
+      width: '680px',
+      maxWidth: 'calc(100vw - 24px)',
+      panelClass: 'orq-confirm-dialog',
+      autoFocus: 'dialog',
+    });
+    this.memberDialog = ref;
+    this.operationDialogOpen.set(true);
+    ref
       .afterClosed()
       .pipe(takeUntilDestroyed(this.destroy))
       .subscribe((result) => {
+        if (this.memberDialog === ref) {
+          this.memberDialog = null;
+          this.operationDialogOpen.set(false);
+        }
+        if (this.destroy.destroyed || !this.writeConflict.isCurrent(key)) return;
         this.mode.set('none');
-        if (!result) return;
+        if (!result) {
+          this.cancelEditor();
+          return;
+        }
         if (result.kind === 'open') {
           this.openOperation(result.mode, [result.member]);
           return;
         }
+        const previous = this.operationDraft();
+        if (previous) this.rejectedOperation.set({ ...previous, mode, rows, result });
+        const onConflict = () => this.reviewConflict(mode, rows, result, key);
         if (result.kind === 'edit') {
           this.mode.set('edit');
-          this.perform(this.api.editAccess(result.member, result.change), 'Membresía actualizada.');
+          this.perform(
+            this.api.editAccess(result.member, result.change),
+            'Membresía actualizada.',
+            onConflict,
+          );
           return;
         }
         this.mode.set(mode);
         const selected = result.rows;
         if (mode === 'accountDisable' || mode === 'accountEnable') {
           if (!this.isGlobal()) {
+            this.rejectedOperation.set(null);
             this.mode.set('none');
             return;
           }
           this.performBatch(
-            this.api.accountState(
-              [...new Set(selected.map((m) => m.usuarioId))],
-              mode === 'accountEnable',
-              result.reason,
-            ),
+            this.api.accountState(selected, mode === 'accountEnable', result.reason),
             mode,
             result.omitted,
+            onConflict,
           );
           return;
         }
         if (mode === 'assign' || mode === 'disable' || mode === 'enable')
           this.performBatch(
             this.api.batch(
-              selected.map((m) => ({ organizacionId: m.organizacionId, usuarioId: m.usuarioId })),
+              selected.map((m) => ({
+                organizacionId: m.organizacionId,
+                usuarioId: m.usuarioId,
+                membresiaVersion: m.membresiaVersion ?? null,
+              })),
               mode === 'assign' ? result.target : null,
               mode === 'assign' ? null : mode === 'enable',
               result.reason,
             ),
             mode,
             result.omitted,
+            onConflict,
           );
         else this.mode.set('none');
       });
   }
+  private reviewConflict(
+    mode: MemberMode,
+    rows: ManagedMember[],
+    result: OperationResult,
+    key: string,
+  ): void {
+    if (!this.writeConflict.isCurrent(key)) return;
+    const previous = this.operationDraft();
+    this.rejectedOperation.set({
+      key,
+      mode,
+      rows,
+      result,
+      page: previous?.page ?? this.pageNumber,
+      criteria: previous?.criteria ?? { ...this.criteria },
+      size: previous?.size ?? this.pageSize,
+    });
+    this.reviewError.set('');
+    this.pending.set(false);
+    this.writeConflict.prepare(() => this.reviewMemberOperation());
+  }
+
+  reviewAccount(): void {
+    const original = this.selected(),
+      key = this.writeConflict.contextKey();
+    if (
+      !original ||
+      !key ||
+      this.mode() !== 'account' ||
+      !this.writeConflict.blocked() ||
+      this.pending() ||
+      this.reviewing()
+    )
+      return;
+    const draft = { ...this.personal };
+    const stillCurrent = () =>
+      this.mode() === 'account' &&
+      this.selected() === original &&
+      this.writeConflict.isCurrent(key) &&
+      this.writeConflict.blocked() &&
+      (Object.keys(draft) as (keyof typeof draft)[]).every(
+        (field) => draft[field] === this.personal[field],
+      );
+    this.reviewError.set('');
+    this.reviewing.set(true);
+    this.loadEditableAccount(original)
+      .pipe(
+        switchMap((latest) => {
+          if (!stillCurrent()) return EMPTY;
+          if (!latest) {
+            this.reviewError.set(
+              'No se recuperó la misma cuenta autorizada. El borrador se conserva.',
+            );
+            return EMPTY;
+          }
+          const plan = accountReviewPlan(accountFields(original), draft, accountFields(latest));
+          return this.writeConflict.review(plan).pipe(map((values) => ({ latest, values })));
+        }),
+        takeUntilDestroyed(this.destroy),
+        finalize(() => this.reviewing.set(false)),
+      )
+      .subscribe({
+        next: ({ latest, values }) => {
+          if (!stillCurrent() || !values) return;
+          const result = reviewedAccount(accountFields(latest), values);
+          if (!result) return;
+          this.selected.set(latest);
+          this.personal = result;
+          this.writeConflict.reset();
+          this.cdr.markForCheck();
+        },
+        error: (err: unknown) => {
+          if (stillCurrent()) this.reviewError.set(problemMessage(err));
+        },
+      });
+  }
+
+  private describeAccess(change: MemberChange): string {
+    const remaining = new Set(change.permisos);
+    const groups = PERMISSION_GROUPS.flatMap((group) => {
+      const labels = group.items
+        .filter((item) => remaining.delete(item.key))
+        .map((item) => item.label);
+      return labels.length ? [`${group.name}: ${labels.join(', ')}`] : [];
+    });
+    if (remaining.size) groups.push(`Permisos no identificados: ${remaining.size}`);
+    return [
+      `${this.roleName(change.rol)} · ${change.activa ? 'Activa' : 'Inactiva'}`,
+      ...(groups.length ? groups : ['Sin permisos específicos']),
+    ].join('\n');
+  }
+
+  reviewMemberOperation(): void {
+    const d = this.operationDraft();
+    if (
+      !d ||
+      !this.writeConflict.blocked() ||
+      this.pending() ||
+      this.reviewing() ||
+      this.memberDialog
+    )
+      return;
+    const stillCurrent = () => this.operationDraft() === d && this.writeConflict.blocked();
+    const finishReview = (title: string, message: string, success: boolean) => {
+      this.reviewing.set(false);
+      this.cancelEditor(false);
+      this.writeConflict.inform(title, message, success, () => this.requests.next(true));
+    };
+    const fail = (message: string) => {
+      finishReview('No se puede continuar', message, false);
+      return EMPTY;
+    };
+    this.reviewError.set('');
+    this.reviewing.set(true);
+    this.api
+      .managedMembers(d.page, d.criteria, d.size)
+      .pipe(
+        switchMap((data) => {
+          if (!stillCurrent()) return EMPTY;
+          if (data.pagina !== d.page)
+            return fail('La página consultada cambió. El borrador se conserva.');
+          const members = data.registros.flatMap(membershipsOf);
+          const current = (original: ManagedMember) =>
+            members.find((row) => sameMemberIdentity(original, row));
+          let plan: MergePlan<string>;
+          let rows: ManagedMember[];
+          let result: OperationResult;
+          if (d.result.kind === 'edit') {
+            const latest = current(d.result.member);
+            if (
+              !latest?.membresiaVersion ||
+              !this.canManage(latest) ||
+              latest.organizacionActiva === false
+            )
+              return fail('No se recuperó la misma membresía autorizada.');
+            rows = [latest];
+            result = { ...d.result, member: latest };
+            plan = memberAccessPlan(d.result.member, d.result.change, latest, (change) =>
+              this.describeAccess(change),
+            );
+          } else {
+            const previous = d.result;
+            const accountMode = d.mode === 'accountDisable' || d.mode === 'accountEnable';
+            if (accountMode && !this.isGlobal())
+              return fail('Ya no tienes autorización para gestionar cuentas.');
+            const chosen = refreshMemberSelection(
+              previous.rows,
+              accountMode ? data.registros : members,
+              accountMode,
+            );
+            if (!chosen)
+              return fail('No se recuperó la selección completa. No se aplicará un lote parcial.');
+            const eligible = (row: ManagedMember) =>
+              this.canManage(row) &&
+              (accountMode
+                ? !!row.version &&
+                  (d.mode === 'accountEnable'
+                    ? !row.usuarioActivo
+                    : row.usuarioActivo || row.suspendidoPorOrganizacion === true)
+                : !!row.membresiaVersion &&
+                  row.organizacionActiva !== false &&
+                  (d.mode === 'assign'
+                    ? row.activa && row.usuarioActivo
+                    : d.mode === 'enable'
+                      ? !row.activa
+                      : row.activa));
+            const alreadyReached = (row: ManagedMember) =>
+              this.canManage(row) &&
+              (accountMode
+                ? !!row.version
+                : !!row.membresiaVersion && row.organizacionActiva !== false) &&
+              batchStateAlreadyReached(d.mode, row);
+            if (!chosen.every((row) => eligible(row) || alreadyReached(row)))
+              return fail(
+                'Al menos un registro dejó de ser elegible o perdió su versión. No se modificará parcialmente el lote.',
+              );
+            const selectedUsers = new Set(chosen.map((row) => row.usuarioId));
+            rows = accountMode
+              ? chosen
+              : data.registros.filter(
+                  (row) =>
+                    selectedUsers.has(row.usuarioId) &&
+                    membershipsOf(row).some((member) =>
+                      chosen.some((selected) => sameMemberIdentity(selected, member)),
+                    ),
+                );
+            if (
+              d.mode === 'assign' &&
+              rows.some((row) =>
+                membershipsOf(row).some((member) => member.organizacionId === previous.target),
+              )
+            )
+              return fail(
+                'Al menos una cuenta ya está asociada al destino. No se repetirá la asignación.',
+              );
+            if (chosen.every(alreadyReached)) {
+              finishReview(
+                'Operación ya realizada',
+                'Todos los registros seleccionados ya tienen el estado solicitado. No se enviará otra modificación.',
+                true,
+              );
+              return EMPTY;
+            }
+            result = { ...previous, rows: chosen };
+            const display = (row: ManagedMember) =>
+              accountMode
+                ? row.usuarioActivo
+                  ? 'Cuenta activa'
+                  : row.suspendidoPorOrganizacion
+                    ? 'Suspendida por organización'
+                    : 'Cuenta inactiva'
+                : this.describeAccess({
+                    rol: row.rol,
+                    permisos: row.permisos.split(',').filter(Boolean),
+                    activa: row.activa,
+                  });
+            plan = planMerge<string>(
+              chosen.flatMap((row, index) =>
+                alreadyReached(row)
+                  ? []
+                  : [
+                      {
+                        key: String(index),
+                        label: `${row.nombreCompleto} · ${row.organizacion}`,
+                        original: ['original'],
+                        draft: ['confirm'],
+                        current: ['current'],
+                        originalDisplay: display(previous.rows[index]),
+                        draftDisplay: 'Confirmar la operación con los datos actuales',
+                        currentDisplay: display(row),
+                        requireChoice: true,
+                      },
+                    ],
+              ),
+            );
+          }
+          return this.writeConflict.review(plan).pipe(map((values) => ({ rows, result, values })));
+        }),
+        takeUntilDestroyed(this.destroy),
+        finalize(() => this.reviewing.set(false)),
+      )
+      .subscribe({
+        next: ({ rows, result, values }) => {
+          if (!stillCurrent()) return;
+          if (!values) {
+            this.reviewing.set(false);
+            this.cancelEditor();
+            return;
+          }
+          if (result.kind === 'edit') {
+            const tuple = values.get('access');
+            const role = tuple?.[0],
+              permissions = tuple?.[1],
+              active = tuple?.[2];
+            if (
+              typeof role !== 'string' ||
+              typeof permissions !== 'string' ||
+              typeof active !== 'boolean' ||
+              !this.roleOptions().some((option) => option.value === role)
+            ) {
+              fail('No se pudo validar la configuración seleccionada.');
+              return;
+            }
+            result = {
+              ...result,
+              change: {
+                rol: role,
+                permisos: permissions.split(',').filter(Boolean),
+                activa: active,
+              },
+            };
+          } else if (
+            result.rows.some(
+              (row, index) =>
+                !batchStateAlreadyReached(d.mode, row) &&
+                values.get(String(index))?.[0] !== 'confirm',
+            )
+          ) {
+            this.reviewing.set(false);
+            this.cancelEditor();
+            return;
+          }
+          this.rejectedOperation.set({ ...d, rows, result });
+          this.writeConflict.reset();
+          // Review is complete, but the operation still requires an explicit submit in its editor.
+          this.reviewing.set(false);
+          this.openOperation(d.mode, rows, result);
+        },
+        error: (err: unknown) => {
+          if (stillCurrent()) {
+            this.reviewing.set(false);
+            this.writeConflict.reject(
+              problemMessage(err),
+              true,
+              () => this.reviewMemberOperation(),
+              () => this.cancelEditor(),
+            );
+          }
+        },
+      });
+  }
+
   save(): void {
-    if (this.pending()) return;
+    if (this.pending() || this.reviewing() || this.writeConflict.blocked()) return;
     this.error.set('');
     const permissions = this.role === 'Operador' ? this.permissions : [];
     const mode = this.mode();

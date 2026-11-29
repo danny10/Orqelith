@@ -91,10 +91,13 @@ public class EmpresaServiceTests
             Id = id,
             PropietarioUsuarioId = _usuarioId,
             TipoPersona = TipoPersona.Juridica,
+            RowVersion = new byte[8],
             RazonSocial = "Anterior SAS"
         });
         var dto = new ActualizarEmpresaDto
         {
+            RowVersion = new byte[8],
+            EmpresaRowVersion = null,
             RazonSocial = "Actualizada SAS",
             Email = "nueva@test.local",
             Pais = "Colombia",

@@ -20,11 +20,8 @@
       <button mat-button (click)="reload()">Reintentar</button>
     }
   }
-  @if (conflict()) {
-    <div class="notice" role="alert"
-      >Otra operación modificó este registro. Guarda tus datos fuera del formulario antes de
-      recargar.<button mat-stroked-button (click)="cancel()">Recargar versión actual</button></div
-    >
+  @if (conflict() && !writeConflict.presenting() && !reviewing()) {
+    <app-conflict-notice [busy]="reviewing()" (review)="reviewDifferences()" />
   }
   @if (notice()) {
     <div class="notice" role="status">{{notice()}}</div>
@@ -226,7 +223,11 @@
       }
       @if (editing()) {
         <div class="buttons"
-          ><button mat-stroked-button type="button" (click)="cancel()" [disabled]="saving()"
+          ><button
+            mat-stroked-button
+            type="button"
+            (click)="cancel()"
+            [disabled]="saving() || reviewing()"
             >Cancelar</button
           >
           @if (creating&&step>1) {
@@ -242,7 +243,7 @@
             <button
               mat-flat-button
               type="submit"
-              [disabled]="saving() || companyForm.invalid || (creating && !validAdmin())"
+              [disabled]="saving() || reviewing() || conflict() || companyForm.invalid || (creating && !validAdmin())"
               >{{saving()?'Guardando…':creating?'Crear organización y administradores':'Guardar cambios'}}</button
             >
           }

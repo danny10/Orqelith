@@ -59,6 +59,20 @@ public sealed class EnterpriseAdministrationTests
         TipoIdentificacion = "NIT",
         NumeroIdentificacion = Guid.NewGuid().ToString("N")
     };
+    private static async Task<MembresiaSeleccionDto> SelectMember(AuthDbContext db, Guid org, Guid user)
+    {
+        var version = await db.Membresias.AsNoTracking().Where(m => m.OrganizacionId == org && m.UsuarioId == user)
+            .Select(m => m.RowVersion).SingleOrDefaultAsync();
+        return new(org, user, version ?? new byte[8]);
+    }
+    private static async Task<Dictionary<Guid, string>> SelectAccounts(AuthDbContext db, params Guid[] ids)
+    {
+        var versions = await db.Users.AsNoTracking().Where(u => ids.Contains(u.Id))
+            .ToDictionaryAsync(u => u.Id, u => u.ConcurrencyStamp!);
+        foreach (var id in ids)
+            versions.TryAdd(id, "missing-account");
+        return versions;
+    }
     private static ClaimsPrincipal Actor(Guid id, string role, Guid? org = null)
     {
         var claims = new List<Claim>{
@@ -166,12 +180,13 @@ Permissions.PagosRead
             var secondSession = await SeedSession();
             Assert.True(await repository.IsSessionActiveAsync(op.UsuarioId, session));
             var original = (await db.Membresias.AsNoTracking().SingleAsync(m => m.OrganizacionId == a.Id && m.UsuarioId == op.UsuarioId)).Permisos;
-            var same = new CambiarMiembroDto(Roles.Operador, [Permissions.CobrosCreate, Permissions.ClientesRead, Permissions.ClientesRead], true);
+            var originalVersion = (await SelectMember(db, a.Id, op.UsuarioId)).MembresiaVersion;
+            var same = new CambiarMiembroDto(Roles.Operador, [Permissions.CobrosCreate, Permissions.ClientesRead, Permissions.ClientesRead], true, originalVersion);
             var edit = new EditarAccesoDto(same, Roles.Operador, original, true);
             // Authorization, optimistic comparison and grant validation still execute on a no-op.
             await Assert.ThrowsAsync<NotFoundException>(() => service.EditAccess(a.Id, op.UsuarioId, edit, adminB, "deny-noop", default));
             await Assert.ThrowsAsync<ConflictException>(() => service.EditAccess(a.Id, op.UsuarioId, new(same, Roles.Operador, "stale", true), actor, "stale-noop", default));
-            await Assert.ThrowsAsync<BusinessException>(() => service.ChangeMember(a.Id, op.UsuarioId, new(Roles.Operador, [Permissions.UsuariosManage], true), actor, "invalid-noop", default));
+            await Assert.ThrowsAsync<BusinessException>(() => service.ChangeMember(a.Id, op.UsuarioId, new(Roles.Operador, [Permissions.UsuariosManage], true, originalVersion), actor, "invalid-noop", default));
             await service.EditAccess(a.Id, op.UsuarioId, edit, actor, "edit-noop", default);
             await service.ChangeMember(a.Id, op.UsuarioId, same, adminA, "direct-noop", default);
             Assert.True(await repository.IsSessionActiveAsync(op.UsuarioId, session));
@@ -179,17 +194,30 @@ Permissions.PagosRead
             Assert.False(await db.EventosAuditoria.AnyAsync(e => e.TransactionId == "edit-noop" || e.TransactionId == "direct-noop"));
             Assert.Equal(original, (await db.Membresias.AsNoTracking().SingleAsync(m => m.OrganizacionId == a.Id && m.UsuarioId == op.UsuarioId)).Permisos);
             // Real grant change: preserve audit and revoke every session of the affected user.
-            await service.EditAccess(a.Id, op.UsuarioId, new(new(Roles.Operador, [Permissions.ClientesRead], true), Roles.Operador, original, true), actor, "real-grant", default);
+            await service.EditAccess(a.Id, op.UsuarioId, new(new(Roles.Operador, [Permissions.ClientesRead], true, originalVersion), Roles.Operador, original, true), actor, "real-grant", default);
             Assert.False(await repository.IsSessionActiveAsync(op.UsuarioId, session));
             Assert.False(await repository.IsSessionActiveAsync(op.UsuarioId, secondSession));
             Assert.Equal(1, await db.EventosAuditoria.CountAsync(e => e.TransactionId == "real-grant" && e.Accion == "MEMBRESIA_ACTUALIZADA"));
+            var changedMember = await db.Membresias.AsNoTracking().SingleAsync(m => m.OrganizacionId == a.Id && m.UsuarioId == op.UsuarioId);
+            Assert.False(originalVersion!.SequenceEqual(changedMember.RowVersion));
+            await Assert.ThrowsAsync<ConflictException>(() => service.ChangeMember(a.Id, op.UsuarioId, same, actor, "stale-direct", default));
+            await Assert.ThrowsAsync<ConflictException>(() => service.EditAccess(a.Id, op.UsuarioId,
+                new(new(Roles.Operador, [Permissions.ClientesRead], true, originalVersion), changedMember.Rol, changedMember.Permisos, changedMember.Activa), actor, "stale-token", default));
+            await Assert.ThrowsAsync<ConflictException>(() => service.ApplyBatch(new([new(a.Id, op.UsuarioId, originalVersion)], null, true, "stale selection"), actor, "stale-batch", default));
+            await Assert.ThrowsAsync<BusinessException>(() => service.ChangeMember(a.Id, op.UsuarioId,
+                same with
+                {
+                    MembresiaVersion = null
+                }, actor, "missing-token", default));
+            await Assert.ThrowsAsync<BusinessException>(() => service.ApplyBatch(new([new(a.Id, op.UsuarioId, originalVersion), new(a.Id, op.UsuarioId, changedMember.RowVersion)], null, true, "duplicate selection"), actor, "duplicate-token", default));
+            Assert.False(await db.EventosAuditoria.AnyAsync(e => e.TransactionId == "stale-direct" || e.TransactionId == "stale-token" || e.TransactionId == "stale-batch" || e.TransactionId == "missing-token" || e.TransactionId == "duplicate-token"));
             var newSession = await SeedSession();
             Assert.True(await repository.IsSessionActiveAsync(op.UsuarioId, newSession));
-            await service.ChangeMember(a.Id, op.UsuarioId, new(Roles.Consulta, [], true), actor, "real-role", default);
+            await service.ChangeMember(a.Id, op.UsuarioId, new(Roles.Consulta, [], true, (await SelectMember(db, a.Id, op.UsuarioId)).MembresiaVersion), actor, "real-role", default);
             Assert.False(await repository.IsSessionActiveAsync(op.UsuarioId, newSession));
             Assert.Equal(1, await db.EventosAuditoria.CountAsync(e => e.TransactionId == "real-role" && e.Accion == "MEMBRESIA_ACTUALIZADA"));
             var roleSession = await SeedSession();
-            await service.ChangeMember(a.Id, op.UsuarioId, new(Roles.Consulta, [], false), actor, "real-state", default);
+            await service.ChangeMember(a.Id, op.UsuarioId, new(Roles.Consulta, [], false, (await SelectMember(db, a.Id, op.UsuarioId)).MembresiaVersion), actor, "real-state", default);
             db.ChangeTracker.Clear();
             Assert.False(await repository.IsSessionActiveAsync(op.UsuarioId, roleSession));
             Assert.NotNull((await db.RefreshTokens.AsNoTracking().SingleAsync(r => r.SesionId == roleSession)).RevocadoUtc);
@@ -201,7 +229,7 @@ Permissions.PagosRead
             await db.SaveChangesAsync();
             var repairSession = await SeedSession();
             Assert.True(await repository.IsSessionActiveAsync(op.UsuarioId, repairSession));
-            await service.ChangeMember(a.Id, op.UsuarioId, new(Roles.Consulta, [], false), actor, "repair-account", default);
+            await service.ChangeMember(a.Id, op.UsuarioId, new(Roles.Consulta, [], false, (await SelectMember(db, a.Id, op.UsuarioId)).MembresiaVersion), actor, "repair-account", default);
             db.ChangeTracker.Clear();
             Assert.False((await db.Users.FindAsync(op.UsuarioId))!.Activo);
             Assert.True((await db.Users.FindAsync(op.UsuarioId))!.SuspendidoPorOrganizacion);
@@ -312,7 +340,7 @@ Permissions.PagosRead
             Assert.False(account.EmailConfirmed);
             Assert.True(account.ActivacionAdministrativa);
             await Assert.ThrowsAsync<ForbiddenAppException>(() => service.EditAccount(a.Id, a.Administradores[1].UsuarioId, new("Intruso", null, "old"), adminActor, "deny", default));
-            await Assert.ThrowsAsync<ForbiddenAppException>(() => service.ApplyBatch(new([new(a.Id, op.UsuarioId)], b.Id, null, "sin autorización"), adminActor, "deny-dest", default));
+            await Assert.ThrowsAsync<ForbiddenAppException>(async () => await service.ApplyBatch(new([await SelectMember(db, a.Id, op.UsuarioId)], b.Id, null, "sin autorización"), adminActor, "deny-dest", default));
             await service.EditAccount(a.Id, op.UsuarioId, new("Operador actualizado", "123", account.ConcurrencyStamp!, new()
             {
                 PrimerNombre = "Operador",
@@ -326,14 +354,14 @@ Permissions.PagosRead
             db.ChangeTracker.Clear();
             Assert.Equal("Operador", (await db.Users.FindAsync(op.UsuarioId))!.PrimerNombre);
             Assert.Equal("actualizado", (await db.Users.FindAsync(op.UsuarioId))!.PrimerApellido);
-            await Assert.ThrowsAsync<ConflictException>(() => service.EditAccess(a.Id, op.UsuarioId, new(new(Roles.Operador, [], true), Roles.Operador, "wrong", true), adminActor, "stale", default));
-            await service.EditAccess(a.Id, op.UsuarioId, new(new(Roles.Operador, [Permissions.ClientesRead, Permissions.CobrosRead], true), Roles.Operador, Permissions.ClientesRead, true), adminActor, "edit-access", default);
+            await Assert.ThrowsAsync<ConflictException>(async () => await service.EditAccess(a.Id, op.UsuarioId, new(new(Roles.Operador, [], true, (await SelectMember(db, a.Id, op.UsuarioId)).MembresiaVersion), Roles.Operador, "wrong", true), adminActor, "stale", default));
+            await service.EditAccess(a.Id, op.UsuarioId, new(new(Roles.Operador, [Permissions.ClientesRead, Permissions.CobrosRead], true, (await SelectMember(db, a.Id, op.UsuarioId)).MembresiaVersion), Roles.Operador, Permissions.ClientesRead, true), adminActor, "edit-access", default);
             // A failed second selection must not leave the first membership assigned.
-            await Assert.ThrowsAsync<NotFoundException>(() => service.ApplyBatch(new([new(a.Id, op.UsuarioId), new(a.Id, Guid.NewGuid())], b.Id, null, "rollback lote"), actor, "batch-failed", default));
+            await Assert.ThrowsAsync<NotFoundException>(async () => await service.ApplyBatch(new([await SelectMember(db, a.Id, op.UsuarioId), await SelectMember(db, a.Id, Guid.NewGuid())], b.Id, null, "rollback lote"), actor, "batch-failed", default));
             db.ChangeTracker.Clear();
             Assert.False(await db.Membresias.AnyAsync(m => m.UsuarioId == op.UsuarioId && m.OrganizacionId == b.Id));
             Assert.False(await db.EventosAuditoria.AnyAsync(e => e.TransactionId == "batch-failed"));
-            Assert.Equal(new ResultadoLoteUsuariosDto(1, 0), await service.ApplyBatch(new([new(a.Id, op.UsuarioId)], b.Id, null, "asignar"), actor, "assign", default));
+            Assert.Equal(new ResultadoLoteUsuariosDto(1, 0), await service.ApplyBatch(new([await SelectMember(db, a.Id, op.UsuarioId)], b.Id, null, "asignar"), actor, "assign", default));
             Assert.Equal(2, await db.Membresias.CountAsync(m => m.UsuarioId == op.UsuarioId));
             var grouped = await service.UserList(new()
             {
@@ -356,7 +384,7 @@ Permissions.PagosRead
                 Busqueda = "op@example.test"
             }, actor, default)).Registros.First();
             await Assert.ThrowsAsync<ForbiddenAppException>(() => service.EditAccount(a.Id, op.UsuarioId, new("No", null, row.Version!), adminActor, "deny-shared", default));
-            await service.ApplyBatch(new([new(a.Id, op.UsuarioId)], null, false, "retirar acceso"), adminActor, "disable-member", default);
+            await service.ApplyBatch(new([await SelectMember(db, a.Id, op.UsuarioId)], null, false, "retirar acceso"), adminActor, "disable-member", default);
             db.ChangeTracker.Clear();
             Assert.False((await db.Membresias.FindAsync(a.Id, op.UsuarioId))!.Activa);
             Assert.True((await db.Membresias.FindAsync(b.Id, op.UsuarioId))!.Activa);
@@ -372,24 +400,27 @@ Permissions.PagosRead
             };
             db.RefreshTokens.Add(memberToken);
             await db.SaveChangesAsync();
-            Assert.Equal(new ResultadoLoteUsuariosDto(0, 1), await service.ApplyBatch(new([new(a.Id, op.UsuarioId)], null, false, "sin cambio"), adminActor, "member-noop", default));
+            Assert.Equal(new ResultadoLoteUsuariosDto(0, 1), await service.ApplyBatch(new([await SelectMember(db, a.Id, op.UsuarioId)], null, false, "sin cambio"), adminActor, "member-noop", default));
             db.ChangeTracker.Clear();
             Assert.Null((await db.RefreshTokens.FindAsync(memberToken.Id))!.RevocadoUtc);
             Assert.False(await db.EventosAuditoria.AnyAsync(e => e.TransactionId == "member-noop"));
             // Cross-tenant authorization is checked even when the requested state already matches.
-            await Assert.ThrowsAsync<NotFoundException>(() => service.ApplyBatch(new([new(b.Id, op.UsuarioId)], null, true, "sin autorización"), adminActor, "noop-cross-tenant", default));
+            await Assert.ThrowsAsync<NotFoundException>(async () => await service.ApplyBatch(new([await SelectMember(db, b.Id, op.UsuarioId)], null, true, "sin autorización"), adminActor, "noop-cross-tenant", default));
             db.ChangeTracker.Clear();
-            Assert.Equal(new ResultadoLoteUsuariosDto(1, 1), await service.ApplyBatch(new([new(a.Id, op.UsuarioId), new(b.Id, op.UsuarioId)], null, false, "ultimo acceso"), actor, "disable-last-member", default));
+            Assert.Equal(new ResultadoLoteUsuariosDto(1, 1), await service.ApplyBatch(new([await SelectMember(db, a.Id, op.UsuarioId), await SelectMember(db, b.Id, op.UsuarioId)], null, false, "ultimo acceso"), actor, "disable-last-member", default));
             db.ChangeTracker.Clear();
             var suspended = (await db.Users.FindAsync(op.UsuarioId))!;
             Assert.False(suspended.Activo);
             Assert.True(suspended.SuspendidoPorOrganizacion);
-            await service.ApplyBatch(new([new(b.Id, op.UsuarioId)], null, true, "reactivar acceso"), actor, "enable-last-member", default);
+            await service.ApplyBatch(new([await SelectMember(db, b.Id, op.UsuarioId)], null, true, "reactivar acceso"), actor, "enable-last-member", default);
             db.ChangeTracker.Clear();
             Assert.True((await db.Users.FindAsync(op.UsuarioId))!.Activo);
             Assert.True(await db.EventosAuditoria.AnyAsync(e => e.TransactionId == "disable-last-member" && e.Accion == "USUARIO_SUSPENDIDO_POR_MEMBRESIA"));
-            await Assert.ThrowsAsync<ConflictException>(() => service.AccountState(new([b.Administradores[0].UsuarioId], false, "ultimo admin"), actor, "deny-last", default));
-            await service.AccountState(new([op.UsuarioId], false, "desactivar cuenta"), actor, "disable-account", default);
+            await Assert.ThrowsAsync<ConflictException>(async () => await service.AccountState(new([b.Administradores[0].UsuarioId], false, "ultimo admin", await SelectAccounts(db, b.Administradores[0].UsuarioId)), actor, "deny-last", default));
+            var oldAccountVersions = await SelectAccounts(db, op.UsuarioId);
+            await service.AccountState(new([op.UsuarioId], false, "desactivar cuenta", await SelectAccounts(db, op.UsuarioId)), actor, "disable-account", default);
+            await Assert.ThrowsAsync<ConflictException>(() => service.AccountState(new([op.UsuarioId], true, "stale account", oldAccountVersions), actor, "stale-account", default));
+            Assert.False(await db.EventosAuditoria.AnyAsync(e => e.TransactionId == "stale-account"));
             db.ChangeTracker.Clear();
             Assert.False((await db.Users.FindAsync(op.UsuarioId))!.Activo);
             Assert.Equal(2, await db.EventosAuditoria.CountAsync(e => e.TransactionId == "disable-account" && e.ActorId == global.Id));
@@ -406,26 +437,27 @@ Permissions.PagosRead
             };
             db.RefreshTokens.Add(accountToken);
             await db.SaveChangesAsync();
-            await Assert.ThrowsAsync<NotFoundException>(() => service.AccountState(new([op.UsuarioId, Guid.NewGuid()], true, "rollback"), actor, "account-rollback", default));
+            var missingAccount = Guid.NewGuid();
+            await Assert.ThrowsAsync<NotFoundException>(async () => await service.AccountState(new([op.UsuarioId, missingAccount], true, "rollback", await SelectAccounts(db, op.UsuarioId, missingAccount)), actor, "account-rollback", default));
             db.ChangeTracker.Clear();
             Assert.False((await db.Users.FindAsync(op.UsuarioId))!.Activo);
             Assert.False(await db.EventosAuditoria.AnyAsync(e => e.TransactionId == "account-rollback"));
-            Assert.Equal(new ResultadoLoteUsuariosDto(1, 1), await service.AccountState(new([activeId, op.UsuarioId], true, "lote mixto"), actor, "account-mixed", default));
+            Assert.Equal(new ResultadoLoteUsuariosDto(1, 1), await service.AccountState(new([activeId, op.UsuarioId], true, "lote mixto", await SelectAccounts(db, activeId, op.UsuarioId)), actor, "account-mixed", default));
             db.ChangeTracker.Clear();
             Assert.True((await db.Users.FindAsync(op.UsuarioId))!.Activo);
             Assert.Equal(activeStamp, (await db.Users.FindAsync(activeId))!.ConcurrencyStamp);
             Assert.Null((await db.RefreshTokens.FindAsync(accountToken.Id))!.RevocadoUtc);
             Assert.False(await db.EventosAuditoria.AnyAsync(e => e.TransactionId == "account-mixed" && e.EntidadId == activeId.ToString()));
-            Assert.Equal(new ResultadoLoteUsuariosDto(0, 2), await service.AccountState(new([activeId, op.UsuarioId], true, "repetir"), actor, "account-noop", default));
+            Assert.Equal(new ResultadoLoteUsuariosDto(0, 2), await service.AccountState(new([activeId, op.UsuarioId], true, "repetir", await SelectAccounts(db, activeId, op.UsuarioId)), actor, "account-noop", default));
             Assert.False(await db.EventosAuditoria.AnyAsync(e => e.TransactionId == "account-noop"));
             var inactive = await service.Create(new(Company("Initially inactive"), [New("inactive-admin@example.test"), New("inactive-admin2@example.test")], false), actor, "inactive-create", default);
             var inactiveId = inactive.Administradores[0].UsuarioId;
             var inactiveUser = (await db.Users.FindAsync(inactiveId))!;
             Assert.False(inactiveUser.Activo);
             Assert.True(inactiveUser.SuspendidoPorOrganizacion);
-            Assert.Equal(new ResultadoLoteUsuariosDto(0, 1), await service.AccountState(new([inactiveId], true, "ya habilitada"), actor, "pending-noop", default));
+            Assert.Equal(new ResultadoLoteUsuariosDto(0, 1), await service.AccountState(new([inactiveId], true, "ya habilitada", await SelectAccounts(db, inactiveId)), actor, "pending-noop", default));
             Assert.False(await db.EventosAuditoria.AnyAsync(e => e.TransactionId == "pending-noop"));
-            Assert.Equal(new ResultadoLoteUsuariosDto(1, 0), await service.AccountState(new([inactiveId], false, "manual disable"), actor, "manual-disable-inactive", default));
+            Assert.Equal(new ResultadoLoteUsuariosDto(1, 0), await service.AccountState(new([inactiveId], false, "manual disable", await SelectAccounts(db, inactiveId)), actor, "manual-disable-inactive", default));
             db.ChangeTracker.Clear();
             Assert.False((await db.Users.FindAsync(inactiveId))!.SuspendidoPorOrganizacion);
             var company = await db.Organizaciones.SingleAsync(o => o.Id == inactive.Id);
@@ -433,7 +465,7 @@ Permissions.PagosRead
             db.ChangeTracker.Clear();
             Assert.False((await db.Users.FindAsync(inactiveId))!.Activo); // independent disable survives
             Assert.True((await db.Users.FindAsync(inactive.Administradores[1].UsuarioId))!.Activo);
-            await service.AccountState(new([inactiveId], true, "habilitar explícitamente"), actor, "manual-enable", default);
+            await service.AccountState(new([inactiveId], true, "habilitar explícitamente", await SelectAccounts(db, inactiveId)), actor, "manual-enable", default);
             Assert.True((await db.Users.FindAsync(inactiveId))!.Activo);
             // Legacy inactive company without administrators can be repaired by Global only.
             var legacy = new OrqelithAuth.Modules.Organizaciones.Entities.Organizacion

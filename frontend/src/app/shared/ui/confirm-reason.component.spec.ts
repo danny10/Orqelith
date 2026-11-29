@@ -3,12 +3,13 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { describe, expect, it, vi } from 'vitest';
 import { ConfirmReasonComponent, ConfirmReasonData } from './confirm-reason.component';
 
-function create(minTrimmedLength?: number) {
+function create(minTrimmedLength?: number, initialReason?: string) {
   const data: ConfirmReasonData = {
     title: 'Confirmar',
     description: 'Prueba',
     confirmLabel: 'Confirmar',
     minTrimmedLength,
+    initialReason,
   };
   const close = vi.fn();
   TestBed.configureTestingModule({
@@ -26,6 +27,13 @@ describe('Motivo corporativo', () => {
     component.reason.setValue(' a ');
     component.confirm();
     expect(close).toHaveBeenCalledWith('a');
+  });
+  it('restores the reason without confirming the operation automatically', () => {
+    const { component, close } = create(5, 'Motivo conservado');
+    expect(component.reason.value).toBe('Motivo conservado');
+    expect(close).not.toHaveBeenCalled();
+    component.confirm();
+    expect(close).toHaveBeenCalledWith('Motivo conservado');
   });
   it('no confirma motivos cortos, vacíos o demasiado largos', () => {
     const { component, close } = create(5);

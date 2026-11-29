@@ -56,6 +56,10 @@ public sealed class Empresa
 
     [Column("FECHA_CREACION_UTC")]
     public DateTimeOffset FechaCreacionUtc { get; set; } = DateTimeOffset.UtcNow;
+    [Timestamp]
+    [Column("ROW_VERSION")]
+    public byte[] RowVersion { get; set; } = Array.Empty<byte>();
+
     [Column("FECHA_ACTUALIZACION_UTC")]
     public DateTimeOffset? FechaActualizacionUtc
     {

@@ -37,13 +37,13 @@ flowchart TD
 
 **Integrity:** `Empresa` is an optional one-to-one extension of a legal `Persona`. `Pago` and `IdempotencyRecord` reference `Cobro` within CobrosDb; delete is restricted. Cross-service `PersonaId` and `UsuarioId` are not enforced by cross-database foreign keys.
 
-## Existing migration chain (as observed in the ZIP)
+## Migration chain (E1-P1, execution pending)
 
 | Service | Migrations, in order |
 | --- | --- |
 | Auth | 17; `InitialCreate` … `AprobacionesDosEtapas` |
-| Clientes | 6; `InitialCreate` … `IndicesListadosYAuditoria` |
-| Cobros | 7; `InitialCreate` … `OutboxPagos` |
+| Clientes | 7; `InitialCreate` … `ConcurrenciaClientes` |
+| Cobros | 9; `InitialCreate` … `ConcurrenciaCobros` |
 
 Migrations are committed as C# source and **run manually**. They are not called automatically by `Program.cs`. From the solution root, after checking private connection configuration and the exact SQL target:
 
@@ -59,3 +59,5 @@ dotnet ef database update --project ./OrqelithCobros --startup-project ./Orqelit
 ## Phase 3 entities
 
 `AuthDbContext`: `OrganizacionModulo`, `UnidadOrganizacional`, `AsignacionSucursal`, `EspacioPersonal`, `ReglaFlujo`, `SolicitudFlujo` and `AuditEvent`. Memberships connect accounts and organizations; personal space grants no business membership. Reissue preserves the preceding request. Charges adds tenant-scoped `OutboxEvent`; insertion accompanies payment and the context currently disallows updating/deleting events. Business operations are scoped by organization and, where applicable, owner. The 17/6/7 migrations were previously verified in validation; formatting alone does not require rerunning them. To revert a migration, explicitly choose the previous migration after backup and review potential data loss; do not revert this phase for formatting.
+
+`Persona`, `Empresa` and `Cobro` add `ROW_VERSION rowversion NOT NULL`. This is an opaque token, not a date; SQL Server generates it on inserts/updates. The additive migrations await SQL validation. Auth remains at 17 migrations. Expected total: 33. See [commercial concurrency](CONCURRENCY-COMMERCIAL.md).

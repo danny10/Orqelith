@@ -21,14 +21,20 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { Observable } from 'rxjs';
+import { EMPTY, finalize, map, Observable, switchMap } from 'rxjs';
+import { ConflictNoticeComponent } from '../../shared/ui/conflict-notice.component';
+import { planMerge } from '../../shared/ui/concurrency-merge';
 import { SessionStore } from '../../core/auth/session.store';
 import { AuthTokens } from '../../core/api/contracts';
 import { StructureApi } from '../../core/api/structure.api';
 import { matchesUnitContext, Unit, UnitsPage, UnitType } from '../../core/api/structure.contracts';
 import { problemMessage } from '../../core/api/problem-message';
+import { WriteConflict } from '../../shared/ui/write-conflict';
 
 type Draft = {
+  ownerKey: string;
+  originalName: string;
+  originalActive: boolean;
   org: string;
   ctx: string;
   tipo: UnitType;
@@ -41,6 +47,7 @@ type Draft = {
 };
 type State = { kind: 'ready'; data: UnitsPage } | { kind: 'error'; error: string };
 @Component({
+  providers: [WriteConflict],
   selector: 'app-structure',
   standalone: true,
   imports: [
@@ -51,6 +58,7 @@ type State = { kind: 'ready'; data: UnitsPage } | { kind: 'error'; error: string
     MatDialogModule,
     DraftDialogDirective,
     OperationNoticeComponent,
+    ConflictNoticeComponent,
     RouterLink,
     FormsModule,
     MatButtonModule,
@@ -60,6 +68,7 @@ type State = { kind: 'ready'; data: UnitsPage } | { kind: 'error'; error: string
   styleUrl: './structure.component.css',
 })
 export class StructureComponent {
+  readonly writeConflict = inject(WriteConflict);
   private readonly session = inject(SessionStore);
   readonly canManage = computed(() => workflowAccess(this.session.tokens()).admin);
   private readonly api = inject(StructureApi);
@@ -82,7 +91,9 @@ export class StructureComponent {
     if (page >= 1 && page <= 10000 && !this.saving() && !this.activeDraft()) this.page.set(page);
   }
   dismiss(): void {
+    this.writeConflict.reset();
     this.draft.set(null);
+    this.refresh.update((n) => n + 1);
   }
   private readonly refresh = signal(0);
   private readonly result = signal<{
@@ -96,6 +107,8 @@ export class StructureComponent {
   } | null>(null);
   private readonly draft = signal<Draft | null>(null);
   readonly saving = signal(false);
+  readonly reviewing = signal(false);
+  readonly reviewError = signal('');
   private readonly message = signal<{
     org: string;
     ctx: string;
@@ -120,6 +133,7 @@ export class StructureComponent {
     const d = this.draft();
     return d &&
       this.canManage() &&
+      this.writeConflict.isCurrent(d.ownerKey) &&
       !this.session.contextChanging() &&
       d.org === this.session.organizationId() &&
       d.ctx === this.session.contextId() &&
@@ -190,24 +204,39 @@ export class StructureComponent {
     if (this.page() < 10000) this.page.update((n) => n + 1);
   }
   reload(): void {
-    this.result.set(null);
     this.refresh.update((n) => n + 1);
   }
   begin(unit?: Unit): void {
     const org = this.session.organizationId(),
       ctx = this.session.contextId();
     const state = this.state();
+    const ownerKey = this.writeConflict.contextKey();
     if (
+      !ownerKey ||
       !org ||
       !ctx ||
       !this.canManage() ||
       this.session.contextChanging() ||
       this.saving() ||
+      this.activeDraft() ||
       state?.kind !== 'ready'
     )
       return;
+    if (unit) {
+      const latest = state.data.unidades.find((entry) => entry.id === unit?.id);
+      if (!latest?.version) {
+        this.reload();
+        return;
+      }
+      unit = latest;
+    }
+    this.writeConflict.reset();
     this.message.set(null);
+    this.reviewError.set('');
     this.draft.set({
+      ownerKey,
+      originalName: unit?.nombre ?? '',
+      originalActive: unit?.activa ?? true,
       org,
       ctx,
       tipo: this.type(),
@@ -220,16 +249,20 @@ export class StructureComponent {
     });
   }
   edit(field: 'codigo' | 'nombre' | 'motivo', value: string): void {
-    if (!this.saving()) this.draft.update((d) => (d ? { ...d, [field]: value } : null));
+    if (!this.saving() && !this.reviewing())
+      this.draft.update((d) => (d ? { ...d, [field]: value } : null));
   }
   setActive(activa: boolean): void {
-    if (!this.saving()) this.draft.update((d) => (d ? { ...d, activa } : null));
+    if (!this.saving() && !this.reviewing())
+      this.draft.update((d) => (d ? { ...d, activa } : null));
   }
   cancel(): void {
-    if (!this.saving()) this.draft.set(null);
+    if (!this.saving() && !this.reviewing()) this.dismiss();
   }
   valid(d: Draft): boolean {
     return (
+      !this.writeConflict.blocked() &&
+      !this.reviewing() &&
       (!!d.id || /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/.test(d.codigo.trim())) &&
       d.nombre.trim().length > 0 &&
       d.nombre.length <= 180 &&
@@ -237,16 +270,112 @@ export class StructureComponent {
       d.motivo.length <= 500
     );
   }
+  reviewDifferences(): void {
+    const d = this.activeDraft();
+    if (!d?.id || !d.version || !this.writeConflict.blocked() || this.saving() || this.reviewing())
+      return;
+    const page = this.page(),
+      size = this.pageSize();
+    const stillCurrent = () =>
+      this.activeDraft() === d &&
+      this.writeConflict.blocked() &&
+      this.page() === page &&
+      this.pageSize() === size;
+    this.reviewError.set('');
+    this.reviewing.set(true);
+    this.api
+      .list(d.tipo, page, size)
+      .pipe(
+        switchMap((data) => {
+          if (!stillCurrent()) return EMPTY;
+          const unit = data.unidades.find((entry) => entry.id === d.id);
+          if (
+            !matchesUnitContext(data, d.org, d.ctx) ||
+            data.pagina !== page ||
+            !unit ||
+            unit.tipo !== d.tipo ||
+            unit.codigo !== d.codigo ||
+            !unit.version
+          ) {
+            this.reviewError.set('No se pudo recuperar la misma unidad. El borrador se conserva.');
+            return EMPTY;
+          }
+          const plan = planMerge<string>([
+            {
+              key: 'name',
+              label: 'Nombre',
+              original: [d.originalName.trim()],
+              draft: [d.nombre.trim()],
+              current: [unit.nombre.trim()],
+            },
+            {
+              key: 'active',
+              label: 'Estado de la unidad',
+              original: [d.originalActive ? 'Activa' : 'Inactiva'],
+              draft: [d.activa ? 'Activa' : 'Inactiva'],
+              current: [unit.activa ? 'Activa' : 'Inactiva'],
+              requireChoice: d.activa !== d.originalActive,
+            },
+          ]);
+          return this.writeConflict.review(plan).pipe(map((values) => ({ data, unit, values })));
+        }),
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => {
+          this.reviewing.set(false);
+          this.writeConflict.resumeEditor();
+        }),
+      )
+      .subscribe({
+        next: ({ data, unit, values }) => {
+          if (!stillCurrent() || !values) return;
+          const nombre = values.get('name')?.[0],
+            activa = values.get('active')?.[0];
+          const tokens = this.session.tokens();
+          if (
+            typeof nombre !== 'string' ||
+            (activa !== 'Activa' && activa !== 'Inactiva') ||
+            !tokens
+          )
+            return;
+          this.result.set({
+            org: d.org,
+            ctx: d.ctx,
+            tokens,
+            tipo: d.tipo,
+            page,
+            size,
+            state: { kind: 'ready', data },
+          });
+          this.draft.set({
+            ...d,
+            nombre,
+            activa: activa === 'Activa',
+            originalName: unit.nombre,
+            originalActive: unit.activa,
+            version: unit.version,
+          });
+          this.writeConflict.reset();
+        },
+        error: (err: unknown) => {
+          if (stillCurrent()) this.reviewError.set(problemMessage(err));
+        },
+      });
+  }
   save(): void {
     const d = this.activeDraft();
     if (!d || this.saving() || !this.valid(d) || !this.canCreate()) return;
     const current = this.state();
+    if (d.id && current?.kind !== 'ready') return;
     if (
       d.id &&
-      (current?.kind !== 'ready' ||
-        !current.data.unidades.some((u) => u.id === d.id && u.version === d.version))
-    )
+      current?.kind === 'ready' &&
+      !current.data.unidades.some((u) => u.id === d.id && u.version === d.version)
+    ) {
+      this.writeConflict.reject('La unidad ya no coincide con la versión consultada.', true, () =>
+        this.reviewDifferences(),
+      );
       return;
+    }
     const common = {
       organizacionId: d.org,
       contextoId: d.ctx,
@@ -261,19 +390,43 @@ export class StructureComponent {
     this.message.set(null);
     const finish = (text: string, error: boolean) => {
       this.saving.set(false);
-      this.draft.set(null);
       if (
+        !this.writeConflict.isCurrent(d.ownerKey) ||
         this.session.contextChanging() ||
         d.org !== this.session.organizationId() ||
         d.ctx !== this.session.contextId()
       )
         return;
+      this.draft.set(null);
       this.message.set({ org: d.org, ctx: d.ctx, error, text });
       this.reload();
     };
-    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => finish('Unidad guardada.', false),
-      error: (err: unknown) => finish(problemMessage(err), true),
-    });
+    request
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.saving.set(false)),
+      )
+      .subscribe({
+        next: () => finish('Unidad guardada.', false),
+        error: (err: unknown) => {
+          const same =
+            this.writeConflict.isCurrent(d.ownerKey) &&
+            !this.session.contextChanging() &&
+            d.org === this.session.organizationId() &&
+            d.ctx === this.session.contextId();
+          if (
+            same &&
+            this.writeConflict.report(
+              err,
+              !!this.activeDraft(),
+              undefined,
+              d.id ? () => this.reviewDifferences() : undefined,
+            )
+          ) {
+            this.saving.set(false);
+            if (!d.id) this.refresh.update((n) => n + 1);
+          } else finish(problemMessage(err), true);
+        },
+      });
   }
 }

@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { NotificationService } from '../../shared/ui/notification.service';
 import {
   ChangeDetectionStrategy,
@@ -20,10 +21,10 @@ import {
 } from '@angular/forms';
 import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 import { IconComponent } from '../../shared/ui/icon.component';
-import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
-import { finalize, Subject, switchMap, EMPTY, catchError, Observable, map } from 'rxjs';
+import { finalize, Subject, switchMap, EMPTY, catchError, Observable, map, exhaustMap } from 'rxjs';
+import { foregroundRefreshEvents } from '../../shared/ui/foreground-refresh';
 import { OrganizationManagementApi } from '../../core/api/organization-management.api';
 import {
   DetailResponse,
@@ -33,6 +34,9 @@ import {
   normalizeOrganizationData,
 } from '../../core/api/organization-management.contracts';
 import { problemMessage } from '../../core/api/problem-message';
+import { ConflictNoticeComponent } from '../../shared/ui/conflict-notice.component';
+import { applyOrganizationMerge, organizationMerge } from './organization-merge';
+import { WriteConflict } from '../../shared/ui/write-conflict';
 import { SessionStore } from '../../core/auth/session.store';
 import {
   ProvisionFieldsComponent,
@@ -54,10 +58,12 @@ import { MatDialog, MatDialogState } from '@angular/material/dialog';
 import { ConfirmDiscardComponent } from '../../shared/ui/confirm-discard.component';
 import { CatalogSelectComponent } from '../../shared/ui/catalog-select.component';
 @Component({
+  providers: [WriteConflict],
   selector: 'app-organization-detail',
   standalone: true,
   imports: [
     CatalogSelectComponent,
+    ConflictNoticeComponent,
     FormsModule,
     ReactiveFormsModule,
     RouterLink,
@@ -72,6 +78,7 @@ import { CatalogSelectComponent } from '../../shared/ui/catalog-select.component
   styleUrl: './organization-detail.component.css',
 })
 export class OrganizationDetailComponent {
+  readonly writeConflict = inject(WriteConflict);
   private readonly provisionCdr = inject(ChangeDetectorRef);
   provisionChanged(): void {
     this.draftDirty = true;
@@ -94,6 +101,7 @@ export class OrganizationDetailComponent {
   readonly saving = signal(false);
   readonly editing = signal(this.creating);
   readonly conflict = signal(false);
+  readonly reviewing = signal(false);
   readonly companyForm = new FormRecord<FormControl<string>>({});
   admins = [newProvision()];
   active = true;
@@ -185,10 +193,9 @@ export class OrganizationDetailComponent {
   }
   private hasDraft(): boolean {
     return (
-      this.creating &&
       !this.committed &&
       this.editing() &&
-      (this.draftDirty || this.companyForm.dirty)
+      (this.draftDirty || this.companyForm.dirty || this.conflict())
     );
   }
   private readonly dialog = inject(MatDialog);
@@ -284,8 +291,123 @@ export class OrganizationDetailComponent {
     return normalizeOrganizationData(result);
   }
   private saveError(err: unknown): void {
-    this.conflict.set(err instanceof HttpErrorResponse && err.status === 409);
+    if (
+      !this.creating &&
+      this.writeConflict.report(err, true, undefined, () => this.reviewDifferences())
+    ) {
+      this.conflict.set(true);
+      return;
+    }
     this.error.set(problemMessage(err));
+  }
+
+  reviewDifferences(): void {
+    const original = this.info();
+    const key = this.writeConflict.contextKey();
+    const id = this.id();
+    if (
+      !original ||
+      !key ||
+      !this.editing() ||
+      !this.conflict() ||
+      this.saving() ||
+      this.reviewing()
+    )
+      return;
+    const stillCurrent = () =>
+      this.writeConflict.isCurrent(key) &&
+      this.id() === id &&
+      this.info() === original &&
+      this.editing() &&
+      this.conflict();
+    this.reviewing.set(true);
+    this.error.set('');
+    this.api
+      .detail(id)
+      .pipe(
+        switchMap((latest) => {
+          if (!stillCurrent()) return EMPTY;
+          if (
+            !latest.puedeEditar ||
+            !latest.datos.rowVersion ||
+            latest.datos.id !== original.datos.id
+          ) {
+            this.error.set('No puedes continuar editando este registro con los permisos actuales.');
+            return EMPTY;
+          }
+          const current = organizationData(latest.datos);
+          const draft = this.draftData();
+          const plan = organizationMerge(organizationData(original.datos), draft, current);
+          return this.writeConflict
+            .review(plan)
+            .pipe(map((values) => ({ latest, current, draft, values })));
+        }),
+        takeUntilDestroyed(this.destroy),
+        finalize(() => this.reviewing.set(false)),
+      )
+      .subscribe({
+        next: ({ latest, current, draft, values }) => {
+          if (!values || !stillCurrent()) return;
+          if (JSON.stringify(this.draftData()) !== JSON.stringify(draft)) {
+            this.error.set(
+              'El borrador cambió durante la revisión. Revisa las diferencias nuevamente.',
+            );
+            return;
+          }
+          const merged = applyOrganizationMerge(current, values);
+          this.info.set(latest);
+          this.resetForm(merged);
+          this.companyForm.markAsDirty();
+          this.writeConflict.reset();
+          this.conflict.set(false);
+          this.notice.set(
+            'Diferencias revisadas. Puedes continuar editando y guardar cuando estés listo.',
+          );
+        },
+        error: (err: unknown) => {
+          if (stillCurrent()) this.error.set(problemMessage(err));
+        },
+      });
+  }
+
+  private canRefreshDetail(): boolean {
+    return (
+      !this.creating &&
+      this.session.loggedIn() &&
+      !this.loading() &&
+      !this.editing() &&
+      !this.saving() &&
+      !this.reviewing() &&
+      !this.conflict() &&
+      this.info() !== null
+    );
+  }
+
+  private refreshDetailInBackground(): Observable<DetailResponse> {
+    const original = this.info();
+    const key = this.writeConflict.contextKey();
+    const id = this.id();
+    if (!original || !key || !this.canRefreshDetail()) return EMPTY;
+    const stillCurrent = () =>
+      this.canRefreshDetail() &&
+      this.writeConflict.isCurrent(key) &&
+      this.id() === id &&
+      this.info() === original;
+    return this.api.detail(id).pipe(
+      map((latest) => {
+        if (stillCurrent() && latest.datos.id === original.datos.id) {
+          this.info.set(latest);
+        }
+        return latest;
+      }),
+      catchError((err: unknown) => {
+        if (stillCurrent() && err instanceof HttpErrorResponse && [403, 404].includes(err.status)) {
+          this.info.set(null);
+          this.error.set(problemMessage(err));
+        }
+        return EMPTY;
+      }),
+    );
   }
 
   private readonly requests = new Subject<string | null>();
@@ -316,6 +438,12 @@ export class OrganizationDetailComponent {
         this.info.set(r);
         this.resetForm(organizationData(r.datos));
       });
+    foregroundRefreshEvents()
+      .pipe(
+        exhaustMap(() => this.refreshDetailInBackground()),
+        takeUntilDestroyed(this.destroy),
+      )
+      .subscribe();
     this.route.paramMap
       .pipe(takeUntilDestroyed(this.destroy))
       .subscribe((params) => this.id.set(params.get('id')));
@@ -325,6 +453,7 @@ export class OrganizationDetailComponent {
       if (!this.creating && (ctx || this.isGlobal())) {
         this.info.set(null);
         this.editing.set(false);
+        this.writeConflict.reset();
         this.conflict.set(false);
         this.error.set('');
         this.requests.next(id);
@@ -354,23 +483,26 @@ export class OrganizationDetailComponent {
   startEdit(): void {
     if (!this.info()?.puedeEditar) return;
     this.resetForm(organizationData(this.info()!.datos));
+    this.writeConflict.reset();
     this.conflict.set(false);
     this.editing.set(true);
     this.notice.set('');
   }
   cancel(): void {
+    if (this.reviewing() || this.saving()) return;
     if (this.creating) {
       void this.router.navigateByUrl('/organizaciones');
       return;
     }
     this.resetForm(organizationData(this.info()?.datos));
+    this.writeConflict.reset();
     this.conflict.set(false);
     this.editing.set(false);
     this.error.set('');
     this.reload();
   }
   save(): void {
-    if (this.saving()) return;
+    if (this.saving() || this.reviewing() || this.conflict()) return;
     if (this.companyForm.invalid) {
       this.companyForm.markAllAsTouched();
       return;
@@ -425,7 +557,9 @@ export class OrganizationDetailComponent {
       return;
     }
     const original = this.info();
-    if (!original?.puedeEditar || !original.datos.rowVersion) return;
+    const key = this.writeConflict.contextKey();
+    const id = this.id();
+    if (key === null || !original?.puedeEditar || !original.datos.rowVersion) return;
     this.saving.set(true);
     this.api
       .update(original.datos.id, this.draftData(), original.datos.rowVersion)
@@ -435,6 +569,7 @@ export class OrganizationDetailComponent {
       )
       .subscribe({
         next: (r) => {
+          if (!this.writeConflict.isCurrent(key) || this.id() !== id) return;
           this.info.set(r);
           this.resetForm(organizationData(r.datos));
           this.editing.set(false);
@@ -443,7 +578,9 @@ export class OrganizationDetailComponent {
             `La información de ${r.datos.nombre} fue actualizada.`,
           );
         },
-        error: (err) => this.saveError(err),
+        error: (err) => {
+          if (this.writeConflict.isCurrent(key) && this.id() === id) this.saveError(err);
+        },
       });
   }
 }

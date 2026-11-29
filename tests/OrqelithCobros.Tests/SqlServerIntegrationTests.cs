@@ -82,6 +82,32 @@ public class SqlServerIntegrationTests
         return (cobro.Id, cobro.UsuarioId);
     }
 
+    // Las pruebas de migraciones históricas no pueden materializar entidades del modelo actual:
+    // ROW_VERSION todavía no existe en los esquemas anteriores a ConcurrenciaCobros.
+    private static async Task<Guid> CrearCobroHistoricoAsync(CobrosDbContext db, decimal monto, string nombreCliente)
+    {
+        var id = Guid.NewGuid();
+        var owner = Guid.NewGuid();
+        var persona = Guid.NewGuid();
+        var org = TenantTestScope.Default.RequireOrganization();
+        var fecha = DateTimeOffset.UtcNow;
+        var vencimiento = fecha.UtcDateTime.Date.AddDays(60);
+        var descripcion = "Operación SQL aislada";
+        var moneda = "COP";
+        // Solo fixture de prueba en la base temporal. Valores parametrizados por EF Core.
+        var inserted = await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO [dbo].[Cobro]
+                ([COBRO_ID], [ORGANIZACION_ID], [USUARIO_ID], [PERSONA_ID], [NOMBRE_CLIENTE],
+                 [TIPO_COBRO], [DESCRIPCION], [VALOR_TOTAL], [SALDO_PENDIENTE], [MONEDA],
+                 [ESTADO], [FECHA_VENCIMIENTO], [FECHA_CREACION_UTC])
+            VALUES ({id}, {org}, {owner}, {persona}, {nombreCliente},
+                    {(int)TipoCobro.Individual}, {descripcion}, {monto}, {monto}, {moneda},
+                    {(int)EstadoCobro.Pendiente}, {vencimiento}, {fecha})
+            """);
+        Assert.Equal(1, inserted);
+        return id;
+    }
+
     private static async Task<T> EnBaseTemporalAsync<T>(
         Func<DbContextOptions<CobrosDbContext>, Task<T>> trabajo)
     {
@@ -120,10 +146,10 @@ public class SqlServerIntegrationTests
             await using var db = new CobrosDbContext(options, TenantTestScope.Default);
             var migrator = db.Database.GetService<IMigrator>();
             await migrator.MigrateAsync(previous);
-            var (existingId, _) = await CrearCobroAsync(options, 100m);
+            var existingId = await CrearCobroHistoricoAsync(db, 100m, "Cliente de test");
             await migrator.MigrateAsync(current);
             Assert.Contains(current, await db.Database.GetAppliedMigrationsAsync());
-            Assert.Equal("Cliente de test", (await db.Cobros.SingleAsync(c => c.Id == existingId)).NombreCliente);
+            Assert.Equal("Cliente de test", await db.Cobros.Where(c => c.Id == existingId).Select(c => c.NombreCliente).SingleAsync());
 
             // La reversión sí es posible mientras no haya datos incompatibles.
             await migrator.MigrateAsync(previous);
@@ -131,16 +157,26 @@ public class SqlServerIntegrationTests
             await migrator.MigrateAsync(current);
 
             var nombre = new string('A', 120) + " " + new string('B', 120);
-            var (newId, _) = await CrearCobroAsync(options, 200m, nombre);
-            db.ChangeTracker.Clear();
-            Assert.Equal(nombre, (await db.Cobros.SingleAsync(c => c.Id == newId)).NombreCliente);
+            var newId = await CrearCobroHistoricoAsync(db, 200m, nombre);
+            Assert.Equal(nombre, await db.Cobros.Where(c => c.Id == newId).Select(c => c.NombreCliente).SingleAsync());
 
             var error = await Assert.ThrowsAsync<SqlException>(() => migrator.MigrateAsync(previous));
             Assert.Equal(51004, error.Number);
             Assert.Contains(current, await db.Database.GetAppliedMigrationsAsync());
-            db.ChangeTracker.Clear();
-            Assert.Equal(nombre, (await db.Cobros.SingleAsync(c => c.Id == newId)).NombreCliente);
-            Assert.Equal("Cliente de test", (await db.Cobros.SingleAsync(c => c.Id == existingId)).NombreCliente);
+            Assert.Equal(nombre, await db.Cobros.Where(c => c.Id == newId).Select(c => c.NombreCliente).SingleAsync());
+            Assert.Equal("Cliente de test", await db.Cobros.Where(c => c.Id == existingId).Select(c => c.NombreCliente).SingleAsync());
+
+            // Completar la evolución hasta el modelo vigente y verificar ambos registros.
+            await migrator.MigrateAsync();
+            Assert.Empty(await db.Database.GetPendingMigrationsAsync());
+            var existing = await db.Cobros.AsNoTracking().SingleAsync(c => c.Id == existingId);
+            var added = await db.Cobros.AsNoTracking().SingleAsync(c => c.Id == newId);
+            Assert.Equal("Cliente de test", existing.NombreCliente);
+            Assert.Equal(nombre, added.NombreCliente);
+            Assert.Equal(100m, existing.SaldoPendiente);
+            Assert.Equal(200m, added.SaldoPendiente);
+            Assert.Equal(8, existing.RowVersion.Length);
+            Assert.Equal(8, added.RowVersion.Length);
         }
         finally
         {

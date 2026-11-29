@@ -35,13 +35,13 @@ flowchart TD
 
 `Empresa` complementa opcionalmente a `Persona` jurídica con relación 1:1. Los movimientos y registros de idempotencia referencian `Cobro` dentro de su base con eliminación restringida. `PersonaId` y `UsuarioId` no tienen FK entre bases independientes.
 
-## Migraciones presentes
+## Migraciones presentes (E1-P1, ejecución pendiente)
 
 | Servicio | Orden registrado |
 | --- | --- |
 | Auth | 17; `InitialCreate` … `AprobacionesDosEtapas` |
-| Clientes | 6; `InitialCreate` … `IndicesListadosYAuditoria` |
-| Cobros | 7; `InitialCreate` … `OutboxPagos` |
+| Clientes | 7; `InitialCreate` … `ConcurrenciaClientes` |
+| Cobros | 9; `InitialCreate` … `ConcurrenciaCobros` |
 
 Se ejecutan **manualmente**. `Program.cs` no aplica migraciones por sí mismo. Tras comprobar servidor, base y configuración privada:
 
@@ -57,3 +57,5 @@ dotnet ef database update --project ./OrqelithCobros --startup-project ./Orqelit
 ## Entidades de Fase 3
 
 `AuthDbContext`: `OrganizacionModulo`, `UnidadOrganizacional`, `AsignacionSucursal`, `EspacioPersonal`, `ReglaFlujo`, `SolicitudFlujo` y `AuditEvent`. Las membresías vinculan cuentas con organizaciones; el espacio personal no concede pertenencia empresarial. La reemisión conserva la solicitud anterior. Cobros agrega `OutboxEvent` aislado por tenant; la inserción acompaña al pago y el contexto aún impide editar/eliminar eventos. Las operaciones de negocio se filtran por organización y, cuando aplica, propietario. Las migraciones 17/6/7 se verificaron previamente en validación; no aplicar nuevamente solo por formato. Para revertir una migración, seleccionar explícitamente la anterior tras respaldo y revisar pérdidas de datos; no revertir esta fase por normalización.
+
+`Persona`, `Empresa` y `Cobro` incorporan `ROW_VERSION rowversion NOT NULL`. Es un token opaco, no una fecha; SQL Server lo genera en inserciones/actualizaciones. Las migraciones nuevas son ampliativas y están pendientes de validación SQL. Auth conserva 17 migraciones. Total esperado: 33. Ver [concurrencia comercial](CONCURRENCY-COMMERCIAL.es.md).

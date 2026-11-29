@@ -99,6 +99,7 @@ export interface Member {
   activa: boolean;
   usuarioActivo: boolean;
   emailConfirmado: boolean;
+  membresiaVersion?: string;
 }
 export interface MemberFilter {
   busqueda?: string;
@@ -109,6 +110,7 @@ export interface MemberChange {
   rol: string;
   permisos: string[];
   activa: boolean;
+  membresiaVersion?: string | null;
 }
 export interface AuditEntry {
   entidadNombre?: string | null;
@@ -261,6 +263,7 @@ export interface UserBatchResult {
 export interface MemberSelection {
   organizacionId: string;
   usuarioId: string;
+  membresiaVersion: string | null;
 }
 export interface Destination {
   id: string;

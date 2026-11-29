@@ -37,13 +37,16 @@
             (valueChange)="requestStatus=$event"
         /></label>
         <div class="orq-filter-actions"
-          ><button mat-flat-button type="submit" [disabled]="saving() || !!activeDraft()"
+          ><button
+            mat-flat-button
+            type="submit"
+            [disabled]="saving() || reviewing() || !!activeDraft()"
             >Buscar</button
           ><button
             mat-stroked-button
             type="button"
             (click)="resetFilters()"
-            [disabled]="saving() || !!activeDraft()"
+            [disabled]="saving() || reviewing() || !!activeDraft()"
             >Limpiar</button
           ></div
         ></div
@@ -55,7 +58,7 @@
           mat-flat-button
           type="button"
           (click)="beginRule()"
-          [disabled]="saving() || !view()?.data || !!activeDraft()"
+          [disabled]="saving() || reviewing() || !view()?.data || !!activeDraft()"
           >+ Nueva regla</button
         >
       }
@@ -64,7 +67,7 @@
           mat-stroked-button
           type="button"
           (click)="resumeRequest()"
-          [disabled]="saving() || !!activeDraft()"
+          [disabled]="saving() || reviewing() || !!activeDraft()"
           >Retomar solicitud pendiente de envío</button
         >
       }
@@ -108,7 +111,7 @@
                           mat-stroked-button
                           type="button"
                           (click)="beginRule(rule)"
-                          [disabled]="saving() || !!activeDraft()"
+                          [disabled]="saving() || reviewing() || !!activeDraft()"
                           >Editar</button
                         >
                       }
@@ -117,7 +120,7 @@
                           mat-flat-button
                           type="button"
                           (click)="beginRequest(rule)"
-                          [disabled]="saving() || !!activeDraft()"
+                          [disabled]="saving() || reviewing() || !!activeDraft()"
                           >Solicitar</button
                         >
                       }
@@ -182,7 +185,7 @@
                           mat-stroked-button
                           type="button"
                           (click)="beginDecision(row,action)"
-                          [disabled]="saving() || !!activeDraft()"
+                          [disabled]="saving() || reviewing() || !!activeDraft()"
                           >{{action === 'aprobar' ? 'Aprobar' : action === 'rechazar' ? 'Rechazar' : action === 'cancelar' ? 'Cancelar' : 'Reasignar'}}</button
                         >
                       }
@@ -191,7 +194,7 @@
                           mat-stroked-button
                           type="button"
                           (click)="beginReissue(row)"
-                          [disabled]="saving() || !!activeDraft()"
+                          [disabled]="saving() || reviewing() || !!activeDraft()"
                           >Nueva solicitud vinculada</button
                         >
                       }
@@ -236,6 +239,12 @@
             }
           }</h2
         ><div mat-dialog-content class="orq-operation-fields">
+          @if (writeConflict.blocked()) {
+            <app-conflict-notice [busy]="reviewing()" (review)="reviewDifferences()" />
+            @if (reviewError()) {
+              <p role="alert" class="form-error">{{reviewError()}}</p>
+            }
+          }
           @switch (d.kind) {
             @case ('rule') {
               <label class="orq-field"
@@ -244,7 +253,7 @@
                   [value]="d.codigo"
                   (input)="edit('codigo',code.value)"
                   maxlength="40"
-                  [disabled]="saving() || !!d.version"
+                  [disabled]="saving() || reviewing() || !!d.version"
                   required
               /></label>
               <label class="orq-field"
@@ -253,7 +262,7 @@
                   [value]="d.nombre"
                   (input)="edit('nombre',name.value)"
                   maxlength="180"
-                  [disabled]="saving()"
+                  [disabled]="saving() || reviewing()"
                   required
               /></label>
               @if (d.version) {
@@ -263,7 +272,7 @@
                     #enabled
                     [checked]="d.activa"
                     (change)="active(enabled.checked)"
-                    [disabled]="saving()"
+                    [disabled]="saving() || reviewing()"
                   />
                   Regla activa</label
                 >
@@ -296,7 +305,7 @@
                   [value]="d.titulo"
                   (input)="edit('titulo',title.value)"
                   maxlength="180"
-                  [disabled]="saving() || !!d.sent"
+                  [disabled]="saving() || reviewing() || !!d.sent"
                   required
               /></label>
             }
@@ -322,7 +331,7 @@
                 [allowEmpty]="false"
                 [options]="reviewerOptions(d.responsableId, d.kind==='rule' ? d.responsableNombre : '')"
                 [value]="d.responsableId"
-                [disabled]="saving() || !reviewerResult() || !!reviewerResult()?.error || (d.kind==='rule' && !d.activa)"
+                [disabled]="saving() || reviewing() || !reviewerResult() || !!reviewerResult()?.error || (d.kind==='rule' && !d.activa)"
                 (valueChange)="selectReviewer('responsableId',$event)"
             /></label>
             @if (d.kind === 'rule') {
@@ -333,7 +342,7 @@
                   emptyLabel="Una sola aprobación"
                   [options]="reviewerOptions(d.segundoResponsableId,d.segundoResponsableNombre,d.responsableId)"
                   [value]="d.segundoResponsableId"
-                  [disabled]="saving() || !reviewerResult() || !!reviewerResult()?.error || !d.activa"
+                  [disabled]="saving() || reviewing() || !reviewerResult() || !!reviewerResult()?.error || !d.activa"
                   (valueChange)="selectReviewer('segundoResponsableId',$event)"
               /></label>
               <p
@@ -349,7 +358,7 @@
               (input)="edit('motivo',reason.value)"
               maxlength="500"
               rows="3"
-              [disabled]="saving() || (d.kind === 'request' && !!d.sent)"
+              [disabled]="saving() || reviewing() || (d.kind === 'request' && !!d.sent)"
               required
             ></textarea>
           </label>
@@ -358,9 +367,13 @@
             <p>Si el envío falla, puedes reintentarlo sin duplicar la solicitud.</p>
           }</div
         ><mat-dialog-actions align="end"
-          ><button mat-stroked-button type="button" (click)="cancel()" [disabled]="saving()"
+          ><button
+            mat-stroked-button
+            type="button"
+            (click)="cancel()"
+            [disabled]="saving() || reviewing()"
             >Cancelar</button
-          ><button mat-flat-button type="submit" [disabled]="saving() || !valid(d)"
+          ><button mat-flat-button type="submit" [disabled]="saving() || reviewing() || !valid(d)"
             >Confirmar</button
           ></mat-dialog-actions
         ></form

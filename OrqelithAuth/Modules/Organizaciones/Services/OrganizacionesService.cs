@@ -19,6 +19,7 @@ using OrqelithAuth.Modules.Users.Entities;
 using OrqelithAuth.Modules.Users.Dto;
 using OrqelithAuth.Modules.Users.Services;
 using OrqelithCommon.Constants;
+using OrqelithCommon.Contracts;
 using OrqelithCommon.Dto;
 using OrqelithCommon.Exceptions;
 using OrqelithCommon.Security;
@@ -91,8 +92,13 @@ public sealed partial class OrganizacionesService
         var ciudad = ListRules.Text(request.Ciudad, 100);
         var moneda = ListRules.Text(request.Moneda, 3);
         var tipo = ListRules.Text(request.TipoIdentificacion, 20);
+        var ids = request.Ids;
+        if (ids is not null && (ids.Length is < 1 or > PageBounds.MaximumSize || ids.Contains(Guid.Empty) || ids.Distinct().Count() != ids.Length))
+            throw new BusinessException("Selecciona entre 1 y 100 organizaciones distintas.");
         var all = db.Organizaciones.AsNoTracking();
         var query = all;
+        if (ids is not null)
+            query = query.Where(o => ids.Contains(o.Id));
         if (search is not null)
         {
             var nit = System.Text.RegularExpressions.Regex.Replace(search, @"[\s.\-]", "");
@@ -388,7 +394,7 @@ public sealed partial class OrganizacionesService
             _ => asc ? query.OrderBy(m => m.Usuario.NombreCompleto) : query.OrderByDescending(m => m.Usuario.NombreCompleto)
         };
         var items = await ordered.ThenBy(m => m.UsuarioId).Skip((request.Pagina - 1) * request.TamanoPagina).Take(request.TamanoPagina)
-            .Select(m => new MiembroItem(m.UsuarioId, m.Usuario.NombreCompleto, m.Usuario.Email, m.Rol, m.Permisos, m.Activa, m.Usuario.Activo, m.Usuario.EmailConfirmed, m.Organizacion.Activa)).ToListAsync(ct);
+            .Select(m => new MiembroItem(m.UsuarioId, m.Usuario.NombreCompleto, m.Usuario.Email, m.Rol, m.Permisos, m.Activa, m.Usuario.Activo, m.Usuario.EmailConfirmed, m.Organizacion.Activa, m.RowVersion)).ToListAsync(ct);
         return PagedResponseDto<MiembroItem>.Create(request.Pagina, request.TamanoPagina, total, items);
     }
     public async Task<AltaMiembroResultadoDto> AddMember(Guid org, AltaMiembroDto dto, ClaimsPrincipal actor, string trace, CancellationToken ct)
@@ -456,6 +462,7 @@ public sealed partial class OrganizacionesService
         var m = await db.Membresias.Include(x => x.Usuario).SingleOrDefaultAsync(x => x.OrganizacionId == org && x.UsuarioId == userId, ct) ?? throw new NotFoundException("Membresía no encontrada.");
         if (await users.IsInRoleAsync(m.Usuario, global::OrqelithCommon.Constants.Roles.AdministradorGlobal) || (!Global(actor) && m.Rol != global::OrqelithCommon.Constants.Roles.Operador))
             throw new ForbiddenAppException("No autorizado para administrar esta cuenta.");
+        ConcurrencyVersion.RequireMatch(dto.MembresiaVersion, m.RowVersion);
         if (m.Rol == global::OrqelithCommon.Constants.Roles.AdministradorEmpresa && (!dto.Activa || dto.Rol != global::OrqelithCommon.Constants.Roles.AdministradorEmpresa) &&
             !await db.Membresias.AnyAsync(x => x.OrganizacionId == org && x.UsuarioId != userId && x.Activa && x.Rol == global::OrqelithCommon.Constants.Roles.AdministradorEmpresa && x.Usuario.Activo, ct))
             throw new ConflictException("No puedes retirar el último administrador de la organización.");

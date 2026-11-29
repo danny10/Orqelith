@@ -1,3 +1,5 @@
+using System;
+using System.ComponentModel.DataAnnotations;
 using OrqelithCommon.Dto;
 
 namespace OrqelithAuth.Modules.Organizaciones.Dto;
@@ -5,6 +7,12 @@ namespace OrqelithAuth.Modules.Organizaciones.Dto;
 public sealed class OrganizacionesListRequestDto : ListRequestDto
 {
     public OrganizacionesListRequestDto() => OrdenDireccion = "asc";
+    // Optional bounded lookup of explicit selections, restricted to the existing global listing.
+    [MinLength(1), MaxLength(PageBounds.MaximumSize)]
+    public Guid[]? Ids
+    {
+        get; set;
+    }
     public string? Nombre
     {
         get; set;

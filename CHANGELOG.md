@@ -1,5 +1,28 @@
 # Changelog / Historial de cambios
 
+## Unreleased — E6 local update / Actualización local E6 (2026-11-29)
+
+- C# formatting and clean E5 source Gitleaks passed; original installation verified against 684 E5 hashes, existing databases backed up and migrated to 34/34; local backend and frontend startup confirmed. Hosted CI, Git history scan, CodeQL and production remain pending. / Formato C# y Gitleaks del código limpio E5 aprobados; original verificado con 684 hashes E5, bases existentes respaldadas y actualizadas a 34/34 migraciones; arranque local confirmado. CI remoto, historial Git, CodeQL y producción pendientes.
+
+## Unreleased — E1-R9 accepted / E1-R9 aprobado
+
+- Functional acceptance 12/12; Postman P01–P03 40/40; non-SQL automated tests 551/551. Updated bilingual acceptance record and P03 preparation; use real B person RowVersion in 18.04. No new requests or assertions. Technical closure and publication were pending at this historical cutoff. / Aceptación funcional 12/12; Postman 40/40; pruebas automatizadas no SQL 551/551. Acta bilingüe y preparación P03 actualizadas; versión real de Persona B en 18.04. Sin nuevas solicitudes ni aserciones. Cierre técnico y publicación pendientes en ese corte histórico.
+- [EN](docs/VALIDACION-E1-R9.md) · [ES](docs/VALIDACION-E1-R9.es.md)
+
+## Unreleased — E1-P3 conflict integration / Integración de conflictos
+
+- Corporate conflict feedback retains rejected non-secret drafts and blocks replay of stale edits; administrative dialogs retain rejected selections for review. Existing server versions, authorization, financial writes, migrations and dependencies unchanged. Technical and functional acceptance required. / Los modales corporativos conservan borradores no secretos y bloquean reenvíos obsoletos; los lotes rechazados conservan su selección para revisión. Versiones de servidor, autorización, escrituras financieras, migraciones y dependencias sin cambios. Aceptación técnica y funcional obligatoria.
+
+- [Acceptance EN](docs/CONCURRENCY-ACCEPTANCE.md) · [Aceptación ES](docs/CONCURRENCY-ACCEPTANCE.es.md)
+
+## Unreleased — E1-P2 administrative concurrency / Concurrencia administrativa
+
+- Membership SQL rowversion, stale direct and batch edits rejected, per-account Identity version required for state changes. Angular and Postman send selected versions; existing authorization and transactions retained. Migration and automated regression cases added; execution and functional acceptance pending. / Rowversion de membresías, rechazo de ediciones directas y lotes obsoletos, versión de Identity obligatoria para cambiar estado de cuenta. Angular y Postman envían versiones seleccionadas; se conservan autorización y transacciones. Migración y regresiones añadidas; ejecución y aceptación funcional pendientes.
+
+## Unreleased — E1-P1 commercial concurrency / Concurrencia comercial
+
+- ORQ-AUD-002: SQL rowversion in Persona and Empresa; both versions required for company updates, atomic audit and legacy detail creation preserved. Cobro pending edits now require rowversion in the conditional UPDATE, preserving payment/idempotency behavior. Two additive migrations, shared version validation, tests and Postman updated. HTTP write contract changes; execution/acceptance pending. / Versiones SQL de Persona, Empresa y Cobro; protección de ambas filas, compatibilidad histórica y escrituras condicionales. Se conservan pagos e idempotencia. Dos migraciones ampliativas, validación reutilizable, pruebas y Postman. Contrato de escritura actualizado; ejecución y aceptación pendientes.
+
 ## Unreleased — Phase 4 hardening / Endurecimiento Fase 4
 
 - ORQ-AUD-009: propagate the request cancellation token only through commercial read endpoints, service and repository queries; preserve existing non-cancelable calls in writes and financial transactions. Request-abort cancellation matching the request token is not written as a ProblemDetails error. Conciliation already propagates cancellation and is unchanged. Added controller/service, SQL and middleware regression coverage; execution pending. / Se propaga la cancelación únicamente en consultas comerciales de lectura; las escrituras y transacciones financieras conservan llamadas no cancelables. La cancelación por desconexión que coincide con el token de la solicitud no genera ProblemDetails. Conciliación ya propaga cancelación y no cambia. Pruebas de controlador, servicio, SQL y middleware añadidas; ejecución pendiente.
@@ -80,3 +103,15 @@
 - SMTP not required; administrative activation; consolidated collection with isolated-local confirmation. / SMTP no requerido; activación administrativa y colección consolidada.
 - Pending: clean Windows/SQL and Postman execution, manual 110–112 evidence, SQL restore test, skipped CodeQL and production controls. / Pendiente ejecución limpia, evidencia, restauración y producción.
 - No runtime source or schema changes in this review. / Sin cambios de código funcional ni esquema.
+
+### E1-R2 — recuperación de conflictos (candidato)
+
+- Integra revisión de diferencias en estructura empresarial, asignaciones de sucursales y cuentas personales; conserva motivos y exige reconfirmación explícita de estados.
+- No invierte ni reenvía operaciones de estado ya aplicadas. No modifica el backend ni las migraciones.
+- Añade pruebas de regresión del motor y de los tres formularios. Aceptación técnica y funcional pendiente.
+
+### E1-R3 — recuperación transversal (candidato)
+
+- Integra revisión de conflictos en usuarios, cuentas, membresías, permisos, operaciones masivas, estados empresariales, módulos y flujos de aprobación.
+- Conserva motivos y selección; exige confirmación explícita, impide lotes parciales por selección obsoleta y no cambia etapas de aprobación ni solicitudes de resultado ambiguo.
+- Reutiliza el comparador Emerald, oculta identificadores internos en las descripciones y añade pruebas de regresión. Validación técnica local y aceptación funcional pendientes.

@@ -76,6 +76,12 @@
           ><app-icon [name]="d.member.asignada ? 'pause' : 'users'" />
           {{d.member.asignada?'Revocar':'Asignar'}}: {{d.member.nombre}}</h2
         ><div mat-dialog-content class="orq-operation-fields">
+          @if (writeConflict.blocked()) {
+            <app-conflict-notice [busy]="reviewing()" (review)="reviewDifferences()" />
+            @if (reviewError()) {
+              <p class="form-error" role="alert">{{reviewError()}}</p>
+            }
+          }
           <label class="orq-field"
             >Motivo del cambio *<textarea
               #reason
@@ -83,14 +89,18 @@
               (input)="edit(reason.value)"
               rows="3"
               maxlength="500"
-              [disabled]="saving()"
+              [disabled]="saving() || reviewing()"
               required
             ></textarea>
           </label> </div
         ><mat-dialog-actions align="end"
-          ><button mat-stroked-button type="button" (click)="cancel()" [disabled]="saving()"
+          ><button
+            mat-stroked-button
+            type="button"
+            (click)="cancel()"
+            [disabled]="saving() || reviewing()"
             >Cancelar</button
-          ><button mat-flat-button type="submit" [disabled]="saving() || !valid(d)"
+          ><button mat-flat-button type="submit" [disabled]="saving() || reviewing() || !valid(d)"
             >Confirmar</button
           ></mat-dialog-actions
         ></form

@@ -1,4 +1,6 @@
-> **Estado vigente (25/11/2026):** [Aceptación técnica y checklist de producción](ACCEPTANCE-2026-11-25.es.md). 225/225 pruebas automatizadas, cero fallidas u omitidas; auditorías NuGet/npm previas sin vulnerabilidades detectadas (antes del ajuste refresh). Este corte sustituye cifras y pendientes históricos contradictorios.
+> **Corte vigente E6 (29/11/2026):** [Acta E1-R9 / E6](VALIDACION-E1-R9.es.md). 551/551 pruebas no SQL; auditorías NuGet/npm sin vulnerabilidades reportadas; Gitleaks del código limpio E5 y formato C# aprobados. Historial Git, CI remoto, CodeQL y producción pendientes. El corte del 25/11 es histórico.
+
+> **Corte histórico (25/11/2026):** [Aceptación técnica y checklist de producción](ACCEPTANCE-2026-11-25.es.md). 225/225 pruebas automatizadas, cero fallidas u omitidas; auditorías NuGet/npm previas sin vulnerabilidades detectadas (antes del ajuste refresh). Este corte sustituye cifras y pendientes históricos contradictorios.
 
 # Endurecimiento de seguridad — Orqelith
 
