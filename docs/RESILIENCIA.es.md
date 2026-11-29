@@ -1,4 +1,4 @@
-# Resiliencia y evolución de despliegue — Orqelith
+# Resiliencia y evolución de despliegue — Tramavirel
 
 [English](RESILIENCE.md) · [Decisiones de arquitectura](DECISIONES-ARQUITECTURA.es.md)
 
@@ -9,7 +9,7 @@
 3. Si **SQL Server** no responde, las operaciones dependientes fallan; las transacciones de pagos/abonos protegen el estado frente a confirmaciones parciales. No hay orquestación de reintentos distribuidos ni broker.
 4. El registro de cobros y pagos exige `Idempotency-Key` UUID para evitar duplicados cuando el cliente reintenta **con la misma clave y contenido**.
 
-## Qué se espera implementar cuando Orqelith se aloje en un servidor
+## Qué se espera implementar cuando Tramavirel se aloje en un servidor
 
 - **Infraestructura:** conexiones cifradas TLS, configuración de certificados, secretos administrados, respaldos automáticos y restauración comprobada, SQL gestionado o redundante según SLA.
 - **Observabilidad:** métricas de latencia/errores, logs estructurados centralizados, trazas distribuidas y alertas. Separar readiness (SQL/Auth/Clientes) de liveness (proceso activo).

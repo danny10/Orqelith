@@ -14,7 +14,7 @@ Los usuarios Operador y Consulta solo pueden consultar o editar los registros au
 
 La migración de Clientes crea `PROPIETARIO_USUARIO_ID` **nullable** sin eliminar filas. Los datos antiguos quedan con `NULL` y quedan **ocultos a los usuarios no administradores** hasta que tú verifiques su propietario. No se asignarán automáticamente al primer usuario ni al administrador, porque eso podría exponer datos privados.
 
-1. Antes de aplicar la migración, respaldar **solo las bases de Orqelith** y comprobar el servidor de destino. No tocar conexiones de otros proyectos.
+1. Antes de aplicar la migración, respaldar **solo las bases de Tramavirel** y comprobar el servidor de destino. No tocar conexiones de otros proyectos.
 2. Aplicar manualmente `AislarPropiedadDeClientes` en `OrqelithClientesDb`, y `SesionesYBloqueoDeCuenta` en `OrqelithAuthDb`. No ejecutar migraciones de otras bases por accidente.
 3. Identificar los registros legados con una consulta manual de solo lectura:
 

@@ -2,7 +2,7 @@
 
 > **Corte histórico (25/11/2026):** [Aceptación técnica y checklist de producción](ACCEPTANCE-2026-11-25.es.md). 225/225 pruebas automatizadas, cero fallidas u omitidas; auditorías NuGet/npm previas sin vulnerabilidades detectadas (antes del ajuste refresh). Este corte sustituye cifras y pendientes históricos contradictorios.
 
-# Endurecimiento de seguridad — Orqelith
+# Endurecimiento de seguridad — Tramavirel
 
 [English](SECURITY-HARDENING.md). Candidato de integración para portafolio, no certificación de producción. Los resultados de CI son los de las ejecuciones reales, no los de esta documentación.
 

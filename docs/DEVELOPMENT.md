@@ -3,7 +3,7 @@
 ## Requirements
 
 - .NET SDK 10 and the repository-pinned local `dotnet-ef` tool (`dotnet tool restore`).
-- SQL Server 2022 or another compatible SQL Server instance **owned for Orqelith development**.
+- SQL Server 2022 or another compatible SQL Server instance **owned for Tramavirel development**.
 - Visual Studio / VS Code / CLI; Git; optional Postman. Docker is optional; its containerized environment requires independent runtime verification.
 
 ## Private configuration (do not commit)
@@ -20,10 +20,10 @@ Configure `Services:ClientesBaseUrl` for Cobros to `http://localhost:5102/` **on
 
 ## Run APIs locally
 
-1. Work in a separate Orqelith SQL instance/connection; do not change any other saved SSMS connection.
+1. Work in a separate Tramavirel SQL instance/connection; do not change any other saved SSMS connection.
 2. Set private connection variables and JWT settings for each process. Ensure Issuer, Audience and Key match in all three APIs.
 3. From solution root: `dotnet restore Orqelith.sln`; restore the tool with `dotnet tool restore` when migrations are needed.
-4. **Only when intentionally updating Orqelith databases**, run the three `dotnet ef database update` commands in [Data model](DATA-MODEL.md). Review the target of each command first.
+4. **Only when intentionally updating Tramavirel databases**, run the three `dotnet ef database update` commands in [Data model](DATA-MODEL.md). Review the target of each command first.
 5. Use the shared Visual Studio launch profile or start the APIs with `dotnet run --project ./OrqelithAuth --launch-profile http` (and similarly Clientes, Cobros).
 6. Open `http://localhost:5101/swagger`, `http://localhost:5102/swagger`, `http://localhost:5103/swagger` in Development. Check `GET /health` on each port; these health endpoints are shallow probes only.
 7. Import `postman/Orqelith.postman_collection.json` for an ordered demonstration. Use only invented data, and clear session values before re-exporting.

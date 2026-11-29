@@ -2,7 +2,7 @@
 
 ## Storage ownership
 
-Orqelith uses SQL Server with independent EF Core 10 contexts and databases. SQL tables retain their configured names; mapped columns follow `UPPER_SNAKE_CASE` (including Identity inherited fields mapped through `AuthIdentityModel`). Dates generally use UTC for audit timestamps; monetary amounts use SQL precision `decimal(18,2)`.
+Tramavirel uses SQL Server with independent EF Core 10 contexts and databases. SQL tables retain their configured names; mapped columns follow `UPPER_SNAKE_CASE` (including Identity inherited fields mapped through `AuthIdentityModel`). Dates generally use UTC for audit timestamps; monetary amounts use SQL precision `decimal(18,2)`.
 
 | Database | DbContext | Main mapped tables |
 | --- | --- | --- |

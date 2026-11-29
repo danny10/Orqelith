@@ -2,7 +2,7 @@
 
 > **Historical cutoff (2026-11-25):** [Technical acceptance and production checklist](ACCEPTANCE-2026-11-25.md). 225/225 automated tests passed, none failed or skipped; prior NuGet/npm audits found no vulnerabilities (before the refresh fix). This cutoff supersedes conflicting historical counts and open items.
 
-# Security hardening — Orqelith
+# Security hardening — Tramavirel
 
 [Español / operational guide](SECURITY-HARDENING.es.md). Portfolio integration candidate; not production-certified. CI evidence must come from actual runs.
 

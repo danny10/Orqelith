@@ -4,7 +4,7 @@
 
 ## Estilo y propiedad de los datos
 
-Orqelith utiliza .NET 10 con tres APIs ASP.NET Core y una biblioteca compartida. Cada API tiene su `DbContext` y su base SQL Server; `OrqelithCommon` comparte contratos y componentes transversales, **no** una base de datos.
+Tramavirel utiliza .NET 10 con tres APIs ASP.NET Core y una biblioteca compartida. Cada API tiene su `DbContext` y su base SQL Server; `OrqelithCommon` comparte contratos y componentes transversales, **no** una base de datos.
 
 ```mermaid
 flowchart LR

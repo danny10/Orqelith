@@ -1,4 +1,4 @@
-# Orqelith Admin — decisiones arquitectónicas
+# Tramavirel Admin — decisiones arquitectónicas
 
 - Angular 22 standalone, lazy routes, `OnPush`, Signals para estado de sesión.
 - Backend existente sin modificaciones: Auth 5101, Clientes 5102, Cobros 5103.

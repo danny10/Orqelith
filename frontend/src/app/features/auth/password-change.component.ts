@@ -20,7 +20,7 @@ import { IconComponent } from '../../shared/ui/icon.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
 <main [class.auth-page]="forced()" [class.content]="!forced()"><div class="password-layout" [class.first-access]="forced()">
-@if(forced()){<div class="login-brand"><img src="orqelith.svg" alt="" width="42" height="42"><span>Orqelith</span></div>}
+@if(forced()){<div class="login-brand"><img src="tramavirel-symbol.png" alt="" width="42" height="42"><span>Tramavirel</span></div>}
 <div class="page-heading"><span class="eyebrow">SEGURIDAD DE MI CUENTA</span><h1>{{forced()?'Establece tu contraseña':'Cambiar contraseña'}}</h1><p>{{forced()?'Debes reemplazar la contraseña temporal antes de acceder a tus organizaciones.':'Actualiza tu contraseña utilizando tu contraseña actual.'}}</p></div>
 <form (ngSubmit)="submit()" class="password-panel"><div class="password-heading"><span class="security-icon"><app-icon name="lock"/></span><div><h2 class="orq-form-title">Seguridad de acceso</h2><p>Los campos con * son obligatorios.</p></div></div>
 @if(error()){<p class="form-error" role="alert">{{error()}}</p>}

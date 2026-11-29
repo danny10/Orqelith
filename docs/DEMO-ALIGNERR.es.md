@@ -1,4 +1,4 @@
-# Demo técnica de Orqelith — ejecución independiente con Docker
+# Demo técnica de Tramavirel — ejecución independiente con Docker
 
 [English](DEMO-ALIGNERR.md) · [Inicio](../README.es.md) · [Guía Docker completa](DOCKER.es.md) · [Postman](../postman/README.es.md)
 
@@ -14,7 +14,7 @@ Esta demo está pensada para que cualquier evaluador técnico pueda revisar **el
 
 **No requiere instalar .NET, SQL Server ni Visual Studio en la computadora del evaluador** para el modo Docker. Solo para usar Postman se necesita la aplicación Postman.
 
-## Windows: un comando desde la carpeta Orqelith
+## Windows: un comando desde la carpeta del repositorio (`Orqelith`)
 
 1. Descargar el repositorio y abrir PowerShell en el directorio que contiene `Orqelith.sln`.
 2. Verificar que Docker Desktop está **abierto** y configurado para contenedores Linux.

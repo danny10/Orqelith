@@ -2,6 +2,8 @@
 
 Árbol del commit `400adab`, no estructura propuesta. Las carpetas indicadas existen; algunos módulos sitúan el controlador directamente en su raíz.
 
+La identidad visible es Tramavirel; se conserva este árbol técnico por compatibilidad. Los tres archivos de política nuevos están en la raíz.
+
 ```text
 Orqelith/
 ├── Orqelith.sln

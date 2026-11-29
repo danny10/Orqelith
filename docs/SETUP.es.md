@@ -1,10 +1,15 @@
-> **Estado vigente E1-R9 / E6 (29/11/2026):** 12/12 bloques y 40/40 solicitudes P01–P03 aprobados; 551/551 pruebas automatizadas no SQL. Consulte [acta y pendientes](VALIDACION-E1-R9.es.md). Formato C# y Gitleaks del código limpio E5 aprobados; original actualizado, 34/34 migraciones y arranque local confirmado. Las cifras anteriores son históricas. CI remoto, historial Git, CodeQL, pruebas SQL aisladas, instalación limpia y producción pendientes.
+> **Referencia vigente (29/11/2026):** [Identidad, compatibilidad y evidencia de la versión base](IDENTITY.es.md). La base `c2a1702` (PR #23) tiene compilación Release local confirmada y CI previo aprobado (329 pruebas backend sin SQL y 33 SQL); el cambio de marca aún requiere validación. Los cortes anteriores se conservan como evidencia histórica.
 
-# Orqelith — instalación local desde cero (Windows)
+> **Corte histórico E1-R9 / E6 (29/11/2026):** 12/12 bloques y 40/40 solicitudes P01–P03 aprobados; 551/551 pruebas automatizadas no SQL. Consulte [acta y pendientes](VALIDACION-E1-R9.es.md). Formato C# y Gitleaks del código limpio E5 aprobados; original actualizado, 34/34 migraciones y arranque local confirmado. Las cifras anteriores son históricas. CI remoto, historial Git, CodeQL, pruebas SQL aisladas, instalación limpia y producción pendientes.
+
+# Tramavirel — instalación local desde cero (Windows)
 
 [English](SETUP.md) · [Índice](INDEX.es.md)
 
 **Base revisada: `400adab`, PR #10.** Ruta manual de Windows para una instancia local nueva y aislada. Inspección estática; instalación limpia aún no ejecutada. No se necesita SMTP ni Mailpit.
+
+
+> La identidad comercial es Tramavirel. Las rutas, nombres de solución, bases y configuración técnica que incluyen `Orqelith` son intencionales. No los renombres ni ejecutes migraciones por el cambio de marca. El enlace GitHub permanece con su nombre anterior hasta que el titular renombre el repositorio.
 
 ## 1. Requisitos y descarga
 

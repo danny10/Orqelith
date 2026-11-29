@@ -1,8 +1,8 @@
 <div class="shell">
   <aside id="orqelith-main-sidebar" class="sidebar" [class.sidebar-open]="menuOpen()">
     <a [routerLink]="auth.session.personalAccount()?'/mi-espacio':'/organizaciones'" class="brand"
-      ><span class="brand-logo"><app-icon name="brand" /></span
-      ><span>Orqelith<span class="brand-subtitle">ADMIN · EMERALD</span></span></a
+      ><img class="brand-logo" src="tramavirel-symbol.png" alt="" width="38" height="38" />
+      <span>Tramavirel<span class="brand-subtitle">ADMIN · EMERALD</span></span></a
     >
     <span class="nav-heading">MENÚ PRINCIPAL</span>
     <nav aria-label="Navegación principal">
@@ -82,7 +82,7 @@
           aria-controls="orqelith-main-sidebar"
           (click)="menuOpen.update(v=>!v)"
           ><app-icon name="menu" /></button
-        ><strong>Orqelith Admin</strong></div
+        ><strong>Tramavirel Admin</strong></div
       >
       <div class="toolbar">
         @if (isGlobal() && !auth.session.organizationId()) {
