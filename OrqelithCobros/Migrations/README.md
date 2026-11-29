@@ -2,7 +2,7 @@
 
 Migraciones existentes y versionadas; no volver a generar `InitialCreate` ni editar snapshots manualmente. / Existing versioned migrations; do not regenerate `InitialCreate` or hand-edit snapshots.
 
-Las migraciones se aplican **manualmente**, solo después de comprobar la instancia, base y configuración privada de Orqelith. / Apply migrations **manually**, only after reviewing the target Orqelith server/database and private settings.
+Las migraciones se aplican **manualmente**, solo después de comprobar la instancia, base y configuración privada de Tramavirel. / Apply migrations **manually**, only after reviewing the target Tramavirel server/database and private settings.
 
 ```powershell
 dotnet ef database update --project ./OrqelithCobros --startup-project ./OrqelithCobros --context CobrosDbContext

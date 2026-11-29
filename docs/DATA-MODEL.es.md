@@ -2,7 +2,7 @@
 
 ## Bases y propietarios
 
-Orqelith utiliza tres bases SQL Server independientes, cada una con EF Core 10 y `DbContext` propio. Se conservan los nombres de tablas definidos en el mapeo y las columnas usan `UPPER_SNAKE_CASE`, incluidos los campos heredados de Identity configurados por `AuthIdentityModel`. Los campos de auditoría se manejan en UTC; los montos usan `decimal(18,2)`.
+Tramavirel utiliza tres bases SQL Server independientes, cada una con EF Core 10 y `DbContext` propio. Se conservan los nombres de tablas definidos en el mapeo y las columnas usan `UPPER_SNAKE_CASE`, incluidos los campos heredados de Identity configurados por `AuthIdentityModel`. Los campos de auditoría se manejan en UTC; los montos usan `decimal(18,2)`.
 
 | Base | DbContext | Tablas principales |
 | --- | --- | --- |

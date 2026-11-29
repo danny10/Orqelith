@@ -2,7 +2,7 @@
 
 [Español](GITHUB.es.md) · [Documentation](README.md)
 
-Orqelith can be shared as a **source-code repository** even when all three SQL Server databases exist only on the developer's local computer. GitHub does not need to access those databases: CI builds the solution and runs non-SQL xUnit tests.
+Tramavirel can be shared as a **source-code repository** even when all three SQL Server databases exist only on the developer's local computer. GitHub does not need to access those databases: CI builds the solution and runs non-SQL xUnit tests.
 
 ## Publishable contents
 

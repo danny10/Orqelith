@@ -174,7 +174,7 @@ mat-form-field,
   color: white;
 }
 .brand {
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 800;
   color: white !important;
 }
@@ -191,6 +191,8 @@ mat-form-field,
   place-items: center;
   background: var(--brand);
   border-radius: 11px;
+  flex: 0 0 38px;
+  object-fit: contain;
 }
 .nav-heading {
   color: #8db9a8;
@@ -524,7 +526,7 @@ mat-card {
   font-size: 26px;
 }
 .brand-logo {
-  background: #047857;
+  background: #fff;
 }
 .login-brand {
   display: flex;

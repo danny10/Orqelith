@@ -3,7 +3,7 @@
 ## Requisitos
 
 - SDK .NET 10 y herramienta `dotnet-ef` del manifiesto local (restauración con `dotnet tool restore`).
-- SQL Server 2022 o compatible, usando **una conexión independiente destinada a Orqelith**.
+- SQL Server 2022 o compatible, usando **una conexión independiente destinada a Tramavirel**.
 - Visual Studio / VS Code / CLI y Git; Postman opcional. Docker es opcional; el entorno de contenedores requiere validación práctica independiente.
 
 ## Configuración privada
@@ -20,10 +20,10 @@ Para Cobros, usar `http://localhost:5102/` únicamente en Development local o un
 
 ## Ejecución
 
-1. Trabajar sobre la conexión SQL de Orqelith, sin modificar conexiones guardadas de otros proyectos en SSMS.
+1. Trabajar sobre la conexión SQL de Tramavirel, sin modificar conexiones guardadas de otros proyectos en SSMS.
 2. Configurar variables de conexión, emisor, audiencia y clave JWT coherentes en las tres APIs.
 3. Desde la raíz: `dotnet restore Orqelith.sln` y `dotnet tool restore` cuando se necesite EF CLI.
-4. **Solo si se decidió actualizar las bases de Orqelith**, ejecutar las migraciones explícitas del [Modelo de datos](DATA-MODEL.es.md), verificando primero instancia y base.
+4. **Solo si se decidió actualizar las bases de Tramavirel**, ejecutar las migraciones explícitas del [Modelo de datos](DATA-MODEL.es.md), verificando primero instancia y base.
 5. Iniciar el perfil compartido de Visual Studio o ejecutar `dotnet run --project ./OrqelithAuth --launch-profile http` y equivalentes de Clientes y Cobros.
 6. Swagger en `http://localhost:5101/swagger`, `http://localhost:5102/swagger`, `http://localhost:5103/swagger` en Development. `GET /health` indica respuesta del proceso, no disponibilidad SQL.
 7. Importar `postman/Orqelith.postman_collection.json` para los ejemplos. Usar solo datos ficticios y limpiar variables de sesión antes de exportar.

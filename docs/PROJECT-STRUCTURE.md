@@ -2,6 +2,8 @@
 
 Tree from commit `400adab`, not a proposed structure. Listed directories exist; some modules keep controllers at their root.
 
+The product identity is Tramavirel; this technical tree remains for compatibility. The three new policy files are at the root.
+
 ```text
 Orqelith/
 ├── Orqelith.sln

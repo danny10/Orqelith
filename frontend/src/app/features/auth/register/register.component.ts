@@ -12,7 +12,7 @@ import { AuthService } from '../../../core/auth/auth.service';
   imports: [ReactiveFormsModule, RouterLink, MatButtonModule, MatCardModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-<main class="auth-page"><mat-card class="auth-card"><mat-card-header><mat-card-title>Crear cuenta</mat-card-title><mat-card-subtitle>Orqelith Admin</mat-card-subtitle></mat-card-header>
+<main class="auth-page"><mat-card class="auth-card"><mat-card-header><mat-card-title>Crear cuenta</mat-card-title><mat-card-subtitle>Tramavirel Admin</mat-card-subtitle></mat-card-header>
 <mat-card-content>@if(done()){<p role="status">Usuario registrado. Inicia sesión y completa la confirmación del correo requerida para acceder a organizaciones.</p><a routerLink="/auth/login">Ir al login</a>}@else{<form class="column-form" [formGroup]="form" (ngSubmit)="submit()">
 <label class="orq-field">Nombre completo<input formControlName="nombreCompleto" autocomplete="name" required/>@if(form.controls.nombreCompleto.touched && form.controls.nombreCompleto.invalid){<small class="field-error" role="alert">Entre 3 y 180 caracteres</small>}</label>
 <label class="orq-field">Correo electrónico<input type="email" formControlName="email" autocomplete="email" required/>@if(form.controls.email.touched && form.controls.email.invalid){<small class="field-error" role="alert">Correo inválido</small>}</label>

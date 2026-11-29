@@ -31,7 +31,7 @@ The committed `.github/workflows/ci.yml` restores, builds Release and runs non-S
 
 SQL-tagged tests are decorated with `[Trait("Category", "SqlServer")]`, and their custom fact attributes skip execution until `ORQELITH_ENABLE_SQL_TESTS=1`. They also require `ORQELITH_TEST_SQL_CONNECTION` for a **local SQL Server instance**. Tests replace the database/catalog name with a freshly generated `OrqelithAuthTests_*`, `OrqelithClientesTests_*` or `OrqelithCobrosTests_*` database and delete that temporary database in cleanup.
 
-**Warning:** running these tests creates and deletes SQL databases by design. Use only an isolated local instance you control, with a suitable account. Never run them against existing Orqelith working databases, client data, production or remote servers. Read the relevant test class before opting in.
+**Warning:** running these tests creates and deletes SQL databases by design. Use only an isolated local instance you control, with a suitable account. Never run them against existing Tramavirel working databases, client data, production or remote servers. Read the relevant test class before opting in.
 
 Illustrative execution command **only after independent verification of the test connection**:
 

@@ -1,4 +1,4 @@
-# Orqelith technical portfolio overview
+# Tramavirel technical portfolio overview
 
 [Español](PORTFOLIO.es.md) · [Index](INDEX.md)
 
@@ -21,3 +21,5 @@ Personal backend for a future business-management platform. The current goal is 
 ## Transparency
 
 Independently developed work in progress, assisted by AI coding tools with engineering review by the author. An assistant does not turn third-party-owned code into personal code. Missing features and unverified tests are explicitly identified.
+
+The product identity is Tramavirel (formerly Orqelith). AI assistance is used for code, tests, documentation, graphic design and review; describe the actual contributions accurately in professional evaluation. No IP registration or production certification is claimed. [Identity and scope](IDENTITY.md).

@@ -4,7 +4,7 @@
 
 ## Architectural style and ownership
 
-Orqelith is a .NET 10 solution containing three ASP.NET Core Web APIs and one shared class library. Services are deployed and persisted independently; each API owns its SQL Server database and EF Core `DbContext`. The shared project contains cross-cutting contracts, middleware and security helpers, **not** a shared database.
+Tramavirel is a .NET 10 solution containing three ASP.NET Core Web APIs and one shared class library. Services are deployed and persisted independently; each API owns its SQL Server database and EF Core `DbContext`. The shared project contains cross-cutting contracts, middleware and security helpers, **not** a shared database.
 
 ```mermaid
 flowchart LR

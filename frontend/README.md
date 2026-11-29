@@ -1,4 +1,4 @@
-# Orqelith Admin — Angular / Emerald
+# Tramavirel Admin — Angular / Emerald
 
 [Estado y aceptación ES](../docs/ACCEPTANCE-2026-11-25.es.md) · [Acceptance EN](../docs/ACCEPTANCE-2026-11-25.md)
 

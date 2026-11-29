@@ -2,7 +2,7 @@
 
 [English](GITHUB.md) · [Documentación](README.es.md)
 
-Orqelith puede publicarse como **repositorio de código fuente**, incluso si las tres bases SQL Server existen únicamente en el computador del desarrollador. GitHub no necesita conectarse a SQL; su workflow ejecuta compilación y pruebas xUnit no SQL.
+Tramavirel puede publicarse como **repositorio de código fuente**, incluso si las tres bases SQL Server existen únicamente en el computador del desarrollador. GitHub no necesita conectarse a SQL; su workflow ejecuta compilación y pruebas xUnit no SQL.
 
 ## Material publicable
 

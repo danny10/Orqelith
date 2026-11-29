@@ -1,8 +1,12 @@
 # Changelog / Historial de cambios
 
+## Unreleased — Tramavirel identity / Identidad Tramavirel
+
+- Rebrand visible Angular labels, logo and favicon; preserve all functional code and technical identifiers. Add proprietary-rights notice, security and contribution policies and bilingual identity/roadmap references. Validation pending. / Actualiza nombre visible, logotipo y favicon Angular; conserva lógica e identificadores técnicos. Añade reserva de derechos, políticas de seguridad y contribución y referencias bilingües de identidad y roadmap. Validación pendiente.
+
 ## Unreleased — B2.8 .NET servicing / Mantenimiento .NET
 
-- Align existing ASP.NET Core and EF Core package references and the local EF CLI to 10.0.15; retain .NET 10 LTS and SqlClient 6.1.8. No application or schema changes. CI and SQL validation pending. / Alineación de las referencias existentes de ASP.NET Core, EF Core y la herramienta local EF a 10.0.15; se conservan .NET 10 LTS y SqlClient 6.1.8. Sin cambios de aplicación ni de esquema. Validación CI y SQL pendiente.
+- Align existing ASP.NET Core and EF Core package references and the local EF CLI to 10.0.15; retain .NET 10 LTS and SqlClient 6.1.8. No application or schema changes. Candidate CI and SQL validation subsequently passed (PR #23). / Alineación de las referencias existentes de ASP.NET Core, EF Core y la herramienta local EF a 10.0.15; se conservan .NET 10 LTS y SqlClient 6.1.8. Sin cambios de aplicación ni de esquema. Validación CI y SQL del candidato aprobada posteriormente (PR #23).
 
 ## Unreleased — E6 local update / Actualización local E6 (2026-11-29)
 

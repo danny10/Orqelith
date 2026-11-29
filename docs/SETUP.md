@@ -1,10 +1,15 @@
-> **Current E1-R9 / E6 status (2026-11-29):** 12/12 blocks and 40/40 P01–P03 requests passed; 551/551 non-SQL automated tests. See [record and pending items](VALIDACION-E1-R9.md). C# formatting and clean E5 source Gitleaks scan passed; original installation updated, 34/34 migrations and local startup confirmed. Earlier figures are historical. Hosted CI, Git history scan, CodeQL, isolated SQL tests, clean install and production remain pending.
+> **Current reference (2026-11-29):** [Identity, compatibility and baseline evidence](IDENTITY.md). Baseline `c2a1702` (PR #23) has confirmed local Release build and prior CI results (329 non-SQL backend tests and 33 SQL tests); the rebranding still requires validation. Earlier cutoffs are retained as historical evidence.
+
+> **Historical E1-R9 / E6 status (2026-11-29):** 12/12 blocks and 40/40 P01–P03 requests passed; 551/551 non-SQL automated tests. See [record and pending items](VALIDACION-E1-R9.md). C# formatting and clean E5 source Gitleaks scan passed; original installation updated, 34/34 migrations and local startup confirmed. Earlier figures are historical. Hosted CI, Git history scan, CodeQL, isolated SQL tests, clean install and production remain pending.
 
 # Fresh local installation — Windows, without Docker
 
 [Español](SETUP.es.md) · [Index](INDEX.md)
 
 Baseline `400adab`, PR #10. Static review only; a fresh Windows/SQL Server installation has not yet been run. SMTP and Mailpit are not required.
+
+
+> The product identity is Tramavirel. Paths, solution/database names and configuration identifiers containing `Orqelith` are intentional. Do not rename them or run migrations for the rebranding. The GitHub link keeps the previous name until the owner renames the repository.
 
 ## 1. Requirements and checkout
 

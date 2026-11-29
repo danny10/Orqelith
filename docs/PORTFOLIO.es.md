@@ -1,4 +1,4 @@
-# Presentación técnica del portafolio — Orqelith
+# Presentación técnica del portafolio — Tramavirel
 
 [English](PORTFOLIO.md) · [Índice](INDEX.es.md)
 
@@ -21,3 +21,5 @@ Backend personal de una futura plataforma de gestión de negocios. El foco actua
 ## Transparencia
 
 Proyecto propio en desarrollo asistido por herramientas de IA, con decisiones y validaciones técnicas del desarrollador. El uso de herramientas de asistencia no convierte un proyecto de terceros en propio. Las funciones no terminadas y las pruebas aún pendientes se indican expresamente.
+
+La identidad comercial es Tramavirel (antes Orqelith). El proyecto utiliza asistencia de IA para código, pruebas, documentación y diseño gráfico, y auditoría asistida; describir la participación real en la presentación profesional. No se afirma registro de propiedad intelectual ni certificación productiva. [Identidad y alcance](IDENTITY.es.md).

@@ -14,7 +14,7 @@ import { problemMessage } from '../../../core/api/problem-message';
   imports: [ReactiveFormsModule, RouterLink, MatButtonModule, MatCardModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-<main class="auth-page"><mat-card class="auth-card"><div class="login-brand"><img src="orqelith.svg" alt="" width="48" height="48"><span>Orqelith</span></div><mat-card-header><mat-card-title>Bienvenido a Orqelith</mat-card-title><mat-card-subtitle>Ingresa con tu cuenta</mat-card-subtitle></mat-card-header>
+<main class="auth-page"><mat-card class="auth-card"><div class="login-brand"><img src="tramavirel-symbol.png" alt="" width="48" height="48"><span>Tramavirel</span></div><mat-card-header><mat-card-title>Bienvenido a Tramavirel</mat-card-title><mat-card-subtitle>Ingresa con tu cuenta</mat-card-subtitle></mat-card-header>
 <mat-card-content><form [formGroup]="form" (ngSubmit)="submit()" class="column-form">
 <label class="orq-field">Correo electrónico<input type="email" autocomplete="username" formControlName="email" [readonly]="mfaRequired()" required/>@if(form.controls.email.touched && form.controls.email.invalid){<small class="field-error" role="alert">Introduce un correo válido</small>}</label>
 <label class="orq-field">Contraseña<input type="password" autocomplete="current-password" formControlName="password" [readonly]="mfaRequired()" required/>@if(form.controls.password.touched && form.controls.password.invalid){<small class="field-error" role="alert">La contraseña es obligatoria</small>}</label>
