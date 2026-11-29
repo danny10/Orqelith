@@ -53,7 +53,7 @@ label {
   font-size: 13px;
   color: var(--muted);
 }
-input,
+input:not([type='checkbox']):not([type='radio']),
 select,
 textarea {
   font: inherit;

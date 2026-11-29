@@ -7,4 +7,4 @@ El [índice vigente](INDEX.es.md) reúne las referencias de arquitectura, API, s
 
 [Setup](SETUP.es.md) · [Project structure](PROJECT-STRUCTURE.es.md) · [Postman](POSTMAN.es.md) · [HTTP route inventory](API-ROUTES.es.md) · [Backup and recovery](BACKUP-RECOVERY.es.md).
 
-Correo real pendiente; no exigir SMTP. Prevalece la guía de instalación y activación administrativa. PR #10 integrado; nueva revisión de Postman pendiente de ejecución.
+Correo real pendiente; no exigir SMTP. Prevalece la guía de instalación y activación administrativa. PR #10 integrado (histórico); P01–P03 aprobados, colección completa pendiente. Consulte el [acta vigente](VALIDACION-E1-R9.es.md).

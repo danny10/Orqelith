@@ -1,3 +1,5 @@
+> **Estado vigente E1-R9 / E6 (29/11/2026):** 12/12 bloques y 40/40 solicitudes P01–P03 aprobados; 551/551 pruebas automatizadas no SQL. Consulte [acta y pendientes](docs/VALIDACION-E1-R9.es.md). Formato C# y Gitleaks del código limpio E5 aprobados; original actualizado, 34/34 migraciones y arranque local confirmado. Las cifras anteriores son históricas. CI remoto, historial Git, CodeQL, pruebas SQL aisladas, instalación limpia y producción pendientes.
+
 > **Corte técnico 27/11/2026:** Fase 3 integrada en `main` (`e136197`, PR #10 y #11). Seis correcciones de endurecimiento validadas localmente y publicadas en la rama `fase4/endurecimiento-preproduccion` hasta `62e08ff`; integración final pendiente al redactar este registro. [Cierre técnico de Fase 4](docs/ENDURECIMIENTO-FASE4.es.md). Las cifras anteriores son históricas.
 
 > **Corte: 27/11/2026, Fase 3 integrada en `main` mediante PR #10 (`400adab`).** 368 pruebas acumuladas y 49 regresiones focalizadas aprobadas; 30/30 migraciones del original. CI ejecutado aprobado; SQL/CodeQL omitidos. Revisión documental estática; instalación limpia y colección nueva pendientes de ejecución. [Evidencia](docs/TESTING.es.md).
@@ -40,7 +42,7 @@ Sigue [instalación completa](docs/SETUP.es.md): instala requisitos, configura v
 
 ## Probar con Postman
 
-Incluye 197 solicitudes en 26 carpetas, entorno importable sin secretos y [guía numerada](docs/POSTMAN.es.md). [Índice por solicitud](postman/TESTING-GUIDE.es.md) · [Matriz de rutas](docs/API-ROUTES.es.md). Solo SQL de validación aislado; nunca Run all. Pendiente ejecución limpia de esta colección.
+Incluye 207 solicitudes en 26 carpetas, entorno importable sin secretos y [guía numerada](docs/POSTMAN.es.md). [Índice por solicitud](postman/TESTING-GUIDE.es.md) · [Matriz de rutas](docs/API-ROUTES.es.md). Solo SQL de validación aislado; nunca Run all. P01–P03 aprobados (40/40); ejecución limpia de toda la colección no acreditada.
 
 ## Documentación ES / EN
 

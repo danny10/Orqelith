@@ -20,6 +20,8 @@ public sealed class Membresia
     // Permisos solo para operador. Separación por coma, allowlist estricta.
     [Required, MaxLength(1000), Column("PERMISOS")] public string Permisos { get; set; } = "";
     [Column("ACTIVA")] public bool Activa { get; set; } = true;
+    [Timestamp, Column("ROW_VERSION")]
+    public byte[] RowVersion { get; set; } = Array.Empty<byte>();
     public Organizacion Organizacion { get; set; } = null!;
     public OrqelithAuth.Modules.Users.Entities.Usuario Usuario { get; set; } = null!;
 }

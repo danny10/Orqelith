@@ -1,10 +1,12 @@
+> **Estado vigente E1-R9 / E6 (29/11/2026):** 12/12 bloques y 40/40 solicitudes P01–P03 aprobados; 551/551 pruebas automatizadas no SQL. Consulte [acta y pendientes](../docs/VALIDACION-E1-R9.es.md). Formato C# y Gitleaks del código limpio E5 aprobados; original actualizado, 34/34 migraciones y arranque local confirmado. Las cifras anteriores son históricas. CI remoto, historial Git, CodeQL, pruebas SQL aisladas, instalación limpia y producción pendientes.
+
 # Índice de solicitudes, en el orden de la colección
 
 Lee primero la [guía de ejecución](../docs/POSTMAN.es.md). Las etiquetas exactas de Postman se conservan. No ejecutar todos los grupos de forma consecutiva. El cuerpo completo, headers, pruebas y autorización están en el JSON importable. Las columnas de salida son capturas declaradas en scripts, no resultados observados.
 
 ## Regresión adicional de idempotencia (ORQ-AUD-001)
 
-Solo en una organización y base de pruebas aisladas, ejecuta 04.01, 04.04 y 04.05 en el orden indicado (con sus precondiciones). Para probar otra representación del mismo UUID, duplica 04.05 y en la copia sustituye únicamente la cabecera `Idempotency-Key` por el valor actual de `abonoKey` sin guiones o entre llaves. No ejecutes 04.04 otra vez: su script genera una clave nueva. Conserva cuerpo, token, organización y usuario. Espera 200, el mismo `abonoId`, saldo sin cambio y un único movimiento. Para pago total, repite el procedimiento con 04.09 y una copia de 04.11 usando `pagoTotalKey` y `pagoTotalId`. Para UUID cero, usa una copia de la solicitud con la cabecera `00000000-0000-0000-0000-000000000000` y elimina de esa copia las aserciones de éxito: espera 400 y ausencia de cambios. No hagas estas pruebas contra datos originales. El JSON principal conserva 197 solicitudes; estos escenarios adicionales son manuales y no se acreditan como ejecutados en Postman. Si el resultado de una creación es incierto, conserva su clave y cuerpo; no vuelvas a ejecutar un script que regenere la clave.
+Solo en una organización y base de pruebas aisladas, ejecuta 04.01, 04.04 y 04.05 en el orden indicado (con sus precondiciones). Para probar otra representación del mismo UUID, duplica 04.05 y en la copia sustituye únicamente la cabecera `Idempotency-Key` por el valor actual de `abonoKey` sin guiones o entre llaves. No ejecutes 04.04 otra vez: su script genera una clave nueva. Conserva cuerpo, token, organización y usuario. Espera 200, el mismo `abonoId`, saldo sin cambio y un único movimiento. Para pago total, repite el procedimiento con 04.09 y una copia de 04.11 usando `pagoTotalKey` y `pagoTotalId`. Para UUID cero, usa una copia de la solicitud con la cabecera `00000000-0000-0000-0000-000000000000` y elimina de esa copia las aserciones de éxito: espera 400 y ausencia de cambios. No hagas estas pruebas contra datos originales. El JSON principal conserva 207 solicitudes; estos escenarios adicionales son manuales y no se acreditan como ejecutados en Postman. Si el resultado de una creación es incierto, conserva su clave y cuerpo; no vuelvas a ejecutar un script que regenere la clave.
 
 ## 00 · Disponibilidad
 
@@ -44,14 +46,21 @@ Solo en una organización y base de pruebas aisladas, ejecuta 04.01, 04.04 y 04.
 
 | Request | HTTP / route | Input variables | Test assertions / captured values |
 |---|---|---|---|
-| 03.01 · Crear persona natural y guardar personaId | `POST {{clientesUrl}}/api/personas` | `accessToken`, `clientesUrl` | Persona 201 → `personaId` |
-| 03.02 · Crear empresa cliente y guardar empresaId | `POST {{clientesUrl}}/api/empresas` | `accessToken`, `clientesUrl` | Empresa 201 → `empresaId` |
+| 03.01 · Crear persona natural y guardar personaId | `POST {{clientesUrl}}/api/personas` | `accessToken`, `clientesUrl` | Persona 201 → `personaId`; → `personaRowVersion` |
+| 03.02 · Crear empresa cliente y guardar empresaId | `POST {{clientesUrl}}/api/empresas` | `accessToken`, `clientesUrl` | Empresa 201 → `empresaId`; → `empresaPersonaRowVersion`, `empresaDetailRowVersionJson` |
 | 03.03 · Listar personas | `POST {{clientesUrl}}/api/personas/listar` | `accessToken`, `clientesUrl` | HTTP 200; Página y total presentes |
-| 03.04 · Consultar persona | `GET {{clientesUrl}}/api/personas/{{personaId}}` | `accessToken`, `clientesUrl`, `personaId` | HTTP 200; Persona correcta |
-| 03.05 · Actualizar persona | `PUT {{clientesUrl}}/api/personas/{{personaId}}` | `accessToken`, `clientesUrl`, `personaId` | HTTP 200 |
+| 03.04 · Consultar persona | `GET {{clientesUrl}}/api/personas/{{personaId}}` | `accessToken`, `clientesUrl`, `personaId` | HTTP 200; Persona correcta; → `personaRowVersion` |
+| 03.05 · Actualizar persona | `PUT {{clientesUrl}}/api/personas/{{personaId}}` | `accessToken`, `clientesUrl`, `personaId`, `personaRowVersion` | HTTP 200; versiones renovadas |
+| 03.05a · Persona: versión obsoleta | `PUT {{clientesUrl}}/api/personas/{{personaId}}` | `accessToken`, `clientesUrl`, `personaId`, `personaOldRowVersion` | HTTP 409 |
+| 03.05b · Persona: falta versión | `PUT {{clientesUrl}}/api/personas/{{personaId}}` | `accessToken`, `clientesUrl`, `personaId` | HTTP 400 |
+| 03.05c · Persona: comprobar cambios conservados | `GET {{clientesUrl}}/api/personas/{{personaId}}` | `accessToken`, `clientesUrl`, `personaId` | HTTP 200; datos/versiones conservados |
 | 03.06 · Listar empresas cliente | `POST {{clientesUrl}}/api/empresas/listar` | `accessToken`, `clientesUrl` | HTTP 200; Lista de empresas; Página y total presentes |
-| 03.07 · Consultar empresa cliente | `GET {{clientesUrl}}/api/empresas/{{empresaId}}` | `accessToken`, `clientesUrl`, `empresaId` | HTTP 200; Empresa correcta |
-| 03.08 · Actualizar empresa cliente | `PUT {{clientesUrl}}/api/empresas/{{empresaId}}` | `accessToken`, `clientesUrl`, `empresaId` | HTTP 200 |
+| 03.07 · Consultar empresa cliente | `GET {{clientesUrl}}/api/empresas/{{empresaId}}` | `accessToken`, `clientesUrl`, `empresaId` | HTTP 200; Empresa correcta; → `empresaPersonaRowVersion`, `empresaDetailRowVersionJson` |
+| 03.08 · Actualizar empresa cliente | `PUT {{clientesUrl}}/api/empresas/{{empresaId}}` | `accessToken`, `clientesUrl`, `empresaId`, `empresaPersonaRowVersion`, `empresaDetailRowVersionJson` | HTTP 200; versiones renovadas |
+| 03.08a · Empresa: versión de Persona obsoleta | `PUT {{clientesUrl}}/api/empresas/{{empresaId}}` | `accessToken`, `clientesUrl`, `empresaDetailRowVersionJson`, `empresaId`, `empresaOldPersonaRowVersion` | HTTP 409 |
+| 03.08b · Empresa: versión del detalle obsoleta | `PUT {{clientesUrl}}/api/empresas/{{empresaId}}` | `accessToken`, `clientesUrl`, `empresaId`, `empresaOldDetailRowVersionJson`, `empresaPersonaRowVersion` | HTTP 409 |
+| 03.08c · Empresa: falta versión del detalle | `PUT {{clientesUrl}}/api/empresas/{{empresaId}}` | `accessToken`, `clientesUrl`, `empresaId`, `empresaPersonaRowVersion` | HTTP 400 |
+| 03.08d · Empresa: comprobar ambas filas conservadas | `GET {{clientesUrl}}/api/empresas/{{empresaId}}` | `accessToken`, `clientesUrl`, `empresaId` | HTTP 200; datos/versiones conservados |
 
 ## 04 · Cobros, pagos, abonos e idempotencia
 
@@ -72,9 +81,12 @@ Solo en una organización y base de pruebas aisladas, ejecuta 04.01, 04.04 y 04.
 | 04.13 · Intento de nuevo abono tras pago: 409 | `POST {{cobrosUrl}}/api/cobros/{{cobroId}}/abonos` | `abonoPagadoKey`, `accessToken`, `cobroId`, `cobrosUrl` | HTTP 409 |
 | 04.14 · Consultar cobro pagado | `GET {{cobrosUrl}}/api/cobros/{{cobroId}}` | `accessToken`, `cobroId`, `cobrosUrl` | HTTP 200; Cobro con saldo 0 y estado Pagado |
 | 04.15 · Listar cobros por persona | `POST {{cobrosUrl}}/api/cobros/listar` | `accessToken`, `cobrosUrl`, `personaId` | HTTP 200; Lista de cobros; Página y total presentes |
-| 04.16 · Crear cobro empresarial pendiente | `POST {{cobrosUrl}}/api/cobros` | `accessToken`, `cobroEmpresaKey`, `cobrosUrl`, `empresaId`, `fechaVencimiento` | Cobro empresarial 201; Datos devueltos → `cobroEmpresaId` |
-| 04.17 · Actualizar cobro empresarial | `PUT {{cobrosUrl}}/api/cobros/{{cobroEmpresaId}}` | `accessToken`, `cobroEmpresaId`, `cobrosUrl`, `fechaVencimiento` | HTTP 200 |
-| 04.18 · Consultar cobro empresarial | `GET {{cobrosUrl}}/api/cobros/{{cobroEmpresaId}}` | `accessToken`, `cobroEmpresaId`, `cobrosUrl` | HTTP 200; Cobro empresarial correcto |
+| 04.16 · Crear cobro empresarial pendiente | `POST {{cobrosUrl}}/api/cobros` | `accessToken`, `cobroEmpresaKey`, `cobrosUrl`, `empresaId`, `fechaVencimiento` | Cobro empresarial 201; Datos devueltos → `cobroEmpresaId`; → `cobroEmpresaRowVersion` |
+| 04.17 · Actualizar cobro empresarial | `PUT {{cobrosUrl}}/api/cobros/{{cobroEmpresaId}}` | `accessToken`, `cobroEmpresaId`, `cobrosUrl`, `fechaVencimiento`, `cobroEmpresaRowVersion` | HTTP 200; versiones renovadas |
+| 04.17a · Cobro: versión obsoleta | `PUT {{cobrosUrl}}/api/cobros/{{cobroEmpresaId}}` | `accessToken`, `cobroEmpresaId`, `cobroEmpresaOldRowVersion`, `cobrosUrl`, `fechaVencimiento` | HTTP 409 |
+| 04.17b · Cobro: falta versión | `PUT {{cobrosUrl}}/api/cobros/{{cobroEmpresaId}}` | `accessToken`, `cobroEmpresaId`, `cobrosUrl`, `fechaVencimiento` | HTTP 400 |
+| 04.17c · Cobro: comprobar edición y saldo conservados | `GET {{cobrosUrl}}/api/cobros/{{cobroEmpresaId}}` | `accessToken`, `cobroEmpresaId`, `cobrosUrl` | HTTP 200; datos/versiones conservados |
+| 04.18 · Consultar cobro empresarial | `GET {{cobrosUrl}}/api/cobros/{{cobroEmpresaId}}` | `accessToken`, `cobroEmpresaId`, `cobrosUrl` | HTTP 200; Cobro empresarial correcto; → `cobroEmpresaRowVersion` |
 
 ## 05 · Onboarding administrativo sin correo
 
@@ -211,7 +223,7 @@ Solo en una organización y base de pruebas aisladas, ejecuta 04.01, 04.04 y 04.
 | 15.01 · Detalle administrativo / captura RowVersion | `GET {{authUrl}}/api/organizaciones/{{organizacionId}}` | `authUrl`, `globalAccessToken`, `organizacionId` | HTTP 200 → `orgData`, `rowVersion` |
 | 15.02 · Actualizar ficha (concurrencia optimista) | `PUT {{authUrl}}/api/organizaciones/{{organizacionId}}` | `authUrl`, `globalAccessToken`, `organizacionId`, `organizacionNombre`, `rowVersion` | HTTP 200 → `rowVersion` |
 | 15.03 · Listar usuarios | `POST {{authUrl}}/api/organizaciones/{{organizacionId}}/usuarios/listar` | `authUrl`, `globalAccessToken`, `organizacionId` | HTTP 200 |
-| 15.04 · Actualizar membresía operador | `PUT {{authUrl}}/api/organizaciones/{{organizacionId}}/usuarios/{{demoUserId}}` | `authUrl`, `demoUserId`, `globalAccessToken`, `organizacionId` | HTTP 204 |
+| 15.04 · Actualizar membresía operador | `PUT {{authUrl}}/api/organizaciones/{{organizacionId}}/usuarios/{{demoUserId}}` | `authUrl`, `demoUserId`, `globalAccessToken`, `organizacionId`, `membresiaVersion` | HTTP 204 |
 | 15.05 · Reenviar invitación pendiente (correo deshabilitado: 403) | `POST {{authUrl}}/api/organizaciones/{{organizacionId}}/usuarios/{{demoUserId}}/invitacion` | `authUrl`, `demoUserId`, `globalAccessToken`, `organizacionId` | HTTP 403 |
 | 15.06 · Auditoría filtrada | `POST {{authUrl}}/api/organizaciones/{{organizacionId}}/auditoria` | `authUrl`, `globalAccessToken`, `organizacionId` | HTTP 200 |
 | 15.07 · Salir de organización (guardar JWT anterior para prueba) | `POST {{authUrl}}/api/auth/contexto/salir` | `authUrl`, `globalAccessToken` | HTTP 200 → `accessToken`, `contextoId`, `globalAccessToken`, `globalRefreshToken`, `refreshToken` |
@@ -251,7 +263,7 @@ Solo en una organización y base de pruebas aisladas, ejecuta 04.01, 04.04 y 04.
 | 18.01 · Rate limit auth: sondeo local (200/429) | `GET {{authUrl}}/health` | `authUrl` | Estado esperado [200, 429]; Retry-After; ProblemDetails |
 | 18.02 · Rate limit clientes: sondeo local (200/429) | `GET {{clientesUrl}}/health` | `clientesUrl` | Estado esperado [200, 429]; Retry-After; ProblemDetails |
 | 18.03 · Rate limit cobros: sondeo local (200/429) | `GET {{cobrosUrl}}/health` | `cobrosUrl` | Estado esperado [200, 429]; Retry-After; ProblemDetails |
-| 18.04 · Admin A no modifica persona B | `PUT {{clientesUrl}}/api/personas/{{personaBId}}` | `adminEmpresaToken`, `clientesUrl`, `personaBId` | Estado esperado [404] |
+| 18.04 · Admin A no modifica persona B | `PUT {{clientesUrl}}/api/personas/{{personaBId}}` | `adminEmpresaToken`, `clientesUrl`, `personaBId`, `personaBRowVersion` | Estado esperado [404] |
 | 18.05 · Admin A no consulta empresa cliente B | `GET {{clientesUrl}}/api/empresas/{{empresaBId}}` | `adminEmpresaToken`, `clientesUrl`, `empresaBId` | Estado esperado [404] |
 | 18.06 · Admin A no consulta cobro B | `GET {{cobrosUrl}}/api/cobros/{{cobroBId}}` | `adminEmpresaToken`, `cobroBId`, `cobrosUrl` | Estado esperado [404] |
 | 18.07 · Admin A no abona cobro B | `POST {{cobrosUrl}}/api/cobros/{{cobroBId}}/abonos` | `adminEmpresaToken`, `cobroBId`, `cobrosUrl` | Estado esperado [404] |
@@ -275,13 +287,13 @@ Solo en una organización y base de pruebas aisladas, ejecuta 04.01, 04.04 y 04.
 |---|---|---|---|
 | 20.01 · Listar usuarios por membresía | `POST {{authUrl}}/api/usuarios/gestion/listar` | `authUrl`, `globalAccessToken` | HTTP 200 |
 | 20.02 · Buscar destinos autorizados | `POST {{authUrl}}/api/usuarios/gestion/destinos` | `authUrl`, `globalAccessToken` | HTTP 200 |
-| 20.03 · Asignar membresía (selección explícita) | `POST {{authUrl}}/api/usuarios/gestion/membresias/lote` | `authUrl`, `demoUserId`, `globalAccessToken`, `organizacionBId`, `organizacionId` | HTTP 200 con resumen |
-| 20.04 · Desactivar membresía | `POST {{authUrl}}/api/usuarios/gestion/membresias/lote` | `authUrl`, `demoUserId`, `globalAccessToken`, `organizacionBId` | HTTP 200 con resumen |
+| 20.03 · Asignar membresía (selección explícita) | `POST {{authUrl}}/api/usuarios/gestion/membresias/lote` | `authUrl`, `demoUserId`, `globalAccessToken`, `organizacionBId`, `organizacionId`, `membresiaVersion` | HTTP 200 con resumen |
+| 20.04 · Desactivar membresía | `POST {{authUrl}}/api/usuarios/gestion/membresias/lote` | `authUrl`, `demoUserId`, `globalAccessToken`, `organizacionBId`, `membresiaVersion` | HTTP 200 con resumen |
 | 20.05 · Editar datos de cuenta | `PUT {{authUrl}}/api/usuarios/gestion/{{organizacionId}}/{{demoUserId}}` | `authUrl`, `demoUserDocumento`, `demoUserId`, `globalAccessToken`, `organizacionId`, `usuarioVersion` | HTTP 204 |
-| 20.06 · Desactivar cuenta completa (Global) | `POST {{authUrl}}/api/usuarios/gestion/cuentas/estado` | `authUrl`, `demoUserId`, `globalAccessToken` | HTTP 200 con resumen |
-| 20.07 · Reactivar cuenta completa (Global) | `POST {{authUrl}}/api/usuarios/gestion/cuentas/estado` | `authUrl`, `demoUserId`, `globalAccessToken` | HTTP 200 con resumen |
+| 20.06 · Desactivar cuenta completa (Global) | `POST {{authUrl}}/api/usuarios/gestion/cuentas/estado` | `authUrl`, `demoUserId`, `globalAccessToken`, `usuarioVersion` | HTTP 200 con resumen |
+| 20.07 · Reactivar cuenta completa (Global) | `POST {{authUrl}}/api/usuarios/gestion/cuentas/estado` | `authUrl`, `demoUserId`, `globalAccessToken`, `usuarioVersion` | HTTP 200 con resumen |
 | 20.08 · Auditoría global | `POST {{authUrl}}/api/organizaciones/auditoria/listar` | `authUrl`, `globalAccessToken` | HTTP 200 |
-| 20.09 · Editar acceso con verificación de versión lógica | `PUT {{authUrl}}/api/usuarios/gestion/{{organizacionId}}/{{demoUserId}}/membresia` | `authUrl`, `demoUserId`, `globalAccessToken`, `organizacionId`, `permisosAnteriores` | HTTP 204 |
+| 20.09 · Editar acceso con verificación de versión lógica | `PUT {{authUrl}}/api/usuarios/gestion/{{organizacionId}}/{{demoUserId}}/membresia` | `authUrl`, `demoUserId`, `globalAccessToken`, `organizacionId`, `permisosAnteriores`, `membresiaVersion` | HTTP 204 |
 | 20.10 · Admin Empresa no consulta auditoría propia | `POST {{authUrl}}/api/organizaciones/{{organizacionId}}/auditoria` | `adminEmpresaToken`, `authUrl`, `organizacionId` | HTTP 403 |
 
 ## 21 · Activación administrativa y contraseña
@@ -332,3 +344,7 @@ Solo en una organización y base de pruebas aisladas, ejecuta 04.01, 04.04 y 04.
 | 25.03 · Organización B no consulta cobro A -> 404 | `GET {{cobrosUrl}}/api/cobros/{{cobroEmpresaId}}` | `cobroEmpresaId`, `cobrosUrl`, `orgBToken` | HTTP 404 |
 | 25.04 · Cobros POST tamaño de página 101 -> 400 | `POST {{cobrosUrl}}/api/cobros/listar` | `adminEmpresaToken`, `cobrosUrl` | HTTP 400 |
 | 25.05 · Clientes POST ordenar por campo no permitido -> 400 | `POST {{clientesUrl}}/api/personas/listar` | `adminEmpresaToken`, `clientesUrl` | HTTP 400 |
+
+## E1-P2 — Concurrencia administrativa
+
+Antes de 15.04 consulta 15.03; antes de 20.03, 20.04, 20.06, 20.07 y 20.09 consulta 20.01. Filtra por organización y usuario y copia `membresiaVersion` de la fila exacta; para 20.06/20.07 copia `version` en `usuarioVersion`. Para 20.09 copia también los valores anteriores reales. Repite la lectura antes de cada escritura; no actualices automáticamente el token de un borrador. Para comprobar conflicto, conserva el token anterior, efectúa un cambio autorizado y envía la solicitud anterior en una copia con aserción 409. Confirma que la primera escritura y su auditoría se conservan. Solo bases aisladas. La colección conserva 207 solicitudes. Las pruebas manuales de administración se pueden realizar desde Angular en vez de duplicarlas aquí.

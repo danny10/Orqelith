@@ -11,6 +11,7 @@ export interface ConfirmReasonData {
   facts?: readonly { label: string; value: number }[];
   danger?: boolean;
   minTrimmedLength?: number;
+  initialReason?: string;
 }
 @Component({
   selector: 'app-confirm-reason',
@@ -25,7 +26,7 @@ export interface ConfirmReasonData {
 export class ConfirmReasonComponent {
   readonly data = inject<ConfirmReasonData>(MAT_DIALOG_DATA);
   readonly dialog = inject(MatDialogRef<ConfirmReasonComponent, string | null>);
-  readonly reason = new FormControl('', {
+  readonly reason = new FormControl(this.data.initialReason ?? '', {
     nonNullable: true,
     validators: [Validators.required, Validators.maxLength(500)],
   });

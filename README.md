@@ -1,3 +1,5 @@
+> **Current E1-R9 / E6 status (2026-11-29):** 12/12 blocks and 40/40 P01–P03 requests passed; 551/551 non-SQL automated tests. See [record and pending items](docs/VALIDACION-E1-R9.md). C# formatting and clean E5 source Gitleaks scan passed; original installation updated, 34/34 migrations and local startup confirmed. Earlier figures are historical. Hosted CI, Git history scan, CodeQL, isolated SQL tests, clean install and production remain pending.
+
 > **Engineering cutoff 2026-11-27:** Phase 3 merged into `main` (`e136197`, PRs #10 and #11). Six hardening fixes locally validated and published on `fase4/endurecimiento-preproduccion` through `62e08ff`; final merge pending at the time of this record. [Phase 4 hardening record](docs/ENDURECIMIENTO-FASE4.md). Earlier counts are historical.
 
 > **Cutoff: 2026-11-27, Phase 3 merged into `main` via PR #10 (`400adab`).** 368 cumulative tests and 49 focused regressions passed; 30/30 original migrations. Executed CI checks passed; SQL/CodeQL skipped. Documentation static review; fresh installation and new collection not yet run. [Evidence](docs/TESTING.md).
@@ -40,7 +42,7 @@ Follow [full setup](docs/SETUP.md): prerequisites, SQL variables and JWT, migrat
 
 ## Test with Postman
 
-Includes 197 requests in 26 folders, an importable secret-free environment and [numbered guide](docs/POSTMAN.md). [Request index](postman/TESTING-GUIDE.md) · [Route matrix](docs/API-ROUTES.md). Isolated SQL validation only; never Run all. Fresh execution pending.
+Includes 207 requests in 26 folders, an importable secret-free environment and [numbered guide](docs/POSTMAN.md). [Request index](postman/TESTING-GUIDE.md) · [Route matrix](docs/API-ROUTES.md). Isolated SQL validation only; never Run all. P01–P03 passed (40/40); fresh full-collection execution not claimed.
 
 ## Documentation ES / EN
 

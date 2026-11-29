@@ -2,7 +2,8 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { NotificationService } from '../../shared/ui/notification.service';
-import { of, Subject } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
 import { describe, expect, it, vi } from 'vitest';
 import { ModuleCatalogApi } from '../../core/api/module-catalog.api';
 import { ModuleContext, ModuleEntry } from '../../core/api/module-catalog.contracts';
@@ -56,7 +57,7 @@ function create(initial = catalog, render = false) {
   const closed = new Subject<string | null>();
   const close = vi.fn();
   const open = vi.fn(() => ({
-    afterClosed: () => new Subject<string | null>().asObservable(),
+    afterClosed: () => new Subject<unknown>().asObservable(),
     close,
   }));
   open.mockReturnValueOnce({ afterClosed: () => closed.asObservable(), close });
@@ -122,6 +123,70 @@ describe('Módulos: guardas de operación', () => {
     closed.next('Motivo válido');
     closed.complete();
     expect(setAdmission).not.toHaveBeenCalled();
+  });
+  it('muestra un conflicto sin reenviar la operación', () => {
+    const { component, closed, open, setAdmission } = create();
+    setAdmission.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    component.begin(entry);
+    closed.next('Motivo válido');
+    closed.complete();
+    expect(setAdmission).toHaveBeenCalledTimes(1);
+    expect(open).toHaveBeenCalledTimes(2);
+    expect(component.saving()).toBe(false);
+  });
+  it('conserva el motivo, reabre la confirmación y no escribe automáticamente', () => {
+    const { component, current, closed, open, setAdmission } = create();
+    const review = new Subject<unknown>(),
+      confirmation = new Subject<unknown>();
+    open.mockReturnValueOnce({ afterClosed: () => review.asObservable(), close: vi.fn() });
+    open.mockReturnValueOnce({ afterClosed: () => confirmation.asObservable(), close: vi.fn() });
+    setAdmission.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 409 })));
+    component.begin(entry);
+    current.mockReturnValue(of({ ...catalog, modulos: [{ ...entry, version: 'v2' }] }));
+    closed.next('Motivo original');
+    closed.complete();
+    expect(component.conflictDraft()?.change.motivo).toBe('Motivo original');
+    review.next(new Map([['state', ['Altas pausadas']]]));
+    review.complete();
+    expect(component.writeConflict.blocked()).toBe(false);
+    expect(setAdmission).toHaveBeenCalledTimes(1);
+    expect(open).toHaveBeenCalledTimes(3);
+    expect(open).toHaveBeenNthCalledWith(
+      3,
+      expect.anything(),
+      expect.objectContaining({
+        data: expect.objectContaining({ initialReason: 'Motivo original' }),
+      }),
+    );
+    confirmation.next('Motivo original');
+    confirmation.complete();
+    expect(setAdmission).toHaveBeenCalledTimes(2);
+    expect(setAdmission).toHaveBeenLastCalledWith(
+      'clientes',
+      expect.objectContaining({ version: 'v2', admiteAltas: false, motivo: 'Motivo original' }),
+    );
+  });
+  it('no revierte la admisión ni abre una confirmación vacía cuando el cambio ya fue realizado', () => {
+    const { component, current, closed, open, setAdmission } = create();
+    setAdmission.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    component.begin(entry);
+    current.mockReturnValue(
+      of({ ...catalog, modulos: [{ ...entry, version: 'v2', admiteAltas: false }] }),
+    );
+    closed.next('Motivo original');
+    closed.complete();
+    expect(component.conflictDraft()).toBeNull();
+    expect(component.writeConflict.blocked()).toBe(false);
+    expect(component.writeConflict.presenting()).toBe(true);
+    expect(open).toHaveBeenCalledTimes(2);
+    expect(open).toHaveBeenNthCalledWith(
+      2,
+      expect.anything(),
+      expect.objectContaining({
+        data: expect.objectContaining({ title: 'Operación ya realizada' }),
+      }),
+    );
+    expect(setAdmission).toHaveBeenCalledTimes(1);
   });
   it('envía una única solicitud con el contexto y versión confirmados', () => {
     const { component, closed, open, setAdmission } = create();

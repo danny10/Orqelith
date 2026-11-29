@@ -1,3 +1,5 @@
+> **Current E1-R9 / E6 status (2026-11-29):** 12/12 blocks and 40/40 P01–P03 requests passed; 551/551 non-SQL automated tests. See [record and pending items](VALIDACION-E1-R9.md). C# formatting and clean E5 source Gitleaks scan passed; original installation updated, 34/34 migrations and local startup confirmed. Earlier figures are historical. Hosted CI, Git history scan, CodeQL, isolated SQL tests, clean install and production remain pending.
+
 # Fresh local installation — Windows, without Docker
 
 [Español](SETUP.es.md) · [Index](INDEX.md)
@@ -141,7 +143,7 @@ dotnet ef database update --project OrqelithClientes --startup-project OrqelithC
 dotnet ef database update --project OrqelithCobros --startup-project OrqelithCobros --context CobrosDbContext
 ```
 
-In SSMS open each database and run `SELECT MigrationId FROM dbo.__EFMigrationsHistory ORDER BY MigrationId;`. Expected baseline counts: Auth 17, Customers 6, Charges 7. Verify IDs as well as counts. Stop on failure; do not blindly run Down or repeat.
+In SSMS open each database and run `SELECT MigrationId FROM dbo.__EFMigrationsHistory ORDER BY MigrationId;`. E6 expected counts: Auth 18, Customers 7, Charges 9 (34 total). The final migrations are `20261128020000_ConcurrenciaMembresias`, `20261128010000_ConcurrenciaClientes` and `20261128010100_ConcurrenciaCobros`, respectively. Verify IDs as well as counts. Stop on failure; do not blindly run Down or repeat.
 
 ## 5. First Global Administrator (offline)
 

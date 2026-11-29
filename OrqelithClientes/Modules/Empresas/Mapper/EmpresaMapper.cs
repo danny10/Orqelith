@@ -44,6 +44,8 @@ public static class EmpresaMapper
         return new EmpresaResponseDto
         {
             Id = p.Id,
+            RowVersion = p.RowVersion,
+            EmpresaRowVersion = empresa?.RowVersion,
             TipoPersona = p.TipoPersona,
             TipoDocumento = p.TipoDocumento,
             NumeroDocumento = p.NumeroDocumento,

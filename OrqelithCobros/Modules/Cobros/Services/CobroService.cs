@@ -15,6 +15,7 @@ using OrqelithCobros.Modules.Cobros.Mapper;
 using OrqelithCobros.Modules.Cobros.Repository;
 using OrqelithCommon.Contracts.Clientes;
 using OrqelithCommon.Exceptions;
+using OrqelithCommon.Contracts;
 using OrqelithCommon.Security;
 
 namespace OrqelithCobros.Modules.Cobros.Services;
@@ -121,6 +122,7 @@ public sealed class CobroService : ICobroService
             ? await _cobros.GetByIdAsync(id, usuarioId, true)
             : await _cobros.GetByIdAsync(id, usuarioId))
             ?? throw new NotFoundException("Cobro no encontrado.");
+        ConcurrencyVersion.RequireMatch(dto.RowVersion, cobro.RowVersion);
         if (cobro.Estado != EstadoCobro.Pendiente)
             throw new ConflictException("Solo se puede editar un cobro pendiente.");
         if (dto.FechaVencimiento == default || string.IsNullOrWhiteSpace(dto.Descripcion))
@@ -131,15 +133,12 @@ public sealed class CobroService : ICobroService
 
         var updated = esAdministrador
             ? await _cobros.TryUpdatePendienteAsync(id, usuarioId,
-                descripcion, dto.FechaVencimiento, DateTimeOffset.UtcNow, true)
+                cobro.RowVersion, descripcion, dto.FechaVencimiento, DateTimeOffset.UtcNow, true)
             : await _cobros.TryUpdatePendienteAsync(id, usuarioId,
-                descripcion, dto.FechaVencimiento, DateTimeOffset.UtcNow);
-        if (!updated)
-            throw new ConflictException("El cobro cambió de estado. Consulte su estado antes de modificarlo.");
+                cobro.RowVersion, descripcion, dto.FechaVencimiento, DateTimeOffset.UtcNow);
+        if (updated is null)
+            throw new ConflictException(ConcurrencyVersion.ConflictMessage);
 
-        return CobroMapper.ToResponse((esAdministrador
-            ? await _cobros.GetByIdAsync(id, usuarioId, true)
-            : await _cobros.GetByIdAsync(id, usuarioId))
-            ?? throw new NotFoundException("Cobro no encontrado."));
+        return CobroMapper.ToResponse(updated);
     }
 }

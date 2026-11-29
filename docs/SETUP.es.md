@@ -1,3 +1,5 @@
+> **Estado vigente E1-R9 / E6 (29/11/2026):** 12/12 bloques y 40/40 solicitudes P01–P03 aprobados; 551/551 pruebas automatizadas no SQL. Consulte [acta y pendientes](VALIDACION-E1-R9.es.md). Formato C# y Gitleaks del código limpio E5 aprobados; original actualizado, 34/34 migraciones y arranque local confirmado. Las cifras anteriores son históricas. CI remoto, historial Git, CodeQL, pruebas SQL aisladas, instalación limpia y producción pendientes.
+
 # Orqelith — instalación local desde cero (Windows)
 
 [English](SETUP.md) · [Índice](INDEX.es.md)
@@ -167,7 +169,7 @@ dotnet ef database update --project OrqelithClientes --startup-project OrqelithC
 dotnet ef database update --project OrqelithCobros --startup-project OrqelithCobros --context CobrosDbContext
 ```
 
-En SSMS selecciona cada base y ejecuta `SELECT MigrationId FROM dbo.__EFMigrationsHistory ORDER BY MigrationId;`. El cierre tiene Auth 17, Clientes 6 y Cobros 7. La cantidad no sustituye verificar identificadores y orden. Si falla una migración, no continúes ni ejecutes `Down` a ciegas.
+En SSMS selecciona cada base y ejecuta `SELECT MigrationId FROM dbo.__EFMigrationsHistory ORDER BY MigrationId;`. El corte E6 tiene Auth 18, Clientes 7 y Cobros 9 (34 en total). Las últimas migraciones son `20261128020000_ConcurrenciaMembresias`, `20261128010000_ConcurrenciaClientes` y `20261128010100_ConcurrenciaCobros`, respectivamente. La cantidad no sustituye verificar identificadores y orden. Si falla una migración, no continúes ni ejecutes `Down` a ciegas.
 
 ## 5. Crear el primer Administrador Global (offline)
 

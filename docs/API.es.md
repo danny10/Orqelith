@@ -52,6 +52,8 @@ Salvo indicación **Público**, enviar `Authorization: Bearer <ACCESS_TOKEN>`. L
 
 ## Contratos y reglas
 
+- **Concurrencia comercial (E1-P1):** los DTO de respuesta de Personas, Empresas y Cobros incluyen `rowVersion` (Base64 de 8 bytes). Los tres PUT exigen la versión leída; Empresa exige también `empresaRowVersion`, que puede ser `null` explícito solo si el detalle no existe. Omisión/formato inválido: 400; conflicto: 409 con ProblemDetails, sin reintento automático. El contrato de escritura es incompatible con clientes antiguos que no envían versiones. Ver [concurrencia comercial](CONCURRENCY-COMMERCIAL.es.md).
+
 - `RegisterDto`: `nombreCompleto`, `email`, `password`. Identity exige mínimo 12 caracteres y mayúscula, minúscula, número y carácter especial.
 - `CreatePersonaDto`: `tipoPersona` (1 natural; 2 jurídica), `tipoDocumento`, `numeroDocumento`, `email`; para natural `nombres` + `apellidos`; para jurídica `razonSocial`. Contacto adicional opcional.
 - `CrearEmpresaDto`: `tipoDocumento` (predeterminado `NIT`), `numeroDocumento`, `razonSocial`, `email`; opcionales `nombreComercial`, `representanteLegal`, `actividadEconomicaCiiu`, `matriculaMercantil`, `digitoVerificacion`.

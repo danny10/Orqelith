@@ -89,13 +89,25 @@
           ><app-icon [name]="d.id ? 'edit' : 'building'" />
           {{ d.id ? 'Editar unidad' : 'Nueva unidad' }}</h2
         ><div mat-dialog-content class="orq-operation-fields">
+          @if (writeConflict.blocked()) {
+            @if (d.id) {
+              <app-conflict-notice [busy]="reviewing()" (review)="reviewDifferences()" />
+              @if (reviewError()) {
+                <p class="form-error" role="alert">{{reviewError()}}</p>
+              }
+            } @else {
+              <p class="form-error" role="alert"
+                >No se aplicó el alta. Revisa el borrador antes de cerrar el formulario.</p
+              >
+            }
+          }
           <label class="orq-field"
             >Código *<input
               [value]="d.codigo"
               (input)="edit('codigo',code.value)"
               #code
               maxlength="40"
-              [disabled]="saving() || !!d.id"
+              [disabled]="saving() || reviewing() || !!d.id"
               required
           /></label>
           <label class="orq-field"
@@ -104,7 +116,7 @@
               (input)="edit('nombre',name.value)"
               #name
               maxlength="180"
-              [disabled]="saving()"
+              [disabled]="saving() || reviewing()"
               required
           /></label>
           @if (d.id) {
@@ -114,7 +126,7 @@
                 [checked]="d.activa"
                 (change)="setActive(active.checked)"
                 #active
-                [disabled]="saving()"
+                [disabled]="saving() || reviewing()"
               />
               Unidad activa</label
             >
@@ -126,14 +138,18 @@
               #reason
               maxlength="500"
               rows="3"
-              [disabled]="saving()"
+              [disabled]="saving() || reviewing()"
               required
             ></textarea>
           </label> </div
         ><mat-dialog-actions align="end"
-          ><button mat-stroked-button type="button" (click)="cancel()" [disabled]="saving()"
+          ><button
+            mat-stroked-button
+            type="button"
+            (click)="cancel()"
+            [disabled]="saving() || reviewing()"
             >Cancelar</button
-          ><button mat-flat-button type="submit" [disabled]="saving() || !valid(d)"
+          ><button mat-flat-button type="submit" [disabled]="saving() || reviewing() || !valid(d)"
             >Guardar</button
           ></mat-dialog-actions
         ></form

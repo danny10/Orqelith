@@ -5,6 +5,7 @@ namespace OrqelithClientes.Modules.Personas.Dto;
 
 public sealed class PersonaResponseDto
 {
+    public byte[] RowVersion { get; set; } = Array.Empty<byte>();
     public Guid Id
     {
         get; set;

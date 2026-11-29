@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 using OrqelithCommon.Dto;
@@ -32,15 +33,15 @@ public sealed class GestionUsuariosListDto : ListRequestDto
         get; set;
     }
 }
-public sealed record GestionUsuarioItem(Guid UsuarioId, Guid OrganizacionId, string Organizacion, string NombreCompleto, string? Email, string Rol, string Permisos, bool Activa, bool UsuarioActivo, bool EmailConfirmado, string? Telefono, string? Version, DatosPersonalesDto? DatosPersonales = null, bool ActivacionAdministrativa = false, bool CambioContrasenaPendiente = false, bool OrganizacionActiva = true, GestionUsuarioItem[]? Membresias = null, Guid? OrganizacionOrigenId = null, bool SuspendidoPorOrganizacion = false);
+public sealed record GestionUsuarioItem(Guid UsuarioId, Guid OrganizacionId, string Organizacion, string NombreCompleto, string? Email, string Rol, string Permisos, bool Activa, bool UsuarioActivo, bool EmailConfirmado, string? Telefono, string? Version, DatosPersonalesDto? DatosPersonales = null, bool ActivacionAdministrativa = false, bool CambioContrasenaPendiente = false, bool OrganizacionActiva = true, GestionUsuarioItem[]? Membresias = null, Guid? OrganizacionOrigenId = null, bool SuspendidoPorOrganizacion = false, byte[]? MembresiaVersion = null);
 public sealed record ResultadoLoteUsuariosDto(int Procesados, int Omitidos);
-public sealed record MembresiaSeleccionDto(Guid OrganizacionId, Guid UsuarioId);
+public sealed record MembresiaSeleccionDto(Guid OrganizacionId, Guid UsuarioId, byte[]? MembresiaVersion = null);
 [JsonUnmappedMemberHandlingAttribute(JsonUnmappedMemberHandling.Disallow)]
 public sealed record LoteMembresiasDto([param: Required, MinLength(1), MaxLength(100)] MembresiaSeleccionDto[] Seleccion, Guid? DestinoId, bool? Activa, [param: Required, StringLength(500)] string Motivo);
 [JsonUnmappedMemberHandlingAttribute(JsonUnmappedMemberHandling.Disallow)]
 public sealed record EditarCuentaDto([param: Required, StringLength(180)] string NombreCompleto, [param: StringLength(30)] string? Telefono, [param: Required] string Version, DatosPersonalesDto? DatosPersonales = null);
 [JsonUnmappedMemberHandlingAttribute(JsonUnmappedMemberHandling.Disallow)]
-public sealed record EstadoCuentasDto([param: Required, MinLength(1), MaxLength(100)] Guid[] Usuarios, bool Activo, [param: Required, StringLength(500)] string Motivo);
+public sealed record EstadoCuentasDto([param: Required, MinLength(1), MaxLength(100)] Guid[] Usuarios, bool Activo, [param: Required, StringLength(500)] string Motivo, Dictionary<Guid, string>? Versiones = null);
 public sealed class DestinosListDto : ListRequestDto
 {
     public string? Nombre

@@ -23,5 +23,5 @@ public static class CobroMapper
 
     public static CobroResponseDto ToResponse(Cobro c) => new(c.Id, c.PersonaId, c.UsuarioId,
         c.NombreCliente, c.TipoCobro, c.Descripcion, c.ValorTotal, c.SaldoPendiente,
-        c.Moneda, c.Estado, c.FechaVencimiento, c.FechaCreacionUtc);
+        c.Moneda, c.Estado, c.FechaVencimiento, c.FechaCreacionUtc, c.RowVersion);
 }

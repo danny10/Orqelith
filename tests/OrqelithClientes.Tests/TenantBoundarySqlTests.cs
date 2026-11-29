@@ -80,13 +80,17 @@ public sealed class TenantBoundarySqlTests
             await Assert.ThrowsAsync<NotFoundException>(() => new PersonaService(persons, new AllowModuleAdmissionForTest()).UpdateAsync(person.Id,
                 new UpdatePersonaDto
                 {
+                    RowVersion = person.RowVersion,
                     Nombres = "Intruso",
                     Apellidos = "Intento",
                     Email = "intruso@example.test"
                 }, owner, true));
+            var empresaRowVersion = (await setup.Empresas.SingleAsync(e => e.PersonaId == legal.Id)).RowVersion;
             await Assert.ThrowsAsync<NotFoundException>(() => new EmpresaService(companies, new AllowModuleAdmissionForTest()).UpdateAsync(legal.Id,
                 new ActualizarEmpresaDto
                 {
+                    RowVersion = legal.RowVersion,
+                    EmpresaRowVersion = empresaRowVersion,
                     RazonSocial = "Intruso",
                     Email = "intruso@example.test"
                 }, owner, true));

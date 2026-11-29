@@ -67,7 +67,7 @@ public sealed class CrossTenantPaymentsSqlTests
             var payments = new PagoRepository(foreign);
             Assert.Null(await repo.GetByIdAsync(id, actor, true));
             Assert.Empty(await repo.GetByPersonaAsync(persona, actor, true));
-            Assert.False(await repo.TryUpdatePendienteAsync(id, actor, "Intento", DateOnly.FromDateTime(DateTime.UtcNow.AddDays(7)), DateTimeOffset.UtcNow, true));
+            Assert.Null(await repo.TryUpdatePendienteAsync(id, actor, new byte[8], "Intento", DateOnly.FromDateTime(DateTime.UtcNow.AddDays(7)), DateTimeOffset.UtcNow, true));
             await Assert.ThrowsAsync<NotFoundException>(() => payments.ObtenerCobroAutorizadoAsync(id, actor, true));
             await Assert.ThrowsAsync<NotFoundException>(() => payments.RegistrarAsync(new Pago
             {

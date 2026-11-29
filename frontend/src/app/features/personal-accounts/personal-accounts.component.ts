@@ -26,12 +26,15 @@ import {
   ProvisionDraft,
 } from '../../core/api/organization-management.contracts';
 import { problemMessage } from '../../core/api/problem-message';
+import { isWriteConflict, WriteConflict } from '../../shared/ui/write-conflict';
 import {
   newProvision,
   ProvisionFieldsComponent,
   validProvision,
 } from '../organizations/provision-fields.component';
-import { finalize } from 'rxjs';
+import { EMPTY, finalize, map, switchMap } from 'rxjs';
+import { ConflictNoticeComponent } from '../../shared/ui/conflict-notice.component';
+import { stateIntentPlan } from '../../shared/ui/state-intent-review';
 
 type View = {
   key: string;
@@ -45,6 +48,7 @@ type Draft =
   | { key: string; usuario: ProvisionDraft; account?: never; motivo: string }
   | { key: string; account: PersonalAccount; usuario?: never; motivo: string };
 @Component({
+  providers: [WriteConflict],
   selector: 'app-personal-accounts',
   standalone: true,
   imports: [
@@ -54,6 +58,7 @@ type Draft =
     MatDialogModule,
     DraftDialogDirective,
     OperationNoticeComponent,
+    ConflictNoticeComponent,
     FormsModule,
     MatButtonModule,
     ProvisionFieldsComponent,
@@ -63,6 +68,7 @@ type Draft =
   styleUrl: './personal-accounts.component.css',
 })
 export class PersonalAccountsComponent {
+  readonly writeConflict = inject(WriteConflict);
   private readonly api = inject(PersonalAccountsApi);
   private readonly session = inject(SessionStore);
   private readonly destroy = inject(DestroyRef);
@@ -96,11 +102,15 @@ export class PersonalAccountsComponent {
     this.search();
   }
   dismiss() {
+    this.writeConflict.reset();
     this.draft.set(null);
+    this.revision.update((n) => n + 1);
   }
   readonly query = signal('');
   searchText = '';
   readonly saving = signal(false);
+  readonly reviewing = signal(false);
+  readonly reviewError = signal('');
   readonly showErrors = signal(false);
   readonly result = computed(() => {
     const v = this.view();
@@ -155,7 +165,6 @@ export class PersonalAccountsComponent {
     this.page.update((n) => n + 1);
   }
   reload() {
-    this.view.set(null);
     this.revision.update((n) => n + 1);
   }
   search() {
@@ -166,22 +175,109 @@ export class PersonalAccountsComponent {
   }
   begin(account?: PersonalAccount) {
     const key = this.key();
-    if (!key || this.saving()) return;
+    if (!key || this.saving() || this.currentDraft()) return;
+    this.writeConflict.reset();
     this.notice.set(null);
     this.showErrors.set(false);
+    this.reviewError.set('');
     this.draft.set(
       account ? { key, account, motivo: '' } : { key, usuario: newProvision(), motivo: '' },
     );
   }
   editReason(motivo: string) {
-    if (!this.saving()) this.draft.update((d) => (d ? { ...d, motivo } : null));
+    if (!this.saving() && !this.reviewing())
+      this.draft.update((d) => (d ? { ...d, motivo } : null));
   }
   cancel() {
-    if (!this.saving()) this.draft.set(null);
+    if (!this.saving() && !this.reviewing()) this.dismiss();
+  }
+  reviewDifferences(): void {
+    const d = this.currentDraft();
+    if (!d?.account || !this.writeConflict.blocked() || this.saving() || this.reviewing()) return;
+    const original = d.account;
+    const page = this.page(),
+      size = this.pageSize(),
+      query = this.query();
+    const stillCurrent = () =>
+      this.currentDraft() === d &&
+      this.writeConflict.blocked() &&
+      this.page() === page &&
+      this.pageSize() === size &&
+      this.query() === query;
+    this.reviewError.set('');
+    this.reviewing.set(true);
+    this.api
+      .list(page, query, size)
+      .pipe(
+        switchMap((data) => {
+          if (!stillCurrent()) return EMPTY;
+          const account = data.registros.find((entry) => entry.usuarioId === original.usuarioId);
+          if (data.pagina !== page || !account?.version) {
+            this.draft.set(null);
+            this.writeConflict.inform(
+              'No se puede continuar',
+              'No se pudo recuperar la misma cuenta autorizada.',
+              false,
+              () => this.reload(),
+            );
+            return EMPTY;
+          }
+          const plan = stateIntentPlan(
+            `Estado: ${account.nombreCompleto}`,
+            original.activo,
+            account.activo,
+            'Activa',
+            'Inactiva',
+          );
+          if (!plan) {
+            this.draft.set(null);
+            this.writeConflict.inform(
+              'Operación ya realizada',
+              'La cuenta ya tiene el estado solicitado. No se enviará otra operación.',
+              true,
+              () => this.reload(),
+            );
+            return EMPTY;
+          }
+          return this.writeConflict.review(plan).pipe(map((values) => ({ data, account, values })));
+        }),
+        takeUntilDestroyed(this.destroy),
+        finalize(() => {
+          this.reviewing.set(false);
+          this.writeConflict.resumeEditor();
+        }),
+      )
+      .subscribe({
+        next: ({ data, account, values }) => {
+          if (!stillCurrent()) return;
+          if (!values) {
+            this.dismiss();
+            return;
+          }
+          if (values.get('state')?.[0] !== (original.activo ? 'Inactiva' : 'Activa')) {
+            this.dismiss();
+            return;
+          }
+          this.view.set({ key: d.key, page, size, query, data, error: '' });
+          this.draft.set({ key: d.key, account, motivo: d.motivo });
+          this.writeConflict.reset();
+        },
+        error: (err: unknown) => {
+          if (stillCurrent()) {
+            this.reviewing.set(false);
+            this.writeConflict.reject(
+              problemMessage(err),
+              true,
+              () => this.reviewDifferences(),
+              () => this.dismiss(),
+            );
+          }
+        },
+      });
   }
   save() {
     const d = this.currentDraft();
-    if (!d || this.saving()) return;
+    if (!d || this.saving() || this.reviewing() || this.writeConflict.blocked()) return;
     this.showErrors.set(true);
     const reason = d.motivo.trim();
     if (reason.length < 5 || reason.length > 500) return;
@@ -195,8 +291,8 @@ export class PersonalAccountsComponent {
     const request = d.usuario
       ? this.api.create(normalizeProvision(d.usuario), reason)
       : this.api.state(d.account.usuarioId, !d.account.activo, d.account.version!, reason);
-    // Dispose the initial password as soon as the request is prepared; do not retain it on errors.
-    this.draft.set(null);
+    // Provisioning secrets are discarded immediately. State-change drafts contain only the reason.
+    if (d.usuario) this.draft.set(null);
     this.saving.set(true);
     this.notice.set(null);
     request
@@ -207,12 +303,30 @@ export class PersonalAccountsComponent {
       .subscribe({
         next: () => {
           if (this.key() === key) {
+            this.draft.set(null);
             this.notice.set({ key, text: 'Cuenta actualizada.', error: false });
             this.reload();
           }
         },
         error: (err: unknown) => {
           if (this.key() === key) {
+            if (d.account && isWriteConflict(err) && this.currentDraft()) {
+              this.saving.set(false);
+              this.writeConflict.prepare(() => this.reviewDifferences());
+              return;
+            }
+            if (
+              this.writeConflict.report(
+                err,
+                !!this.currentDraft(),
+                undefined,
+                d.account ? () => this.reviewDifferences() : undefined,
+              )
+            ) {
+              if (!d.account) this.reload();
+              return;
+            }
+            this.draft.set(null);
             this.notice.set({ key, text: problemMessage(err), error: true });
             this.reload();
           }

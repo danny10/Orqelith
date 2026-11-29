@@ -18,7 +18,7 @@
         mat-stroked-button
         type="button"
         (click)="reload()"
-        [disabled]="saving()"
+        [disabled]="saving() || reviewing()"
         >Reintentar</button
       >
     } @else if (current.data; as data) {
@@ -50,6 +50,9 @@
           ><app-icon [name]="d.version ? 'edit' : 'plus'" />
           {{d.version ? 'Editar espacio personal' : 'Crear espacio personal'}}</h2
         ><div mat-dialog-content class="orq-operation-fields">
+          @if (writeConflict.blocked()) {
+            <app-conflict-notice [busy]="reviewing()" (review)="reviewDifferences()" />
+          }
           <label class="orq-field"
             >Nombre del espacio *<input
               name="nombre"
@@ -57,10 +60,14 @@
               required
               [ngModel]="d.nombre"
               (ngModelChange)="edit($event)"
-              [disabled]="saving()"
+              [disabled]="saving() || reviewing()"
           /></label> </div
         ><mat-dialog-actions align="end"
-          ><button mat-stroked-button type="button" (click)="cancel()" [disabled]="saving()"
+          ><button
+            mat-stroked-button
+            type="button"
+            (click)="cancel()"
+            [disabled]="saving() || reviewing()"
             >Cancelar</button
           ><button
             mat-flat-button

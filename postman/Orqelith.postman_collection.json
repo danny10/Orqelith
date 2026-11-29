@@ -1,8 +1,8 @@
 {
   "info": {
     "_postman_id": "26e41dd4-52b4-4257-a2f6-787747ea4da3",
-    "name": "Orqelith | API profesional — Fase 3",
-    "description": "Línea base 400adab. Ejecución manual por escenarios; nunca Run all. Importar entorno vacío, verificar bases SQL aisladas, configurar confirmarValidacion=BD_AISLADA_VERIFICADA. SMTP deshabilitado. Ver README y guía numerada. Las pruebas no se han ejecutado en esta revisión.",
+    "name": "Orqelith | API profesional — Concurrencia comercial",
+    "description": "E1-R9 / E4: aceptación funcional local P01–P03 (40 solicitudes) confirmada; no se acredita ejecución de las 207. Ejecución manual por escenarios; nunca Run all. Importar entorno sin secretos y verificar las tres bases SQL aisladas antes de confirmarValidacion=BD_AISLADA_VERIFICADA. SMTP deshabilitado. Ver guías ES/EN; 18.04 requiere la versión real de Persona B.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -890,7 +890,12 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.environment.set(\"personaId\", pm.response.json().data.id);",
-                  "pm.test(\"Persona 201\", () => pm.response.to.have.status(201));"
+                  "pm.test(\"Persona 201\", () => pm.response.to.have.status(201));",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "  const concurrencyData = pm.response.json().data;",
+                  "  pm.test(\"RowVersion de 8 bytes en Base64\", () => pm.expect(concurrencyData.rowVersion).to.match(/^[A-Za-z0-9+/]{11}=$/));",
+                  "  pm.environment.set(\"personaRowVersion\", concurrencyData.rowVersion);",
+                  "}"
                 ]
               }
             }
@@ -945,7 +950,14 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.environment.set(\"empresaId\", pm.response.json().data.id);",
-                  "pm.test(\"Empresa 201\", () => pm.response.to.have.status(201));"
+                  "pm.test(\"Empresa 201\", () => pm.response.to.have.status(201));",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "  const concurrencyData = pm.response.json().data;",
+                  "  pm.test(\"RowVersion de 8 bytes en Base64\", () => pm.expect(concurrencyData.rowVersion).to.match(/^[A-Za-z0-9+/]{11}=$/));",
+                  "  pm.environment.set(\"empresaPersonaRowVersion\", concurrencyData.rowVersion);",
+                  "  pm.test(\"Version empresarial presente\", () => { pm.expect(concurrencyData).to.have.property(\"empresaRowVersion\"); if (concurrencyData.empresaRowVersion !== null) pm.expect(concurrencyData.empresaRowVersion).to.match(/^[A-Za-z0-9+/]{11}=$/); });",
+                  "  pm.environment.set(\"empresaDetailRowVersionJson\", JSON.stringify(concurrencyData.empresaRowVersion));",
+                  "}"
                 ]
               }
             }
@@ -1034,7 +1046,12 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Persona correcta\", () => pm.expect(pm.response.json().data.id).to.eql(pm.environment.get(\"personaId\")));"
+                  "pm.test(\"Persona correcta\", () => pm.expect(pm.response.json().data.id).to.eql(pm.environment.get(\"personaId\")));",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "  const concurrencyData = pm.response.json().data;",
+                  "  pm.test(\"RowVersion de 8 bytes en Base64\", () => pm.expect(concurrencyData.rowVersion).to.match(/^[A-Za-z0-9+/]{11}=$/));",
+                  "  pm.environment.set(\"personaRowVersion\", concurrencyData.rowVersion);",
+                  "}"
                 ]
               }
             }
@@ -1042,6 +1059,143 @@
         },
         {
           "name": "03.05 · Actualizar persona",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{clientesUrl}}/api/personas/{{personaId}}",
+              "host": [
+                "{{clientesUrl}}"
+              ],
+              "path": [
+                "api",
+                "personas",
+                "{{personaId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombres\": \"Laura\",\n  \"apellidos\": \"Pérez Gómez\",\n  \"email\": \"laura@example.com\",\n  \"telefono\": \"3001234567\",\n  \"direccion\": \"Carrera 50 # 76-20\",\n  \"ciudad\": \"Barranquilla\",\n  \"departamento\": \"Atlántico\",\n  \"pais\": \"Colombia\",\n  \"activo\": true,\n  \"rowVersion\": \"{{personaRowVersion}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía. Consultar primero y conservar la versión que se recibió al leer, sin refrescarla automáticamente al guardar."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!/^[A-Za-z0-9+/]{11}=$/.test(pm.environment.get(\"personaRowVersion\") || \"\")) { pm.execution.skipRequest(); throw new Error(\"Consulte primero el recurso para obtener su version.\"); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "  const concurrencyData = pm.response.json().data;",
+                  "  pm.test(\"RowVersion de 8 bytes en Base64\", () => pm.expect(concurrencyData.rowVersion).to.match(/^[A-Za-z0-9+/]{11}=$/));",
+                  "  pm.environment.set(\"personaOldRowVersion\", pm.environment.get(\"personaRowVersion\"));",
+                  "  pm.test(\"Version renovada\", () => pm.expect(concurrencyData.rowVersion).not.to.eql(pm.environment.get(\"personaOldRowVersion\")));",
+                  "  pm.environment.set(\"personaRowVersion\", concurrencyData.rowVersion);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03.05a · Persona: versión obsoleta",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{clientesUrl}}/api/personas/{{personaId}}",
+              "host": [
+                "{{clientesUrl}}"
+              ],
+              "path": [
+                "api",
+                "personas",
+                "{{personaId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombres\": \"Laura\",\n  \"apellidos\": \"Pérez Gómez\",\n  \"email\": \"laura@example.com\",\n  \"telefono\": \"3009999999\",\n  \"direccion\": \"Carrera 50 # 76-20\",\n  \"ciudad\": \"Barranquilla\",\n  \"departamento\": \"Atlántico\",\n  \"pais\": \"Colombia\",\n  \"activo\": true,\n  \"rowVersion\": \"{{personaOldRowVersion}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Regresión de concurrencia. Ejecutar solo tras la actualización exitosa de este recurso en una base aislada."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get(\"personaOldRowVersion\")) { pm.execution.skipRequest(); throw new Error(\"Ejecute primero la actualizacion exitosa.\"); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03.05b · Persona: falta versión",
           "request": {
             "method": "PUT",
             "header": [
@@ -1081,7 +1235,7 @@
                 }
               ]
             },
-            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
+            "description": "Regresión de concurrencia. Ejecutar solo tras la actualización exitosa de este recurso en una base aislada."
           },
           "response": [],
           "event": [
@@ -1090,7 +1244,53 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03.05c · Persona: comprobar cambios conservados",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{clientesUrl}}/api/personas/{{personaId}}",
+              "host": [
+                "{{clientesUrl}}"
+              ],
+              "path": [
+                "api",
+                "personas",
+                "{{personaId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Comprobar que las solicitudes rechazadas no modificaron los datos ni la versión."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json().data;",
+                  "  pm.test(\"Teléfono conservado\", () => pm.expect(data.telefono).to.eql(\"3001234567\"));",
+                  "  pm.test(\"Versión conservada\", () => pm.expect(data.rowVersion).to.eql(pm.environment.get(\"personaRowVersion\")));",
+                  "}"
                 ]
               }
             }
@@ -1180,7 +1380,14 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Empresa correcta\", () => pm.expect(pm.response.json().data.id).to.eql(pm.environment.get(\"empresaId\")));"
+                  "pm.test(\"Empresa correcta\", () => pm.expect(pm.response.json().data.id).to.eql(pm.environment.get(\"empresaId\")));",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "  const concurrencyData = pm.response.json().data;",
+                  "  pm.test(\"RowVersion de 8 bytes en Base64\", () => pm.expect(concurrencyData.rowVersion).to.match(/^[A-Za-z0-9+/]{11}=$/));",
+                  "  pm.environment.set(\"empresaPersonaRowVersion\", concurrencyData.rowVersion);",
+                  "  pm.test(\"Version empresarial presente\", () => { pm.expect(concurrencyData).to.have.property(\"empresaRowVersion\"); if (concurrencyData.empresaRowVersion !== null) pm.expect(concurrencyData.empresaRowVersion).to.match(/^[A-Za-z0-9+/]{11}=$/); });",
+                  "  pm.environment.set(\"empresaDetailRowVersionJson\", JSON.stringify(concurrencyData.empresaRowVersion));",
+                  "}"
                 ]
               }
             }
@@ -1210,7 +1417,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"razonSocial\": \"Empresa Ejemplo SAS - Actualizada\",\n  \"email\": \"contacto@empresa.example\",\n  \"telefono\": \"3005550101\",\n  \"direccion\": \"Calle 72 # 40-20\",\n  \"ciudad\": \"Barranquilla\",\n  \"departamento\": \"Atlántico\",\n  \"pais\": \"Colombia\",\n  \"activo\": true,\n  \"nombreComercial\": \"Ejemplo Negocios\",\n  \"representanteLegal\": \"Laura Pérez\",\n  \"actividadEconomicaCiiu\": \"6201\",\n  \"matriculaMercantil\": \"M-123456\",\n  \"digitoVerificacion\": \"5\"\n}",
+              "raw": "{\n  \"razonSocial\": \"Empresa Ejemplo SAS - Actualizada\",\n  \"email\": \"contacto@empresa.example\",\n  \"telefono\": \"3005550101\",\n  \"direccion\": \"Calle 72 # 40-20\",\n  \"ciudad\": \"Barranquilla\",\n  \"departamento\": \"Atlántico\",\n  \"pais\": \"Colombia\",\n  \"activo\": true,\n  \"nombreComercial\": \"Ejemplo Negocios\",\n  \"representanteLegal\": \"Laura Pérez\",\n  \"actividadEconomicaCiiu\": \"6201\",\n  \"matriculaMercantil\": \"M-123456\",\n  \"digitoVerificacion\": \"5\",\n  \"rowVersion\": \"{{empresaPersonaRowVersion}}\",\n  \"empresaRowVersion\": {{empresaDetailRowVersionJson}}\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1227,7 +1434,214 @@
                 }
               ]
             },
-            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía."
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía. Consultar primero y conservar la versión que se recibió al leer, sin refrescarla automáticamente al guardar."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!/^[A-Za-z0-9+/]{11}=$/.test(pm.environment.get(\"empresaPersonaRowVersion\") || \"\")) { pm.execution.skipRequest(); throw new Error(\"Consulte primero el recurso para obtener su version.\"); }",
+                  "if (!/^(null|\"[A-Za-z0-9+/]{11}=\")$/.test(pm.environment.get(\"empresaDetailRowVersionJson\") || \"\")) { pm.execution.skipRequest(); throw new Error(\"Falta version explicita del detalle empresarial.\"); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "  const concurrencyData = pm.response.json().data;",
+                  "  pm.test(\"RowVersion de 8 bytes en Base64\", () => pm.expect(concurrencyData.rowVersion).to.match(/^[A-Za-z0-9+/]{11}=$/));",
+                  "  pm.environment.set(\"empresaOldPersonaRowVersion\", pm.environment.get(\"empresaPersonaRowVersion\"));",
+                  "  pm.test(\"Version renovada\", () => pm.expect(concurrencyData.rowVersion).not.to.eql(pm.environment.get(\"empresaOldPersonaRowVersion\")));",
+                  "  pm.environment.set(\"empresaPersonaRowVersion\", concurrencyData.rowVersion);",
+                  "  pm.test(\"Version empresarial presente\", () => { pm.expect(concurrencyData).to.have.property(\"empresaRowVersion\"); if (concurrencyData.empresaRowVersion !== null) pm.expect(concurrencyData.empresaRowVersion).to.match(/^[A-Za-z0-9+/]{11}=$/); });",
+                  "  pm.environment.set(\"empresaOldDetailRowVersionJson\", pm.environment.get(\"empresaDetailRowVersionJson\"));",
+                  "  pm.test(\"Version empresarial renovada\", () => pm.expect(JSON.stringify(concurrencyData.empresaRowVersion)).not.to.eql(pm.environment.get(\"empresaOldDetailRowVersionJson\")));",
+                  "  pm.environment.set(\"empresaDetailRowVersionJson\", JSON.stringify(concurrencyData.empresaRowVersion));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03.08a · Empresa: versión de Persona obsoleta",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{clientesUrl}}/api/empresas/{{empresaId}}",
+              "host": [
+                "{{clientesUrl}}"
+              ],
+              "path": [
+                "api",
+                "empresas",
+                "{{empresaId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"razonSocial\": \"No guardar\",\n  \"email\": \"contacto@empresa.example\",\n  \"telefono\": \"3005550101\",\n  \"direccion\": \"Calle 72 # 40-20\",\n  \"ciudad\": \"Barranquilla\",\n  \"departamento\": \"Atlántico\",\n  \"pais\": \"Colombia\",\n  \"activo\": true,\n  \"nombreComercial\": \"No guardar\",\n  \"representanteLegal\": \"Laura Pérez\",\n  \"actividadEconomicaCiiu\": \"6201\",\n  \"matriculaMercantil\": \"M-123456\",\n  \"digitoVerificacion\": \"5\",\n  \"rowVersion\": \"{{empresaOldPersonaRowVersion}}\",\n  \"empresaRowVersion\": {{empresaDetailRowVersionJson}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Regresión de concurrencia. Ejecutar solo tras la actualización exitosa de este recurso en una base aislada."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get(\"empresaOldPersonaRowVersion\")) { pm.execution.skipRequest(); throw new Error(\"Ejecute primero la actualizacion exitosa.\"); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03.08b · Empresa: versión del detalle obsoleta",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{clientesUrl}}/api/empresas/{{empresaId}}",
+              "host": [
+                "{{clientesUrl}}"
+              ],
+              "path": [
+                "api",
+                "empresas",
+                "{{empresaId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"razonSocial\": \"No guardar\",\n  \"email\": \"contacto@empresa.example\",\n  \"telefono\": \"3005550101\",\n  \"direccion\": \"Calle 72 # 40-20\",\n  \"ciudad\": \"Barranquilla\",\n  \"departamento\": \"Atlántico\",\n  \"pais\": \"Colombia\",\n  \"activo\": true,\n  \"nombreComercial\": \"No guardar\",\n  \"representanteLegal\": \"Laura Pérez\",\n  \"actividadEconomicaCiiu\": \"6201\",\n  \"matriculaMercantil\": \"M-123456\",\n  \"digitoVerificacion\": \"5\",\n  \"rowVersion\": \"{{empresaPersonaRowVersion}}\",\n  \"empresaRowVersion\": {{empresaOldDetailRowVersionJson}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Regresión de concurrencia. Ejecutar solo tras la actualización exitosa de este recurso en una base aislada."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get(\"empresaOldDetailRowVersionJson\")) { pm.execution.skipRequest(); throw new Error(\"Ejecute primero la actualizacion exitosa.\"); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03.08c · Empresa: falta versión del detalle",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{clientesUrl}}/api/empresas/{{empresaId}}",
+              "host": [
+                "{{clientesUrl}}"
+              ],
+              "path": [
+                "api",
+                "empresas",
+                "{{empresaId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"razonSocial\": \"Empresa Ejemplo SAS - Actualizada\",\n  \"email\": \"contacto@empresa.example\",\n  \"telefono\": \"3005550101\",\n  \"direccion\": \"Calle 72 # 40-20\",\n  \"ciudad\": \"Barranquilla\",\n  \"departamento\": \"Atlántico\",\n  \"pais\": \"Colombia\",\n  \"activo\": true,\n  \"nombreComercial\": \"Ejemplo Negocios\",\n  \"representanteLegal\": \"Laura Pérez\",\n  \"actividadEconomicaCiiu\": \"6201\",\n  \"matriculaMercantil\": \"M-123456\",\n  \"digitoVerificacion\": \"5\",\n  \"rowVersion\": \"{{empresaPersonaRowVersion}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Regresión de concurrencia. Ejecutar solo tras la actualización exitosa de este recurso en una base aislada."
           },
           "response": [],
           "event": [
@@ -1236,7 +1650,54 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03.08d · Empresa: comprobar ambas filas conservadas",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{clientesUrl}}/api/empresas/{{empresaId}}",
+              "host": [
+                "{{clientesUrl}}"
+              ],
+              "path": [
+                "api",
+                "empresas",
+                "{{empresaId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Comprobar que las solicitudes rechazadas no modificaron los datos ni la versión."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json().data;",
+                  "  pm.test(\"Razón social conservada\", () => pm.expect(data.razonSocial).to.eql(\"Empresa Ejemplo SAS - Actualizada\"));",
+                  "  pm.test(\"Nombre comercial conservado\", () => pm.expect(data.nombreComercial).to.eql(\"Ejemplo Negocios\"));",
+                  "  pm.test(\"Ambas versiones conservadas\", () => { pm.expect(data.rowVersion).to.eql(pm.environment.get(\"empresaPersonaRowVersion\")); pm.expect(JSON.stringify(data.empresaRowVersion)).to.eql(pm.environment.get(\"empresaDetailRowVersionJson\")); });",
+                  "}"
                 ]
               }
             }
@@ -2179,7 +2640,12 @@
                   "  const data = pm.response.json().data;",
                   "  pm.expect(data.id).to.be.a(\"string\").and.not.empty;",
                   "});",
-                  "if (pm.response.code >= 200 && pm.response.code < 300) pm.environment.set(\"cobroEmpresaId\", pm.response.json().data.id);"
+                  "if (pm.response.code >= 200 && pm.response.code < 300) pm.environment.set(\"cobroEmpresaId\", pm.response.json().data.id);",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "  const concurrencyData = pm.response.json().data;",
+                  "  pm.test(\"RowVersion de 8 bytes en Base64\", () => pm.expect(concurrencyData.rowVersion).to.match(/^[A-Za-z0-9+/]{11}=$/));",
+                  "  pm.environment.set(\"cobroEmpresaRowVersion\", concurrencyData.rowVersion);",
+                  "}"
                 ]
               }
             }
@@ -2209,6 +2675,143 @@
             },
             "body": {
               "mode": "raw",
+              "raw": "{\n  \"descripcion\": \"Servicio empresarial ajustado desde Postman\",\n  \"fechaVencimiento\": \"{{fechaVencimiento}}\",\n  \"rowVersion\": \"{{cobroEmpresaRowVersion}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Actualizar únicamente cobro empresarial que sigue Pendiente. El cobro individual ya está Pagado. Consultar primero y conservar la versión que se recibió al leer, sin refrescarla automáticamente al guardar.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!/^[A-Za-z0-9+/]{11}=$/.test(pm.environment.get(\"cobroEmpresaRowVersion\") || \"\")) { pm.execution.skipRequest(); throw new Error(\"Consulte primero el recurso para obtener su version.\"); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "  const concurrencyData = pm.response.json().data;",
+                  "  pm.test(\"RowVersion de 8 bytes en Base64\", () => pm.expect(concurrencyData.rowVersion).to.match(/^[A-Za-z0-9+/]{11}=$/));",
+                  "  pm.environment.set(\"cobroEmpresaOldRowVersion\", pm.environment.get(\"cobroEmpresaRowVersion\"));",
+                  "  pm.test(\"Version renovada\", () => pm.expect(concurrencyData.rowVersion).not.to.eql(pm.environment.get(\"cobroEmpresaOldRowVersion\")));",
+                  "  pm.environment.set(\"cobroEmpresaRowVersion\", concurrencyData.rowVersion);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04.17a · Cobro: versión obsoleta",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{cobrosUrl}}/api/cobros/{{cobroEmpresaId}}",
+              "host": [
+                "{{cobrosUrl}}"
+              ],
+              "path": [
+                "api",
+                "cobros",
+                "{{cobroEmpresaId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"descripcion\": \"No guardar\",\n  \"fechaVencimiento\": \"{{fechaVencimiento}}\",\n  \"rowVersion\": \"{{cobroEmpresaOldRowVersion}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Regresión de concurrencia. Ejecutar solo tras la actualización exitosa de este recurso en una base aislada.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get(\"cobroEmpresaOldRowVersion\")) { pm.execution.skipRequest(); throw new Error(\"Ejecute primero la actualizacion exitosa.\"); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04.17b · Cobro: falta versión",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{cobrosUrl}}/api/cobros/{{cobroEmpresaId}}",
+              "host": [
+                "{{cobrosUrl}}"
+              ],
+              "path": [
+                "api",
+                "cobros",
+                "{{cobroEmpresaId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
               "raw": "{\n  \"descripcion\": \"Servicio empresarial ajustado desde Postman\",\n  \"fechaVencimiento\": \"{{fechaVencimiento}}\"\n}",
               "options": {
                 "raw": {
@@ -2216,7 +2819,7 @@
                 }
               }
             },
-            "description": "Actualizar únicamente cobro empresarial que sigue Pendiente. El cobro individual ya está Pagado.",
+            "description": "Regresión de concurrencia. Ejecutar solo tras la actualización exitosa de este recurso en una base aislada.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -2235,7 +2838,54 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04.17c · Cobro: comprobar edición y saldo conservados",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{cobrosUrl}}/api/cobros/{{cobroEmpresaId}}",
+              "host": [
+                "{{cobrosUrl}}"
+              ],
+              "path": [
+                "api",
+                "cobros",
+                "{{cobroEmpresaId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Comprobar que las solicitudes rechazadas no modificaron los datos ni la versión."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json().data;",
+                  "  pm.test(\"Descripción conservada\", () => pm.expect(data.descripcion).to.eql(\"Servicio empresarial ajustado desde Postman\"));",
+                  "  pm.test(\"Saldo conservado\", () => pm.expect(data.saldoPendiente).to.eql(950000));",
+                  "  pm.test(\"Versión conservada\", () => pm.expect(data.rowVersion).to.eql(pm.environment.get(\"cobroEmpresaRowVersion\")));",
+                  "}"
                 ]
               }
             }
@@ -2277,7 +2927,12 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Cobro empresarial correcto\", () => pm.expect(pm.response.json().data.id).to.eql(pm.environment.get(\"cobroEmpresaId\")));"
+                  "pm.test(\"Cobro empresarial correcto\", () => pm.expect(pm.response.json().data.id).to.eql(pm.environment.get(\"cobroEmpresaId\")));",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "  const concurrencyData = pm.response.json().data;",
+                  "  pm.test(\"RowVersion de 8 bytes en Base64\", () => pm.expect(concurrencyData.rowVersion).to.match(/^[A-Za-z0-9+/]{11}=$/));",
+                  "  pm.environment.set(\"cobroEmpresaRowVersion\", concurrencyData.rowVersion);",
+                  "}"
                 ]
               }
             }
@@ -5667,10 +6322,10 @@
                 "value": "application/json"
               }
             ],
-            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía.",
+            "description": "Ejecutar únicamente tras cumplir las dependencias descritas en la guía.\nE1-P2: antes de enviar, releer 15.03 (15.04) o 20.01 (20.xx) y copiar la versión de la fila exacta de la organización y usuario; para estado de cuenta copiar version en usuarioVersion. No reutilizar una versión antigua excepto para probar HTTP 409.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"rol\": \"Operador\",\n  \"permisos\": [\n    \"clientes.read\"\n  ],\n  \"activa\": true\n}",
+              "raw": "{\n  \"rol\": \"Operador\",\n  \"permisos\": [\n    \"clientes.read\"\n  ],\n  \"activa\": true,\n  \"membresiaVersion\": \"{{membresiaVersion}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -6713,7 +7368,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nombres\": \"Prueba\",\n  \"apellidos\": \"Intruso\",\n  \"email\": \"prueba@example.test\"\n}",
+              "raw": "{\n  \"nombres\": \"Prueba\",\n  \"apellidos\": \"Intruso\",\n  \"email\": \"prueba@example.test\",\n  \"rowVersion\": \"{{personaBRowVersion}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -7305,10 +7960,10 @@
               }
             ],
             "url": "{{authUrl}}/api/usuarios/gestion/membresias/lote",
-            "description": "Ejecutar sobre usuario activo confirmado y destino sin membresía. Conserva el rol y los permisos de origen.",
+            "description": "Ejecutar sobre usuario activo confirmado y destino sin membresía. Conserva el rol y los permisos de origen.\nE1-P2: antes de enviar, releer 15.03 (15.04) o 20.01 (20.xx) y copiar la versión de la fila exacta de la organización y usuario; para estado de cuenta copiar version en usuarioVersion. No reutilizar una versión antigua excepto para probar HTTP 409.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"seleccion\": [\n    {\n      \"organizacionId\": \"{{organizacionId}}\",\n      \"usuarioId\": \"{{demoUserId}}\"\n    }\n  ],\n  \"destinoId\": \"{{organizacionBId}}\",\n  \"activa\": null,\n  \"motivo\": \"Prueba aislada\"\n}",
+              "raw": "{\n  \"seleccion\": [\n    {\n      \"organizacionId\": \"{{organizacionId}}\",\n      \"usuarioId\": \"{{demoUserId}}\",\n      \"membresiaVersion\": \"{{membresiaVersion}}\"\n    }\n  ],\n  \"destinoId\": \"{{organizacionBId}}\",\n  \"activa\": null,\n  \"motivo\": \"Prueba aislada\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -7350,10 +8005,10 @@
               }
             ],
             "url": "{{authUrl}}/api/usuarios/gestion/membresias/lote",
-            "description": "No desactiva la cuenta ni sus otras membresías.",
+            "description": "No desactiva la cuenta ni sus otras membresías.\nE1-P2: antes de enviar, releer 15.03 (15.04) o 20.01 (20.xx) y copiar la versión de la fila exacta de la organización y usuario; para estado de cuenta copiar version en usuarioVersion. No reutilizar una versión antigua excepto para probar HTTP 409.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"seleccion\": [\n    {\n      \"organizacionId\": \"{{organizacionBId}}\",\n      \"usuarioId\": \"{{demoUserId}}\"\n    }\n  ],\n  \"destinoId\": null,\n  \"activa\": false,\n  \"motivo\": \"Prueba aislada\"\n}",
+              "raw": "{\n  \"seleccion\": [\n    {\n      \"organizacionId\": \"{{organizacionBId}}\",\n      \"usuarioId\": \"{{demoUserId}}\",\n      \"membresiaVersion\": \"{{membresiaVersion}}\"\n    }\n  ],\n  \"destinoId\": null,\n  \"activa\": false,\n  \"motivo\": \"Prueba aislada\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -7440,10 +8095,10 @@
               }
             ],
             "url": "{{authUrl}}/api/usuarios/gestion/cuentas/estado",
-            "description": "Revoca sesiones en todas las empresas. No usar con un administrador único.",
+            "description": "Revoca sesiones en todas las empresas. No usar con un administrador único.\nE1-P2: antes de enviar, releer 15.03 (15.04) o 20.01 (20.xx) y copiar la versión de la fila exacta de la organización y usuario; para estado de cuenta copiar version en usuarioVersion. No reutilizar una versión antigua excepto para probar HTTP 409.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"usuarios\": [\n    \"{{demoUserId}}\"\n  ],\n  \"activo\": false,\n  \"motivo\": \"Prueba aislada\"\n}",
+              "raw": "{\n  \"usuarios\": [\n    \"{{demoUserId}}\"\n  ],\n  \"activo\": false,\n  \"motivo\": \"Prueba aislada\",\n  \"versiones\": {\n    \"{{demoUserId}}\": \"{{usuarioVersion}}\"\n  }\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -7485,10 +8140,10 @@
               }
             ],
             "url": "{{authUrl}}/api/usuarios/gestion/cuentas/estado",
-            "description": "No reactiva membresías previamente desactivadas.",
+            "description": "No reactiva membresías previamente desactivadas.\nE1-P2: antes de enviar, releer 15.03 (15.04) o 20.01 (20.xx) y copiar la versión de la fila exacta de la organización y usuario; para estado de cuenta copiar version en usuarioVersion. No reutilizar una versión antigua excepto para probar HTTP 409.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"usuarios\": [\n    \"{{demoUserId}}\"\n  ],\n  \"activo\": true,\n  \"motivo\": \"Prueba aislada\"\n}",
+              "raw": "{\n  \"usuarios\": [\n    \"{{demoUserId}}\"\n  ],\n  \"activo\": true,\n  \"motivo\": \"Prueba aislada\",\n  \"versiones\": {\n    \"{{demoUserId}}\": \"{{usuarioVersion}}\"\n  }\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -7584,10 +8239,10 @@
               ]
             },
             "url": "{{authUrl}}/api/usuarios/gestion/{{organizacionId}}/{{demoUserId}}/membresia",
-            "description": "Copiar rolAnterior, permisosAnteriores (CSV exacto), activaAnterior del listado. Cambios utiliza el rol y permisos nuevos. 409 si cambió la membresía.",
+            "description": "Copiar rolAnterior, permisosAnteriores (CSV exacto), activaAnterior del listado. Cambios utiliza el rol y permisos nuevos. 409 si cambió la membresía.\nE1-P2: antes de enviar, releer 15.03 (15.04) o 20.01 (20.xx) y copiar la versión de la fila exacta de la organización y usuario; para estado de cuenta copiar version en usuarioVersion. No reutilizar una versión antigua excepto para probar HTTP 409.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"cambios\": {\n    \"rol\": \"Operador\",\n    \"permisos\": [\n      \"clientes.read\"\n    ],\n    \"activa\": true\n  },\n  \"rolAnterior\": \"Operador\",\n  \"permisosAnteriores\": \"{{permisosAnteriores}}\",\n  \"activaAnterior\": true\n}",
+              "raw": "{\n  \"cambios\": {\n    \"rol\": \"Operador\",\n    \"permisos\": [\n      \"clientes.read\"\n    ],\n    \"activa\": true,\n    \"membresiaVersion\": \"{{membresiaVersion}}\"\n  },\n  \"rolAnterior\": \"Operador\",\n  \"permisosAnteriores\": \"{{permisosAnteriores}}\",\n  \"activaAnterior\": true\n}",
               "options": {
                 "raw": {
                   "language": "json"

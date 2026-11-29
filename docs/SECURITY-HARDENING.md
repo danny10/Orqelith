@@ -1,4 +1,6 @@
-> **Current status (2026-11-25):** [Technical acceptance and production checklist](ACCEPTANCE-2026-11-25.md). 225/225 automated tests passed, none failed or skipped; prior NuGet/npm audits found no vulnerabilities (before the refresh fix). This cutoff supersedes conflicting historical counts and open items.
+> **Current E6 cutoff (2026-11-29):** [E1-R9 / E6 record](VALIDACION-E1-R9.md). 551/551 non-SQL tests; NuGet/npm audits reported no vulnerabilities; clean E5 source Gitleaks and C# formatting passed. Git history, hosted CI, CodeQL and production pending. The November 25 record is historical.
+
+> **Historical cutoff (2026-11-25):** [Technical acceptance and production checklist](ACCEPTANCE-2026-11-25.md). 225/225 automated tests passed, none failed or skipped; prior NuGet/npm audits found no vulnerabilities (before the refresh fix). This cutoff supersedes conflicting historical counts and open items.
 
 # Security hardening — Orqelith
 

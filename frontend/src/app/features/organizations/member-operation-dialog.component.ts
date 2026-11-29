@@ -14,6 +14,9 @@ export interface MemberDialogData {
   mode: MemberMode;
   rows: ManagedMember[];
   global: boolean;
+  review?: Exclude<MemberDialogResult, { kind: 'open' }>;
+  initial?: Exclude<MemberDialogResult, { kind: 'open' }>;
+  conflictDetail?: string;
 }
 export type MemberDialogResult =
   | { kind: 'batch'; rows: ManagedMember[]; target: string; reason: string; omitted: number }
@@ -59,7 +62,9 @@ const descriptions: Record<MemberMode, string> = {
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-<h2 mat-dialog-title><app-icon [name]="danger()?'pause':'users'"/> {{title}}</h2><mat-dialog-content><p>{{description}}</p>
+<h2 mat-dialog-title><app-icon [name]="data.review?'alert':danger()?'pause':'users'"/> {{data.review?'Conflicto de operación':title}}</h2><mat-dialog-content><p>{{description}}</p>
+@if(data.initial?.kind==='batch'){<p role="status">Selección revisada. Los registros que ya tienen el estado solicitado no se enviarán nuevamente. Confirma explícitamente los cambios pendientes.</p>}
+@if(data.review){<p role="alert" class="form-error">{{data.conflictDetail}} El borrador se conserva para revisarlo. Cierra este formulario y vuelve a abrir la operación desde el listado actualizado.</p>}
 @if(data.mode==='edit'){
  <p><strong>{{first.nombreCompleto}}</strong> · {{first.organizacion}}</p><label>Rol<app-catalog-select label="Rol" [options]="roles" [value]="role()" (valueChange)="changeRole($event)"/></label>
  @if(role()==='Operador'){<app-permission-picker [value]="permissions()" (valueChange)="permissions.set($event)"/>}@else if(role()==='Consulta'){<p>Solo lectura de clientes, cobros y pagos en la organización seleccionada.</p>}
@@ -69,15 +74,15 @@ const descriptions: Record<MemberMode, string> = {
 }@else{
  <div class="counts summary-counts"><div><small>{{accountMode()?'Cuentas':'Usuarios'}} seleccionados</small><strong>{{data.rows.length}}</strong></div><div><small>{{accountMode()?'Cuentas':'Membresías'}} por procesar</small><strong>{{chosen().length}}</strong></div>@if(data.mode!=='assign'){<div><small>Ya en el estado solicitado</small><strong>{{omitted()}}</strong></div>}</div>
  @if(data.mode==='assign'){<app-organization-select label="Empresa de destino" [value]="target()" (valueChange)="target.set($event)"/>}
- <div class="member-list">@for(row of data.rows;track row.usuarioId){<section class="member-item"><div><strong>{{row.nombreCompleto}}</strong><small>{{row.email}}</small></div>@if(accountMode()){<small>{{accountEligible(row)?'Se procesará':'Sin cambios: ya está en el estado solicitado'}}</small>}@else{<div class="choices">@for(m of membershipsOf(row);track key(m)){<label><input [type]="data.mode==='assign'?'radio':'checkbox'" [attr.name]="'source-'+row.usuarioId" [checked]="chosenKeys().includes(key(m))" [disabled]="!eligible(m)" (change)="toggle(m)"><span>{{m.organizacion}} · {{roleName(m.rol)}}<small>{{!eligible(m)?(sameMemberState(m)?'Sin cambios: ya está en el estado solicitado':'No disponible para esta acción'):m.activa?'Membresía activa':'Membresía inactiva'}}</small></span></label>}</div>}</section>}</div>
+ <div class="member-list">@for(row of data.rows;track row.usuarioId){<section class="member-item"><div><strong>{{row.nombreCompleto}}</strong><small>{{row.email}}</small></div>@if(accountMode()){<small>{{accountEligible(row)?'Se procesará':'Sin cambios: ya está en el estado solicitado'}}</small>}@else{<div class="choices">@for(m of membershipsOf(row);track key(m)){<label><input [type]="data.mode==='assign'?'radio':'checkbox'" [attr.name]="'source-'+row.usuarioId" [checked]="chosenKeys().includes(key(m))" [disabled]="!eligible(m)" (change)="toggle(m)"><span>{{m.organizacion}} · {{roleName(m.rol)}}<small>{{!eligible(m)?(!inRecoveryScope(m)?'Fuera de la selección revisada':sameMemberState(m)?'Sin cambios: ya está en el estado solicitado':'No disponible para esta acción'):m.activa?'Membresía activa':'Membresía inactiva'}}</small></span></label>}</div>}</section>}</div>
  @if(data.mode==='disable'&&completeMemberships()){<div class="counts"><div><small>Cuentas que perderían su último acceso</small><strong>{{withoutAccess()}}</strong></div><div><small>Cuentas que conservarían otro acceso</small><strong>{{withAccess()}}</strong></div></div><small>Estimación según el listado actual. El backend vuelve a comprobar el acceso al confirmar.</small>}
  @if(data.mode!=='assign'&&chosen().length===0&&omitted()>0){<p>No hay registros seleccionados que requieran este cambio de estado.</p>}
  @if(data.mode==='assign'&&duplicate()){<p class="form-error">Una cuenta seleccionada ya está asociada al destino. Administra su membresía existente.</p>}
  <label>Motivo de la operación *<textarea rows="3" maxlength="500" [ngModel]="reason()" (ngModelChange)="reason.set($event)" required></textarea></label><small>El backend verifica permisos, estados y registra la operación en auditoría. Si falla una validación, no se aplica el lote.</small>
  @if(chosen().length>100){<p class="form-error">Selecciona como máximo 100 registros por operación.</p>}
-}</mat-dialog-content><mat-dialog-actions align="end"><button mat-stroked-button [mat-dialog-close]="null">{{data.mode==='manage'?'Cerrar':'Cancelar'}}</button>@if(data.mode!=='manage'){<button mat-flat-button [class.danger-confirm]="danger()" [disabled]="!valid()" (click)="confirm()">{{data.mode==='edit'?'Guardar':title+' ('+chosen().length+')'}}</button>}</mat-dialog-actions>`,
+}</mat-dialog-content><mat-dialog-actions align="end"><button mat-stroked-button [mat-dialog-close]="null">{{data.review?'Cerrar y actualizar':data.mode==='manage'?'Cerrar':'Cancelar'}}</button>@if(data.mode!=='manage'&&!data.review){<button mat-flat-button [class.danger-confirm]="danger()" [disabled]="!valid()" (click)="confirm()">{{data.mode==='edit'?'Guardar':title+' ('+chosen().length+')'}}</button>}</mat-dialog-actions>`,
   styles: [
-    `:host{display:block}mat-dialog-content{display:grid;gap:14px}h2 app-icon{color:var(--brand-hover);vertical-align:middle}p{margin:0}small{display:block;color:var(--muted);font-size:12px}.counts{display:grid;grid-template-columns:1fr 1fr;gap:10px}.summary-counts{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}.counts>div{background:var(--background);border-radius:8px;padding:12px}.counts strong{font-size:24px}.member-list{max-height:280px;overflow:auto;border:1px solid var(--border);border-radius:10px}.member-item{padding:12px;display:grid;gap:8px;border-bottom:1px solid var(--border)}.member-item:last-child{border-bottom:0}.member-actions{display:flex;gap:8px;flex-wrap:wrap}.choices{display:grid;gap:8px}.choices label,.check{display:flex;align-items:center;gap:8px}.choices input{accent-color:var(--brand)}label{display:grid;gap:6px;font-size:13px;color:var(--muted)}textarea{width:100%;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:8px;padding:10px;font:inherit;resize:vertical}.danger-confirm:not(:disabled){background:#b91c1c;color:white}.danger-link{color:var(--danger)!important}`,
+    `:host{display:block}mat-dialog-content{display:grid;gap:14px}h2 app-icon{color:var(--brand-hover);vertical-align:middle}p{margin:0}small{display:block;color:var(--muted);font-size:12px}.counts{display:grid;grid-template-columns:1fr 1fr;gap:10px}.summary-counts{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}.counts>div{background:var(--background);border-radius:8px;padding:12px}.counts strong{font-size:24px}.member-list{max-height:280px;overflow:auto;border:1px solid var(--border);border-radius:10px}.member-item{padding:12px;display:grid;gap:8px;border-bottom:1px solid var(--border)}.member-item:last-child{border-bottom:0}.member-actions{display:flex;gap:8px;flex-wrap:wrap}.choices{display:grid;gap:8px}.choices label,.check{display:flex;align-items:center;gap:8px}label{display:grid;gap:6px;font-size:13px;color:var(--muted)}textarea{width:100%;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:8px;padding:10px;font:inherit;resize:vertical}.danger-confirm:not(:disabled){background:#b91c1c;color:white}.danger-link{color:var(--danger)!important}`,
   ],
 })
 export class MemberOperationDialogComponent {
@@ -88,9 +93,18 @@ export class MemberOperationDialogComponent {
   readonly first = this.data.rows[0];
   readonly title = titles[this.data.mode];
   readonly description = descriptions[this.data.mode];
-  readonly role = signal(this.first.rol);
-  readonly active = signal(this.first.activa);
-  readonly permissions = signal(this.first.permisos.split(',').filter(Boolean));
+  private readonly restored = this.data.review ?? this.data.initial;
+  readonly role = signal(
+    this.restored?.kind === 'edit' ? this.restored.change.rol : this.first.rol,
+  );
+  readonly active = signal(
+    this.restored?.kind === 'edit' ? this.restored.change.activa : this.first.activa,
+  );
+  readonly permissions = signal(
+    this.restored?.kind === 'edit'
+      ? [...(this.restored.change.permisos ?? [])]
+      : this.first.permisos.split(',').filter(Boolean),
+  );
   readonly roles = [
     { value: 'Operador', label: 'Operador' },
     ...(this.data.global
@@ -102,29 +116,30 @@ export class MemberOperationDialogComponent {
   ];
   readonly key = memberKey;
   readonly membershipsOf = membershipsOf;
-  readonly target = signal('');
-  readonly reason = signal('');
+  readonly target = signal(this.restored?.kind === 'batch' ? this.restored.target : '');
+  readonly reason = signal(this.restored?.kind === 'batch' ? this.restored.reason : '');
   readonly danger = computed(() => ['disable', 'accountDisable'].includes(this.data.mode));
   readonly accountMode = computed(() =>
     ['accountDisable', 'accountEnable'].includes(this.data.mode),
   );
+  private readonly recoveredKeys =
+    this.data.initial?.kind === 'batch' ? new Set(this.data.initial.rows.map(memberKey)) : null;
   readonly chosenKeys = signal(
-    this.data.rows.flatMap((row) => {
-      const candidates = membershipsOf(row).filter((m) => this.eligible(m));
-      return candidates.length === 1 ? [memberKey(candidates[0])] : [];
-    }),
+    this.restored?.kind === 'batch' ? this.restored.rows.map(memberKey) : [],
   );
   readonly chosen = computed(() =>
     this.accountMode()
-      ? this.data.rows.filter((m) => this.accountEligible(m))
+      ? this.data.rows.filter((m) => this.inRecoveryScope(m) && this.accountEligible(m))
       : this.data.rows
           .flatMap(membershipsOf)
           .filter((m) => this.chosenKeys().includes(memberKey(m)) && this.eligible(m)),
   );
   readonly omitted = computed(() =>
     this.accountMode()
-      ? this.data.rows.filter((m) => !this.accountEligible(m)).length
-      : this.data.rows.flatMap(membershipsOf).filter((m) => this.sameMemberState(m)).length,
+      ? this.data.rows.filter((m) => this.inRecoveryScope(m) && !this.accountEligible(m)).length
+      : this.data.rows
+          .flatMap(membershipsOf)
+          .filter((m) => this.inRecoveryScope(m) && this.sameMemberState(m)).length,
   );
   readonly completeMemberships = computed(
     () => this.data.global && this.data.rows.every((r) => !!r.membresias?.length),
@@ -168,7 +183,12 @@ export class MemberOperationDialogComponent {
       this.permissions.set([]);
     }
   }
+  inRecoveryScope(m: ManagedMember): boolean {
+    return this.recoveredKeys === null || this.recoveredKeys.has(memberKey(m));
+  }
   eligible(m: ManagedMember): boolean {
+    if (!this.inRecoveryScope(m)) return false;
+    if (this.recoveredKeys && !m.membresiaVersion) return false;
     if (!this.data.global && m.rol !== 'Operador') return false;
     if (m.organizacionActiva === false) return false;
     return this.data.mode === 'assign'
@@ -187,6 +207,7 @@ export class MemberOperationDialogComponent {
     );
   }
   accountEligible(m: ManagedMember): boolean {
+    if (!this.inRecoveryScope(m) || (this.recoveredKeys && !m.version)) return false;
     return this.data.mode === 'accountDisable'
       ? m.usuarioActivo || m.suspendidoPorOrganizacion === true
       : !m.usuarioActivo;
@@ -206,6 +227,7 @@ export class MemberOperationDialogComponent {
     this.dialog.close({ kind: 'open', mode, member });
   }
   valid(): boolean {
+    if (this.data.review) return false;
     if (this.data.mode === 'edit') return this.roles.some((r) => r.value === this.role());
     return (
       !!this.reason().trim() &&

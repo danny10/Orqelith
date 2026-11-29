@@ -216,12 +216,13 @@ public class CobroServiceTests
         await Assert.ThrowsAsync<NotFoundException>(() => SUT().UpdateAsync(id,
             new UpdateCobroDto
             {
+                RowVersion = new byte[8],
                 Descripcion = "Prueba",
                 FechaVencimiento = new DateOnly(2027, 1, 31)
             },
             _usuario));
         _cobros.Verify(x => x.TryUpdatePendienteAsync(It.IsAny<Guid>(), It.IsAny<Guid>(),
-            It.IsAny<string>(), It.IsAny<DateOnly>(), It.IsAny<DateTimeOffset>()), Times.Never);
+            It.IsAny<byte[]>(), It.IsAny<string>(), It.IsAny<DateOnly>(), It.IsAny<DateTimeOffset>()), Times.Never);
     }
 
     [Fact]
@@ -232,11 +233,13 @@ public class CobroServiceTests
         {
             Id = id,
             UsuarioId = _usuario,
-            Estado = EstadoCobro.Parcial
+            Estado = EstadoCobro.Parcial,
+            RowVersion = new byte[8]
         });
         await Assert.ThrowsAsync<ConflictException>(() => SUT().UpdateAsync(id,
             new UpdateCobroDto
             {
+                RowVersion = new byte[8],
                 Descripcion = "Cambio",
                 FechaVencimiento = new DateOnly(2027, 1, 31)
             }, _usuario));

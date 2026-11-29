@@ -10,6 +10,7 @@ using OrqelithClientes.Modules.Empresas.Entities;
 using OrqelithClientes.Modules.Empresas.Mapper;
 using OrqelithClientes.Modules.Empresas.Repository;
 using OrqelithCommon.Exceptions;
+using OrqelithCommon.Contracts;
 using OrqelithCommon.Security;
 
 namespace OrqelithClientes.Modules.Empresas.Services;
@@ -115,6 +116,9 @@ public sealed class EmpresaService : IEmpresaService
         var detalle = esAdministrador
             ? await _repository.GetDetalleAsync(id, propietarioUsuarioId, true)
             : await _repository.GetDetalleAsync(id, propietarioUsuarioId);
+        ConcurrencyVersion.RequireMatch(dto.RowVersion, persona.RowVersion);
+        ConcurrencyVersion.RequireOptionalMatch(dto.EmpresaRowVersion, detalle?.RowVersion);
+        var crearDetalle = detalle is null;
         if (detalle is null)
         {
             // Compatibilidad con registros jurídicos que existían antes de agregar la tabla Empresa.
@@ -138,7 +142,18 @@ public sealed class EmpresaService : IEmpresaService
         detalle.MatriculaMercantil = dto.MatriculaMercantil?.Trim();
         detalle.DigitoVerificacion = dto.DigitoVerificacion?.Trim();
         detalle.FechaActualizacionUtc = DateTimeOffset.UtcNow;
-        await _repository.SaveChangesAsync();
+        try
+        {
+            await _repository.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new ConflictException(ConcurrencyVersion.ConflictMessage);
+        }
+        catch (DbUpdateException ex) when (crearDetalle && EsDuplicado(ex))
+        {
+            throw new ConflictException(ConcurrencyVersion.ConflictMessage);
+        }
         return EmpresaMapper.ToResponse(persona, detalle);
     }
 

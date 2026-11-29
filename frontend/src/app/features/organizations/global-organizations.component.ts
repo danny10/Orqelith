@@ -1,3 +1,5 @@
+import { RowSelectionDirective } from '../../shared/directives/row-selection.directive';
+import { HttpErrorResponse } from '@angular/common/http';
 import { foregroundRefreshEvents } from '../../shared/ui/foreground-refresh';
 import { SortHeaderComponent } from '../../shared/ui/sort-header.component';
 import { CatalogSelectComponent } from '../../shared/ui/catalog-select.component';
@@ -30,6 +32,9 @@ import { MatMenuModule } from '@angular/material/menu';
 import { DatePipe } from '@angular/common';
 import {
   EMPTY,
+  Observable,
+  of,
+  throwError,
   Subject,
   switchMap,
   catchError,
@@ -43,16 +48,24 @@ import { OrganizationManagementApi } from '../../core/api/organization-managemen
 import {
   AdminOrganization,
   OrganizationFilter,
+  OrganizationBatchResult,
   OrganizationPage,
   OrganizationSelection,
 } from '../../core/api/organization-management.contracts';
 import { problemMessage } from '../../core/api/problem-message';
+import { isWriteConflict, WriteConflict } from '../../shared/ui/write-conflict';
+import {
+  OperationResultData,
+  OperationResultDialogComponent,
+} from '../../shared/ui/operation-result-dialog.component';
 import { ContextNavigationService } from '../../core/auth/context-navigation.service';
 import { SessionStore } from '../../core/auth/session.store';
 @Component({
+  providers: [WriteConflict],
   selector: 'app-global-organizations',
   standalone: true,
   imports: [
+    RowSelectionDirective,
     CatalogSelectComponent,
     SortHeaderComponent,
     FormsModule,
@@ -70,6 +83,7 @@ import { SessionStore } from '../../core/auth/session.store';
   styleUrl: './global-organizations.component.css',
 })
 export class GlobalOrganizationsComponent {
+  readonly writeConflict = inject(WriteConflict);
   readonly stateOptions = [
     { value: 'true', label: 'Activas' },
     { value: 'false', label: 'Inactivas' },
@@ -107,14 +121,15 @@ export class GlobalOrganizationsComponent {
   readonly pending = signal(false);
   readonly error = signal('');
   readonly selected = signal<AdminOrganization[]>([]);
-  readonly canDisable = computed(
-    () => this.selected().length > 0 && this.selected().every((o) => o.activa),
-  );
-  readonly canEnable = computed(
-    () => this.selected().length > 0 && this.selected().every((o) => !o.activa),
-  );
+  readonly disableCount = computed(() => this.selected().filter((o) => o.activa).length);
+  readonly enableCount = computed(() => this.selected().filter((o) => !o.activa).length);
+  readonly canDisable = computed(() => this.disableCount() > 0);
+  readonly canEnable = computed(() => this.enableCount() > 0);
   readonly searchChanges = new Subject<string>();
   readonly confirming = signal(false);
+  readonly operationBusy = computed(
+    () => this.pending() || this.confirming() || this.writeConflict.presenting(),
+  );
   pageSize = readPageSize('organizations');
   search = '';
   state = '';
@@ -150,16 +165,14 @@ export class GlobalOrganizationsComponent {
         }
       });
     this.searchChanges.pipe(debounceTime(350), takeUntilDestroyed(this.destroy)).subscribe(() => {
-      if (!this.confirming() && !this.pending() && this.search.trim() !== this.criteria.busqueda)
-        this.apply();
+      if (!this.operationBusy() && this.search.trim() !== this.criteria.busqueda) this.apply();
     });
     this.apply();
     foregroundRefreshEvents()
       .pipe(takeUntilDestroyed(this.destroy))
       .subscribe(() => {
         if (
-          !this.pending() &&
-          !this.confirming() &&
+          !this.operationBusy() &&
           !this.loading() &&
           !this.selected().length &&
           document.visibilityState === 'visible'
@@ -168,11 +181,12 @@ export class GlobalOrganizationsComponent {
       });
   }
   load(): void {
+    if (this.operationBusy()) return;
     this.selected.set([]);
     this.requests.next(false);
   }
   apply(): void {
-    if (this.pending() || this.confirming()) return;
+    if (this.operationBusy()) return;
     this.criteria = {
       busqueda: this.search.trim(),
       activa: this.state === '' ? undefined : this.state === 'true',
@@ -187,25 +201,25 @@ export class GlobalOrganizationsComponent {
     this.load();
   }
   reset(): void {
-    if (this.pending() || this.confirming()) return;
+    if (this.operationBusy()) return;
     this.search = this.state = this.city = this.country = this.currency = this.kind = '';
     this.sort = 'nombre';
     this.direction = 'asc';
     this.apply();
   }
   sortBy(field: string): void {
-    if (this.pending() || this.confirming()) return;
+    if (this.operationBusy()) return;
     this.direction = this.sort === field && this.direction === 'asc' ? 'desc' : 'asc';
     this.sort = field;
     this.apply();
   }
   page(p: number): void {
-    if (this.pending() || this.confirming()) return;
+    if (this.operationBusy()) return;
     this.pageNumber = p;
     this.load();
   }
   enter(org: AdminOrganization): void {
-    if (this.pending() || this.confirming() || !org.activa) return;
+    if (this.operationBusy() || !org.activa) return;
     if (this.session.organizationId() === org.id) {
       void this.router.navigateByUrl('/dashboard');
       return;
@@ -233,7 +247,7 @@ export class GlobalOrganizationsComponent {
     ].filter(Boolean).length;
   }
   resize(size: number): void {
-    if (!validPageSize(size)) return;
+    if (this.operationBusy() || !validPageSize(size)) return;
     this.pageSize = size;
     writePageSize('organizations', size);
     this.page(1);
@@ -246,91 +260,211 @@ export class GlobalOrganizationsComponent {
     return rows.length > 0 && rows.every((o) => this.checked(o));
   }
   toggle(org: AdminOrganization): void {
-    if (this.pending() || this.confirming() || this.loading()) return;
+    if (this.operationBusy() || this.loading()) return;
     this.selected.update((old) =>
       this.checked(org) ? old.filter((x) => x.id !== org.id) : [...old, org],
     );
   }
   toggleAll(): void {
-    if (this.pending() || this.confirming() || this.loading()) return;
+    if (this.operationBusy() || this.loading()) return;
     this.selected.set(this.allSelected() ? [] : [...(this.data()?.registros ?? [])]);
   }
   beginState(org: AdminOrganization): void {
     this.beginBatch(!org.activa, [org]);
   }
   beginBatch(activa: boolean, rows: AdminOrganization[] = this.selected()): void {
-    if (
-      this.pending() ||
-      this.confirming() ||
-      this.loading() ||
-      !rows.length ||
-      rows.some((o) => o.activa === activa)
-    )
-      return;
+    if (this.operationBusy() || this.loading() || !this.isGlobal()) return;
+    // Freeze the explicit, eligible targets. A mixed selection must never invert a state.
+    const targets = rows.filter((row) => row.activa !== activa);
+    if (!targets.length) return;
+    const key = this.writeConflict.contextKey();
+    if (key === null) return;
     this.confirming.set(true);
     this.error.set('');
-    const seleccion: OrganizationSelection[] = rows.map((o) => ({
-      id: o.id,
-      rowVersion: o.rowVersion,
-    }));
-    this.api
-      .stateImpact(seleccion, activa)
+    this.executeBatch(targets, activa, key, '')
       .pipe(
-        switchMap((impact) => {
-          const data: ConfirmReasonData = {
-            title: `${activa ? 'Reactivar' : 'Desactivar'} ${rows.length === 1 ? 'organización' : rows.length + ' organizaciones'}`,
-            description: activa
-              ? 'Se restablecerán únicamente los accesos suspendidos por organización. Los bloqueos individuales se conservan.'
-              : 'Se bloqueará el acceso empresarial. Las cuentas con otras organizaciones activas conservarán sus accesos autorizados.',
-            confirmLabel: activa ? 'Confirmar reactivación' : 'Confirmar desactivación',
-            items: rows.map((o) => o.nombre),
-            facts: [
-              { label: 'Usuarios afectados', value: impact.usuariosAfectados },
-              { label: 'Cuentas que conservan acceso', value: impact.cuentasConAcceso },
-              {
-                label: activa ? 'Cuentas a reactivar' : 'Cuentas a desactivar',
-                value: activa ? impact.cuentasReactivadas : impact.cuentasDesactivadas,
-              },
-            ],
-            danger: !activa,
-          };
-          return this.dialog
-            .open<ConfirmReasonComponent, ConfirmReasonData, string | null>(
-              ConfirmReasonComponent,
-              { data, width: '550px', maxWidth: '95vw', panelClass: 'orq-confirm-dialog' },
-            )
-            .afterClosed()
-            .pipe(
-              take(1),
-              filter((reason): reason is string => typeof reason === 'string' && !!reason.trim()),
-              map((reason) => reason.trim()),
-            );
-        }),
-        switchMap((reason) => {
-          this.pending.set(true);
-          return this.api.batchState(seleccion, activa, reason);
-        }),
         takeUntilDestroyed(this.destroy),
         finalize(() => {
           this.confirming.set(false);
           this.pending.set(false);
+          this.selected.set([]);
+          if (!this.destroy.destroyed && this.isCurrent(key) && !this.writeConflict.presenting()) {
+            this.requests.next(true);
+          }
         }),
       )
       .subscribe({
         next: (result) => {
+          if (!this.isCurrent(key)) return;
+          if (result === null) {
+            this.inform(
+              'Operación ya realizada',
+              'Las organizaciones seleccionadas ya tienen el estado solicitado. No hay cambios pendientes.',
+              true,
+            );
+            return;
+          }
           this.notifications.success(
             activa
               ? 'Organizaciones reactivadas correctamente'
               : 'Organizaciones desactivadas correctamente',
             `${result.impacto.organizaciones} organización(es). ${result.impacto.cuentasDesactivadas} cuenta(s) desactivada(s), ${result.impacto.cuentasReactivadas} reactivada(s).`,
           );
-          this.pending.set(false);
-          this.confirming.set(false);
-          this.load();
         },
-        error: (err) => {
-          this.notifications.error('No se pudo completar la operación', problemMessage(err));
+        error: (err: unknown) => {
+          if (this.isCurrent(key)) this.inform('No se puede continuar', problemMessage(err), false);
         },
       });
+  }
+
+  private isGlobal(): boolean {
+    return this.session.roles().includes('AdministradorGlobal');
+  }
+
+  private isCurrent(key: string): boolean {
+    return this.isGlobal() && this.writeConflict.isCurrent(key);
+  }
+
+  private inform(title: string, message: string, success: boolean): void {
+    this.writeConflict.inform(title, message, success, () => this.requests.next(true));
+  }
+
+  /** Each write requires a fresh impact and an explicit confirmation. A 409 never replays it. */
+  private executeBatch(
+    rows: AdminOrganization[],
+    activa: boolean,
+    key: string,
+    initialReason: string,
+    recoverPreview = true,
+  ): Observable<OrganizationBatchResult | null> {
+    const selection: OrganizationSelection[] = rows.map((row) => ({
+      id: row.id,
+      rowVersion: row.rowVersion,
+    }));
+    let confirmedReason = initialReason;
+    let writing = false;
+    return this.api.stateImpact(selection, activa).pipe(
+      switchMap((impact) => {
+        if (!this.isCurrent(key)) return EMPTY;
+        const data: ConfirmReasonData = {
+          title: `${activa ? 'Reactivar' : 'Desactivar'} ${rows.length === 1 ? 'organización' : rows.length + ' organizaciones'}`,
+          description: activa
+            ? 'Se restablecerán únicamente los accesos suspendidos por organización. Los bloqueos individuales se conservan.'
+            : 'Se bloqueará el acceso empresarial. Las cuentas con otras organizaciones activas conservarán sus accesos autorizados.',
+          confirmLabel: activa ? 'Confirmar reactivación' : 'Confirmar desactivación',
+          items: rows.map((row) => row.nombre),
+          facts: [
+            { label: 'Usuarios afectados', value: impact.usuariosAfectados },
+            { label: 'Cuentas que conservan acceso', value: impact.cuentasConAcceso },
+            {
+              label: activa ? 'Cuentas a reactivar' : 'Cuentas a desactivar',
+              value: activa ? impact.cuentasReactivadas : impact.cuentasDesactivadas,
+            },
+          ],
+          danger: !activa,
+          initialReason,
+        };
+        return this.dialog
+          .open<ConfirmReasonComponent, ConfirmReasonData, string | null>(ConfirmReasonComponent, {
+            data,
+            width: '550px',
+            maxWidth: '95vw',
+            panelClass: 'orq-confirm-dialog',
+          })
+          .afterClosed()
+          .pipe(
+            take(1),
+            filter((reason): reason is string => typeof reason === 'string' && !!reason.trim()),
+            map((reason) => reason.trim()),
+          );
+      }),
+      switchMap((reason) => {
+        if (!this.isCurrent(key)) return EMPTY;
+        confirmedReason = reason;
+        writing = true;
+        this.pending.set(true);
+        return this.api.batchState(selection, activa, reason);
+      }),
+      catchError((err: unknown) => {
+        this.pending.set(false);
+        if (!this.isCurrent(key)) return EMPTY;
+        if (!isWriteConflict(err)) {
+          return throwError(() => err);
+        }
+        // Preview can reject business rules as well as stale versions. Re-read only
+        // the frozen IDs, regardless of page/filter; unchanged versions are not a merge.
+        return this.readSelection(
+          selection.map((row) => row.id),
+          key,
+        ).pipe(
+          switchMap((page) => {
+            if (!this.isCurrent(key)) return EMPTY;
+            const current = new Map(page.registros.map((row) => [row.id, row]));
+            const complete =
+              page.pagina === 1 &&
+              page.totalRegistros === rows.length &&
+              page.registros.length === rows.length &&
+              rows.every((row) => !!current.get(row.id)?.rowVersion);
+            if (!complete) {
+              this.inform(
+                'No se puede continuar',
+                'No se recuperó la selección completa. No se realizará ningún cambio adicional.',
+                false,
+              );
+              return EMPTY;
+            }
+            const versions = new Map(rows.map((row) => [row.id, row.rowVersion]));
+            const remaining = rows
+              .map((row) => current.get(row.id))
+              .filter((row): row is AdminOrganization => !!row && row.activa !== activa);
+            if (!remaining.length) return of(null);
+            const changed =
+              remaining.length !== rows.length ||
+              remaining.some((row) => versions.get(row.id) !== row.rowVersion);
+            if (!changed || (!writing && !recoverPreview)) return throwError(() => err);
+            // At most one automatic preview recovery per attempt. Any new write
+            // follows a new confirmation; no new target can enter the operation.
+            return this.executeBatch(remaining, activa, key, confirmedReason, false);
+          }),
+        );
+      }),
+    );
+  }
+
+  private readSelection(ids: string[], key: string): Observable<OrganizationPage> {
+    return this.api.stateSelection(ids).pipe(
+      catchError((err: unknown) => {
+        if (!this.isCurrent(key)) return EMPTY;
+        if (
+          !(err instanceof HttpErrorResponse) ||
+          (err.status !== 0 && err.status !== 429 && err.status < 500)
+        ) {
+          return throwError(() => err);
+        }
+        // The reason and target IDs stay in the enclosing operation. Retry only the read.
+        const data: OperationResultData = {
+          success: false,
+          conflict: true,
+          title: 'No se pudo consultar el estado actual',
+          description: problemMessage(err),
+          reviewAvailable: true,
+          cancelLabel: 'Descartar operación',
+          reviewLabel: 'Volver a consultar',
+          reviewHint: 'Se conservan la selección y el motivo. No se repetirá ninguna escritura.',
+        };
+        return this.dialog
+          .open<OperationResultDialogComponent, OperationResultData, boolean | 'review'>(
+            OperationResultDialogComponent,
+            { data, width: '580px', maxWidth: '95vw', panelClass: 'orq-confirm-dialog' },
+          )
+          .afterClosed()
+          .pipe(
+            take(1),
+            switchMap((result) =>
+              result === 'review' && this.isCurrent(key) ? this.readSelection(ids, key) : EMPTY,
+            ),
+          );
+      }),
+    );
   }
 }

@@ -52,6 +52,8 @@ Unless explicitly marked **Public**, routes require `Authorization: Bearer <ACCE
 
 ## DTO and validation notes
 
+- **Commercial concurrency (E1-P1):** Persons, Companies and Charges response DTOs include `rowVersion` (8-byte Base64). All three PUTs require the read version; Company additionally requires `empresaRowVersion`, explicitly `null` only when the detail does not exist. Missing/invalid: 400; conflict: 409 ProblemDetails, without automatic retry. The write contract breaks older consumers that omit versions. See [commercial concurrency](CONCURRENCY-COMMERCIAL.md).
+
 - `RegisterDto`: `nombreCompleto`, `email`, `password` (Identity password policy: min 12; upper/lower/digit/symbol).
 - `CreatePersonaDto`: `tipoPersona` (1 natural; 2 legal), `tipoDocumento`, `numeroDocumento`, `email`, and natural `nombres` + `apellidos` **or** legal `razonSocial`; other contact fields optional.
 - `CrearEmpresaDto`: `tipoDocumento` (default `NIT`), `numeroDocumento`, `razonSocial`, `email`; optional details: `nombreComercial`, `representanteLegal`, `actividadEconomicaCiiu`, `matriculaMercantil`, `digitoVerificacion`.
