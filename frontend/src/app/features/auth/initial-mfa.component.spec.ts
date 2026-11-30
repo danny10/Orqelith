@@ -11,8 +11,8 @@ import { InitialMfaComponent } from './initial-mfa.component';
 function setup() {
   const auth = {
     session: { isNearExpiry: vi.fn(() => false) },
-    setupMfa: vi.fn((_password: string) => of({ secret: 'TESTSECRET' })),
-    changeMfa: vi.fn((_enabled: boolean, _code: string) => of(void 0)),
+    setupMfa: vi.fn<AuthService['setupMfa']>(() => of({ secret: 'TESTSECRET' })),
+    changeMfa: vi.fn<AuthService['changeMfa']>(() => of(void 0)),
     logout: vi.fn(() => of(void 0)),
   };
   const router = { navigateByUrl: vi.fn() };
@@ -48,9 +48,8 @@ describe('InitialMfaComponent', () => {
     const { component, auth, router } = setup();
     component.passwordForm.controls.password.setValue('SyntheticPassword!1');
     component.setup();
-    auth.changeMfa.mockReturnValueOnce(
-      throwError(() => new HttpErrorResponse({ status: 401, error: { detail: 'Código inválido.' } })),
-    );
+    const error = new HttpErrorResponse({ status: 401, error: { detail: 'Código inválido.' } });
+    auth.changeMfa.mockReturnValueOnce(throwError(() => error));
     component.codeForm.controls.code.setValue('123456');
     component.enable();
     expect(component.error()).toBe('Código inválido.');
@@ -87,6 +86,16 @@ describe('InitialMfaComponent', () => {
     fixture.destroy();
     expect(component.secret()).toBe('');
     expect(component.passwordForm.controls.password.value).toBe('');
+  });
+
+  it('renews a near-expiry session before requesting the MFA key', () => {
+    const { component, auth, refresh } = setup();
+    auth.session.isNearExpiry.mockReturnValue(true);
+    component.passwordForm.controls.password.setValue('SyntheticPassword!1');
+    component.setup();
+    expect(refresh.renew).toHaveBeenCalledTimes(1);
+    expect(auth.setupMfa).toHaveBeenCalledTimes(1);
+    expect(component.secret()).toBe('TESTSECRET');
   });
 
   it('permits logout without activating MFA', () => {

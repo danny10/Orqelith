@@ -4,7 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
-import { finalize, of, switchMap } from 'rxjs';
+import { Observable, finalize, map, of, switchMap } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { RefreshService } from '../../core/auth/refresh.service';
 import { problemMessage } from '../../core/api/problem-message';
@@ -76,8 +76,10 @@ export class InitialMfaComponent {
     this.destroy.onDestroy(() => this.clear());
   }
 
-  private preflight() {
-    return this.auth.session.isNearExpiry() ? this.refresh.renew() : of(null);
+  private preflight(): Observable<void> {
+    return this.auth.session.isNearExpiry()
+      ? this.refresh.renew().pipe(map(() => void 0))
+      : of(void 0);
   }
 
   private clear(): void {
