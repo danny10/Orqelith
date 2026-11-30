@@ -38,6 +38,35 @@ Assert-True (-not (Test-TramavirelBootstrapPasswordMatch $valid ($valid + ' ')))
 $valid = $null
 $services = @(Get-TramavirelServices)
 Assert-True ($services.Count -eq 3) 'Three services'
+# Exercise the build sequence with a scoped mock, never compiling or starting an API.
+& {
+    $calls = New-Object 'System.Collections.Generic.List[string]'
+    $oldExitCode = $global:LASTEXITCODE
+    $failOn = ''
+    function dotnet {
+        $calls.Add(($args -join '|'))
+        if ($failOn -and $args[1] -like "*$failOn.csproj") { $global:LASTEXITCODE = 1 }
+        else { $global:LASTEXITCODE = 0 }
+    }
+    try {
+        Build-TramavirelServices -Root $root -Services $services -Configuration Release -NoRestore
+        Assert-True ($calls.Count -eq 3) 'All three builds completed sequentially'
+        for ($i = 0; $i -lt $services.Count; $i++) {
+            $expectedPath = Join-Path $root "$($services[$i].Project)\$($services[$i].Project).csproj"
+            Assert-True ($calls[$i] -ceq "build|$expectedPath|--configuration|Release|-m:1|--no-restore") "Build order and arguments: $($services[$i].Project)"
+        }
+        $calls.Clear()
+        Build-TramavirelServices -Root $root -Services $services -Configuration Debug
+        Assert-True ($calls.Count -eq 3 -and $calls[0] -like '*|--configuration|Debug|-m:1') 'Existing installation uses Debug with restore'
+        $calls.Clear()
+        $failOn = 'OrqelithClientes'
+        Assert-Throws { Build-TramavirelServices -Root $root -Services $services -Configuration Release -NoRestore } 'Build failure aborts startup sequence'
+        Assert-True ($calls.Count -eq 2) 'No subsequent build after failure'
+    } finally { $global:LASTEXITCODE = $oldExitCode }
+}
+$startupSource = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'INICIAR_LOCAL.ps1') -Raw
+Assert-True ($startupSource.IndexOf('Build-TramavirelServices -Root') -lt $startupSource.IndexOf('Start-TramavirelTerminal $command')) 'Builds precede terminal launches (source check)'
+Assert-True (([regex]::Matches($startupSource, 'dotnet run --project [^\r\n]+? --no-build')).Count -eq 2) 'Both launch paths disable builds (source check)'
 Assert-True ((($services | ForEach-Object { $_.Database }) -join ',') -ceq 'TramavirelAuthDb,TramavirelClientesDb,TramavirelCobrosDb') 'New database names'
 foreach ($service in $services) {
     $builder = [System.Data.SqlClient.SqlConnectionStringBuilder]::new((New-TramavirelConnection 'localhost\SQLEXPRESS' $service.Database))

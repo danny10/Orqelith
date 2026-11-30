@@ -291,7 +291,7 @@ After creating the Global Administrator, open a new Windows PowerShell window fr
 }
 ```
 
-Four terminals titled TRAMAVIREL open (Auth, Clientes, Cobros, Angular). Leave them open. Wait for each API's listening message and Angular's local URL. Stop if any fails. The launcher checks occupied ports and does not terminate unrelated processes. No JWT is printed or provided to Angular.
+The launcher builds all three APIs sequentially before opening terminals. If a build fails, applications do not start. After successful builds, four terminals titled TRAMAVIREL open (Auth, Clientes, Cobros, Angular). Leave them open. Wait for each API's listening message and Angular's local URL. Stop if any fails. The launcher checks occupied ports and does not terminate unrelated processes. No JWT is printed or provided to Angular.
 
 | Service | Development URL |
 |---|---|
@@ -366,6 +366,7 @@ Open `http://localhost:4200`. Do not rerun commands 1 and 2, reinstall dependenc
 | Port occupied | Stop only your own TRAMAVIREL process or ask for identification help. |
 | JWT/MFA invalid | Preserve Windows account/private files; do not disable MFA. Explicit JWT rotation uses `ROTAR_JWT_LOCAL_SEGURO.ps1`, stopped APIs and confirmation; old tokens are invalidated and login may be needed. |
 | 401/403/404/409/429 | Review authentication, permission, scope, conflict or throttling. Identity locks after five failed attempts for 15 minutes. |
+| `CS2012` / locked DLL | Stop only TRAMAVIREL terminals with Ctrl+C. The launcher builds APIs sequentially and starts them without rebuilding. If the error persists, identify which process holds the file; do not disable antivirus or delete databases. |
 | Build/migration fails | Stop, record first redacted error. Do not create new migrations or delete databases. |
 
 Local HTTP, Windows Authentication with creation rights, trusted development SQL certificate and DPAPI are exclusive to this development setup. Application authentication, policies, endpoints and contracts are unchanged.

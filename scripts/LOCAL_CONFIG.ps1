@@ -7,6 +7,19 @@ function Get-TramavirelServices {
         @{ Project='OrqelithCobros'; Database='TramavirelCobrosDb'; Context='CobrosDbContext'; Env='COBROS_DB_CONNECTION_STRING'; Port=5103; Count=9 }
     )
 }
+# Compile all applications before starting any process that may load shared assemblies.
+function Build-TramavirelServices([string]$Root, [object[]]$Services, [string]$Configuration, [switch]$NoRestore) {
+    foreach ($service in $Services) {
+        $projectPath = Join-Path $Root "$($service.Project)\$($service.Project).csproj"
+        $buildArguments = @('build', $projectPath, '--configuration', $Configuration, '-m:1')
+        if ($NoRestore) { $buildArguments += '--no-restore' }
+        Write-Host "Compilando $($service.Project) ($Configuration)..." -ForegroundColor Cyan
+        & dotnet @buildArguments
+        if ($LASTEXITCODE -ne 0) {
+            throw "No se pudo compilar $($service.Project). No se iniciaron las aplicaciones. Revisa el primer error de compilacion."
+        }
+    }
+}
 function New-TramavirelConnection([string]$Server, [string]$Database) {
     if ($Server -notmatch '^(localhost|127\.0\.0\.1|\.|\(local\))(\\[A-Za-z0-9_-]+)?$') {
         throw 'Use a local SQL Server instance, e.g. localhost\SQLEXPRESS.'

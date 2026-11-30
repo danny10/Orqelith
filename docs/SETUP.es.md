@@ -291,7 +291,7 @@ Después de crear el Administrador Global, abre una nueva ventana de Windows Pow
 }
 ```
 
-Abre cuatro terminales tituladas TRAMAVIREL (Auth, Clientes, Cobros y Angular). Déjalas abiertas. Espera a que las APIs indiquen `Now listening on` y Angular indique su dirección local. Si alguna falla, no continúes. El lanzador comprueba los puertos y no mata procesos de otras aplicaciones. No imprime JWT ni transmite su clave a Angular.
+El lanzador compila las tres APIs en secuencia antes de abrir las terminales. Si una compilación falla, no inicia las aplicaciones. Cuando finalicen las compilaciones, abre cuatro terminales tituladas TRAMAVIREL (Auth, Clientes, Cobros y Angular). Déjalas abiertas. Espera a que las APIs indiquen `Now listening on` y Angular indique su dirección local. Si alguna falla, no continúes. El lanzador comprueba los puertos y no mata procesos de otras aplicaciones. No imprime JWT ni transmite su clave a Angular.
 
 | Servicio | Dirección de desarrollo |
 |---|---|
@@ -366,6 +366,7 @@ Abre `http://localhost:4200`. No repitas el comando 1 ni el 2, no reinstales dep
 | Puerto ocupado | Cierra solo tu instancia de TRAMAVIREL o pide ayuda para identificar el proceso. No mates procesos automáticamente. |
 | JWT/MFA inválido | Mantén la misma cuenta Windows y archivos privados; no sustituyas la clave ni desactives MFA. La rotación explícita de JWT usa `ROTAR_JWT_LOCAL_SEGURO.ps1` con APIs detenidas y confirmación; invalida JWT anteriores y puede requerir nuevo login. |
 | 401/403/404/409/429 | Revisa autenticación, permisos, alcance, conflicto o límite temporal. Identity bloquea tras 5 intentos por 15 minutos; no repitas login agresivamente. |
+| Error `CS2012` / DLL bloqueada | Detén únicamente las terminales de TRAMAVIREL con Ctrl+C. El lanzador compila las APIs de forma secuencial y las inicia sin recompilar. Si persiste, revisa qué proceso mantiene el archivo abierto; no desactives el antivirus ni borres bases de datos. |
 | Error compilación/migración | Detén el flujo y conserva el primer error sin datos sensibles. No generes migraciones ni elimines bases para resolverlo. |
 
 HTTP, Windows Authentication con permisos de creación, certificado SQL de desarrollo y DPAPI son decisiones exclusivas de la prueba local. No se modificaron autenticación, políticas, endpoints ni contratos del producto.

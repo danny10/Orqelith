@@ -20,6 +20,9 @@ if ($fresh) {
     foreach ($service in $services) { Get-TramavirelLocalConnection $root $service | Out-Null }
     Get-TramavirelLocalKey $root | Out-Null
 } else { Write-Warning 'Existing installation: retaining its configured database/JWT sources. Confirm that they belong to this copy.' }
+$configuration = if ($fresh) { 'Release' } else { 'Debug' }
+Build-TramavirelServices -Root $root -Services $services -Configuration $configuration -NoRestore:$fresh
+Write-Host 'Compilacion de las tres APIs completada. Iniciando aplicaciones...' -ForegroundColor Green
 $escapedRoot = $root.Replace("'","''")
 $helper = (Join-Path $PSScriptRoot 'LOCAL_CONFIG.ps1').Replace("'","''")
 function Start-TramavirelTerminal([string]$Command) {
@@ -29,8 +32,9 @@ function Start-TramavirelTerminal([string]$Command) {
 foreach ($service in $services) {
     $command = "`$ErrorActionPreference='Stop'; `$Host.UI.RawUI.WindowTitle='TRAMAVIREL - $($service.Project)'; Set-Location -LiteralPath '$escapedRoot'; "
     if ($fresh) {
-        $command += ". '$helper'; `$service=Get-TramavirelServices | Where-Object { `$_.Project -eq '$($service.Project)' }; Set-TramavirelLocalEnvironment '$escapedRoot' `$service; try { dotnet run --project $($service.Project) --configuration Release --no-restore --no-launch-profile -- --urls http://localhost:$($service.Port) } finally { Remove-Item Env:Jwt__Key,Env:$($service.Env),Env:ASPNETCORE_ENVIRONMENT,Env:DOTNET_ENVIRONMENT -ErrorAction SilentlyContinue }"
-    } else { $command += "dotnet run --project $($service.Project) --launch-profile http" }
+        $command += ". '$helper'; `$service=Get-TramavirelServices | Where-Object { `$_.Project -eq '$($service.Project)' }; Set-TramavirelLocalEnvironment '$escapedRoot' `$service; try { dotnet run --project $($service.Project) --configuration Release --no-build --no-restore --no-launch-profile -- --urls http://localhost:$($service.Port) } finally { Remove-Item Env:Jwt__Key,Env:$($service.Env),Env:ASPNETCORE_ENVIRONMENT,Env:DOTNET_ENVIRONMENT -ErrorAction SilentlyContinue }"
+    } else { $command += "dotnet run --project $($service.Project) --configuration Debug --no-build --no-restore --launch-profile http" }
+    $command += '; if ($LASTEXITCODE -ne 0) { throw "No se pudo iniciar la API. Revisa el error anterior." }'
     Start-TramavirelTerminal $command
 }
 Start-TramavirelTerminal "`$ErrorActionPreference='Stop'; `$Host.UI.RawUI.WindowTitle='TRAMAVIREL - Angular'; Set-Location -LiteralPath '$escapedRoot\frontend'; npm.cmd start -- --host localhost --port 4200"
