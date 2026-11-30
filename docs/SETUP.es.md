@@ -44,21 +44,43 @@ SQL Server almacena los datos. SSMS es una herramienta gráfica independiente. A
 
 2. **SQL Server Installation Center:** Pulsa el primer enlace: New SQL Server standalone installation or add features to an existing installation. No elijas Reporting Services, Management Tools, Data Tools ni Upgrade.
 
+   ![SQL Server Installation Center](assets/install/01-centro-instalacion.jpg)
+
+   *Centro de instalación: selecciona el primer enlace.*
+
 3. **License Terms / Install Rules:** Acepta los términos si estás de acuerdo. Avanza con Next por Global Rules, Microsoft Update, Product Updates, Install Setup Files e Install Rules. Resuelve errores bloqueantes. No habilites acceso remoto ni abras puertos de firewall para esta instalación local.
 
 4. **Azure Extension for SQL Server:** Desmarca la casilla Azure Extension for SQL Server. No rellenes Azure Service Principal, Subscription ID, Resource Group, Region o Tenant ID. Pulsa Next.
 
+   ![Azure Extension for SQL Server](assets/install/02-extension-azure.jpg)
+
+   *Extensión de Azure: la fotografía muestra la casilla antes de desmarcarla.*
+
 5. **Feature Selection:** Marca únicamente Database Engine Services. Desmarca SQL Server Replication, Machine Learning Services and Language Extensions, Full-Text and Semantic Extractions for Search, PolyBase Query Service for External Data y LocalDB. Conserva los directorios. Pulsa Next.
+
+   ![Feature Selection](assets/install/03-caracteristicas.jpg)
+
+   *Características: la fotografía muestra la selección inicial; deja únicamente Database Engine Services.*
 
 6. **Instance Configuration:** Selecciona Named instance. Escribe SQLEXPRESS; Instance ID debe mostrar SQLEXPRESS. No cambies el directorio. Si Installed instances ya contiene esa instancia, detente y usa un equipo aislado. Pulsa Next.
 
+   ![Instance Configuration](assets/install/04-instancia.jpg)
+
+   *Instancia con nombre SQLEXPRESS.*
+
 7. **Server Configuration:** En Service Accounts deja SQL Server Database Engine = Automatic y SQL Server Browser = Disabled. No cambies cuentas ni contraseñas. Deja desmarcada Grant Perform Volume Maintenance Tasks privilege y conserva Collation predeterminada. Pulsa Next.
+
+   ![Server Configuration](assets/install/05-servicios.jpg)
+
+   *Servicios: Database Engine en Automatic y SQL Server Browser en Disabled.*
 
 8. **Database Engine Configuration:** Selecciona Windows authentication mode (no Mixed Mode). La contraseña de sa queda deshabilitada. Comprueba que tu usuario aparece en Specify SQL Server administrators; si falta, pulsa Add Current User. Conserva Data Directories, TempDB, Memory, User Instances y FILESTREAM predeterminados. Pulsa Next.
 
-9. **Installation Progress / Complete:** Si aparece Ready to Install, revisa Express 2022, SQLEXPRESS y Database Engine Services, y pulsa Install. Verifica Complete / Succeeded. Si el asistente se cierra y vuelve al centro, comprueba el servicio indicado abajo. Reinicia si lo solicita.
+   ![Database Engine Configuration](assets/install/06-autenticacion.jpg)
 
-![Referencia ilustrada de las opciones](assets/install/sql-ssms-choices.svg)
+   *Autenticación de Windows; se ha ocultado el nombre del usuario.*
+
+9. **Installation Progress / Complete:** Si aparece Ready to Install, revisa Express 2022, SQLEXPRESS y Database Engine Services, y pulsa Install. Verifica Complete / Succeeded. Si el asistente se cierra y vuelve al centro, comprueba el servicio indicado abajo. Reinicia si lo solicita.
 
 Abre Windows PowerShell desde Inicio y ejecuta desde cualquier carpeta:
 
@@ -72,6 +94,10 @@ Debe aparecer `Running` y `SQL Server (SQLEXPRESS)`. Si aparece `Stopped`, inici
 
 1. Abre el enlace de SSMS y pulsa **Descargar el instalador de SQL Server Management Studio 22**. Ejecuta `vs_SSMS.exe` (versión de referencia 22.12.1).
 2. Se abrirá **Visual Studio Installer**; no instala Visual Studio IDE. En Cargas de trabajo desmarca todas las opciones, incluida **Híbrido y migración** si está seleccionada. Asistencia de IA, Inteligencia empresarial, Herramientas de código y DevOps de base de datos deben quedar desmarcadas.
+
+   ![SSMS 22 — Workloads](assets/install/07-ssms-cargas.jpg)
+
+   *SSMS: desmarca Híbrido y migración, que aparece seleccionado en la fotografía.*
 3. Conserva Componentes principales de SSMS, incluidos automáticamente. No añadas componentes individuales. Mantén la ubicación predeterminada.
 4. Elige Instalar durante la descarga y pulsa **Instalar** abajo a la derecha. Abre SSMS desde Inicio cuando termine. Reinicia si se solicita.
 

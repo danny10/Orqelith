@@ -44,21 +44,43 @@ SQL Server stores data. SSMS is a separate graphical tool. Open the download lin
 
 2. **SQL Server Installation Center:** Choose the first link: New SQL Server standalone installation or add features to an existing installation. Do not select Reporting Services, Management Tools, Data Tools or Upgrade.
 
+   ![SQL Server Installation Center](assets/install/01-centro-instalacion.jpg)
+
+   *Installation Center: select the first link.*
+
 3. **License Terms / Install Rules:** Accept the terms if you agree. Advance through Global Rules, Microsoft Update, Product Updates, Install Setup Files and Install Rules with Next. Resolve blocking errors; do not enable remote access or open firewall ports.
 
 4. **Azure Extension for SQL Server:** Uncheck Azure Extension for SQL Server. Leave Azure Service Principal, Subscription ID, Resource Group, Region and Tenant ID empty. Click Next.
 
+   ![Azure Extension for SQL Server](assets/install/02-extension-azure.jpg)
+
+   *Azure extension: the photo shows the checkbox before clearing it.*
+
 5. **Feature Selection:** Select only Database Engine Services. Uncheck SQL Server Replication, Machine Learning Services and Language Extensions, Full-Text and Semantic Extractions for Search, PolyBase Query Service for External Data and LocalDB. Keep default directories. Click Next.
+
+   ![Feature Selection](assets/install/03-caracteristicas.jpg)
+
+   *Features: the photo shows the initial selection; keep only Database Engine Services.*
 
 6. **Instance Configuration:** Select Named instance and enter SQLEXPRESS; Instance ID should be SQLEXPRESS. Keep the default directory. If Installed instances already includes that instance, stop and use an isolated computer. Click Next.
 
+   ![Instance Configuration](assets/install/04-instancia.jpg)
+
+   *Named instance SQLEXPRESS.*
+
 7. **Server Configuration:** In Service Accounts keep SQL Server Database Engine = Automatic and SQL Server Browser = Disabled. Do not change accounts or passwords. Leave Grant Perform Volume Maintenance Tasks privilege unchecked and keep default Collation. Click Next.
+
+   ![Server Configuration](assets/install/05-servicios.jpg)
+
+   *Services: Database Engine Automatic and SQL Server Browser Disabled.*
 
 8. **Database Engine Configuration:** Select Windows authentication mode, not Mixed Mode. The sa password fields remain disabled. Verify your Windows account appears under Specify SQL Server administrators; if missing, choose Add Current User. Keep Data Directories, TempDB, Memory, User Instances and FILESTREAM defaults. Click Next.
 
-9. **Installation Progress / Complete:** If Ready to Install appears, verify Express 2022, SQLEXPRESS and Database Engine Services, then choose Install. Check Complete / Succeeded. If setup closes and returns to the installation center, check the service below. Restart if requested.
+   ![Database Engine Configuration](assets/install/06-autenticacion.jpg)
 
-![Illustrated selection reference](assets/install/sql-ssms-choices.svg)
+   *Windows authentication; the account name is hidden.*
+
+9. **Installation Progress / Complete:** If Ready to Install appears, verify Express 2022, SQLEXPRESS and Database Engine Services, then choose Install. Check Complete / Succeeded. If setup closes and returns to the installation center, check the service below. Restart if requested.
 
 Open Windows PowerShell from Start and run from any directory:
 
@@ -72,6 +94,10 @@ Expected: `Running` and `SQL Server (SQLEXPRESS)`. If stopped, start that servic
 
 1. Open the SSMS link and choose Download SQL Server Management Studio 22 installer. Run `vs_SSMS.exe` (reference version 22.12.1).
 2. **Visual Studio Installer** opens; it does not install the Visual Studio IDE. Under Workloads uncheck all options, including **Hybrid and migration** if selected. AI assistance, Business intelligence, Code tools and Database DevOps remain unchecked.
+
+   ![SSMS 22 — Workloads](assets/install/07-ssms-cargas.jpg)
+
+   *SSMS: clear Hybrid and migration, which is selected in the photo.*
 3. Keep the automatically included SSMS core components and default location. Do not add individual components.
 4. Choose Install while downloading and click **Install** at bottom right. Open SSMS from Start when finished. Restart if prompted.
 
