@@ -1,4 +1,10 @@
-> **Estado vigente E1-R9 / E6 (29/11/2026):** 12/12 bloques y 40/40 solicitudes P01–P03 aprobados; 551/551 pruebas automatizadas no SQL. Consulte [acta y pendientes](VALIDACION-E1-R9.es.md). Formato C# y Gitleaks del código limpio E5 aprobados; original actualizado, 34/34 migraciones y arranque local confirmado. Las cifras anteriores son históricas. CI remoto, historial Git, CodeQL, pruebas SQL aisladas, instalación limpia y producción pendientes.
+# y Gitleaks del código limpio E5 aprobados; original actualizado, 34/34 migraciones y arranque local confirmado. Las cifras anteriores son históricas. CI remoto, historial Git, CodeQL, pruebas SQL aisladas, instalación limpia y producción pendientes.
+
+## Resultados por ejecución
+
+En el commit `a92d7e3` (PR #25), Backend CI, Frontend CI y Security finalizaron correctamente: restore, formato, Release, xUnit sin SQL, build Angular, Vitest, ESLint, auditorías NuGet/npm y Gitleaks. En esa ejecución, SQL integration y CodeQL se omitieron. Los resultados anteriores se conservan como evidencia histórica, sin sumar ejecuciones repetidas.
+
+La validación local del 29/11/2026 registró 551/551 pruebas automatizadas no SQL y 40/40 solicitudes de regresión P01–P03 (12/12 bloques). Las 40 corresponden a clientes, cobros y aislamiento de esa campaña específica, no al total de la colección. Consulta el [acta](VALIDACION-E1-R9.es.md) y la [aceptación anterior](ACCEPTANCE-2026-11-25.es.md).
 
 > **Corte técnico 27/11/2026:** Fase 3 integrada en `main` (`e136197`, PR #10 y #11). Seis correcciones de endurecimiento validadas localmente y publicadas en la rama `fase4/endurecimiento-preproduccion` hasta `62e08ff`; integración final pendiente al redactar este registro. [Cierre técnico de Fase 4](ENDURECIMIENTO-FASE4.es.md). Las cifras anteriores son históricas.
 

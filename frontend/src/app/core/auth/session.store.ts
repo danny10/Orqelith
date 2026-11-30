@@ -29,6 +29,10 @@ export class SessionStore {
   readonly personalAccount = computed(() => this.current()?.cuentaPersonal === true);
   readonly email = computed(() => this.current()?.email ?? '');
   readonly roles = computed(() => this.current()?.roles ?? []);
+  // Navigation only; the API validates the signed token and MFA freshness.
+  readonly globalMfaRequired = computed(
+    () => this.roles().includes('AdministradorGlobal') && !this.hasSessionMfa(this.accessToken),
+  );
   readonly contextId = computed(() => this.current()?.contextId ?? null);
   readonly contextChanging = signal(false);
   readonly organizationId = signal<string | null>(null);
@@ -203,6 +207,23 @@ export class SessionStore {
   }
 
   private readSessionId(token: string | null): string | null {
+    const claims = this.readClaims(token);
+    return typeof claims?.['sid'] === 'string' ? claims['sid'] : null;
+  }
+
+  private hasSessionMfa(token: string | null): boolean {
+    const claims = this.readClaims(token);
+    const timestamp = claims?.['mfa_ts'];
+    return (
+      claims?.['amr'] === 'mfa' &&
+      (typeof timestamp === 'string' || typeof timestamp === 'number') &&
+      /^[0-9]+$/.test(String(timestamp)) &&
+      Number.isSafeInteger(Number(timestamp)) &&
+      Number(timestamp) > 0
+    );
+  }
+
+  private readClaims(token: string | null): Record<string, unknown> | null {
     if (!token) return null;
     try {
       const payload = token.split('.')[1];
@@ -211,13 +232,8 @@ export class SessionStore {
       const decoded: unknown = JSON.parse(
         atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, '=')),
       );
-      if (
-        typeof decoded === 'object' &&
-        decoded !== null &&
-        'sid' in decoded &&
-        typeof decoded.sid === 'string'
-      )
-        return decoded.sid;
+      if (typeof decoded === 'object' && decoded !== null && !Array.isArray(decoded))
+        return decoded as Record<string, unknown>;
     } catch {
       /* Unrecognized JWT format */
     }

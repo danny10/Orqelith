@@ -7,6 +7,7 @@ import { finalize } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthService } from '../../../core/auth/auth.service';
+import { postLoginPath } from '../../../core/auth/access-navigation';
 import { problemMessage } from '../../../core/api/problem-message';
 @Component({
   selector: 'app-login',
@@ -71,16 +72,7 @@ export class LoginComponent {
       .subscribe({
         next: () => {
           this.form.reset();
-          void this.router.navigateByUrl(
-            this.auth.session.passwordChangeRequired()
-              ? '/auth/cambiar-contrasena-inicial'
-              : this.auth.session.personalAccount()
-                ? '/mi-espacio'
-                : this.auth.session.organizationId() &&
-                    !this.auth.session.roles().includes('AdministradorGlobal')
-                  ? '/dashboard'
-                  : '/organizaciones',
-          );
+          void this.router.navigateByUrl(postLoginPath(this.auth.session));
         },
         error: (err: unknown) => {
           const message = this.loginError(err);

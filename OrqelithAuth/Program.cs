@@ -26,7 +26,12 @@ using OrqelithCommon.Operations;
 using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.Host.UseSerilog((context, configuration) => configuration.ReadFrom.Configuration(context.Configuration).WriteTo.Console());
+builder.Host.UseSerilog((context, configuration) =>
+{
+    configuration.ReadFrom.Configuration(context.Configuration).WriteTo.Console();
+    if (args.Contains("--bootstrap-global", StringComparer.OrdinalIgnoreCase))
+        configuration.MinimumLevel.Override("Microsoft.EntityFrameworkCore.Database.Command", Serilog.Events.LogEventLevel.Warning);
+});
 
 var connection = Environment.GetEnvironmentVariable("AUTH_DB_CONNECTION_STRING")
     ?? builder.Configuration.GetConnectionString("DefaultConnection");
@@ -241,8 +246,29 @@ if (args.Contains("--bootstrap-global", StringComparer.OrdinalIgnoreCase))
     };
     var created = await um.CreateAsync(admin, password);
     if (!created.Succeeded)
+    {
+        var passwordErrors = created.Errors.Select(e => e.Code switch
+        {
+            "PasswordTooShort" => "Debe tener al menos 12 caracteres.",
+            "PasswordRequiresDigit" => "Debe incluir al menos un numero.",
+            "PasswordRequiresLower" => "Debe incluir al menos una minuscula.",
+            "PasswordRequiresUpper" => "Debe incluir al menos una mayuscula.",
+            "PasswordRequiresNonAlphanumeric" => "Debe incluir un caracter no alfanumerico.",
+            "PasswordRequiresUniqueChars" => "Debe incluir al menos cuatro caracteres diferentes.",
+            _ => null
+        }).ToArray();
+        if (passwordErrors.Length > 0 && passwordErrors.All(message => message is not null))
+        {
+            Console.WriteLine("No se pudo crear el Administrador Global: la contrasena no cumple la politica de seguridad.");
+            foreach (var message in passwordErrors)
+                Console.WriteLine($" - {message}");
+            Environment.ExitCode = 2;
+            return;
+        }
+
         throw new InvalidOperationException("No se pudo crear el administrador global. Identity: " +
             string.Join(" | ", created.Errors.Select(e => $"{e.Code}: {e.Description}")));
+    }
     var assigned = await um.AddToRoleAsync(admin, OrqelithCommon.Constants.Roles.AdministradorGlobal);
     if (!assigned.Succeeded)
         throw new InvalidOperationException("No se pudo asignar el rol global. Identity: " +

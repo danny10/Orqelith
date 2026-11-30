@@ -1,4 +1,10 @@
-> **Current E1-R9 / E6 status (2026-11-29):** 12/12 blocks and 40/40 P01–P03 requests passed; 551/551 non-SQL automated tests. See [record and pending items](VALIDACION-E1-R9.md). C# formatting and clean E5 source Gitleaks scan passed; original installation updated, 34/34 migrations and local startup confirmed. Earlier figures are historical. Hosted CI, Git history scan, CodeQL, isolated SQL tests, clean install and production remain pending.
+# formatting and clean E5 source Gitleaks scan passed; original installation updated, 34/34 migrations and local startup confirmed. Earlier figures are historical. Hosted CI, Git history scan, CodeQL, isolated SQL tests, clean install and production remain pending.
+
+## Execution results
+
+For commit `a92d7e3` (PR #25), Backend CI, Frontend CI and Security succeeded: restore, formatting, Release build, non-SQL xUnit, Angular build, Vitest, ESLint, NuGet/npm audits and Gitleaks. SQL integration and CodeQL were skipped in that run. Prior results remain historical records; repeated runs are not added together.
+
+The local 2026-11-29 validation recorded 551/551 non-SQL automated tests and 40/40 targeted P01–P03 regression requests (12/12 blocks). The 40 requests relate to customer, charge and isolation regression in that specific campaign, not the total collection. See the [record](VALIDACION-E1-R9.md) and [prior acceptance](ACCEPTANCE-2026-11-25.md).
 
 > **Engineering cutoff 2026-11-27:** Phase 3 merged into `main` (`e136197`, PRs #10 and #11). Six hardening fixes locally validated and published on `fase4/endurecimiento-preproduccion` through `62e08ff`; final merge pending at the time of this record. [Phase 4 hardening record](ENDURECIMIENTO-FASE4.md). Earlier counts are historical.
 

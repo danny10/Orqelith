@@ -1,235 +1,393 @@
-> **Referencia vigente (29/11/2026):** [Identidad, compatibilidad y evidencia de la versión base](IDENTITY.es.md). La base `c2a1702` (PR #23) tiene compilación Release local confirmada y CI previo aprobado (329 pruebas backend sin SQL y 33 SQL); el cambio de marca aún requiere validación. Los cortes anteriores se conservan como evidencia histórica.
+# TRAMAVIREL — instalación desde cero en Windows
 
-> **Corte histórico E1-R9 / E6 (29/11/2026):** 12/12 bloques y 40/40 solicitudes P01–P03 aprobados; 551/551 pruebas automatizadas no SQL. Consulte [acta y pendientes](VALIDACION-E1-R9.es.md). Formato C# y Gitleaks del código limpio E5 aprobados; original actualizado, 34/34 migraciones y arranque local confirmado. Las cifras anteriores son históricas. CI remoto, historial Git, CodeQL, pruebas SQL aisladas, instalación limpia y producción pendientes.
+[English](SETUP.md) · [Inicio](../README.es.md) · [Índice](INDEX.es.md)
 
-# Tramavirel — instalación local desde cero (Windows)
+Esta guía instala TRAMAVIREL en Windows x64 con una instancia SQL nueva. Para actualizar una instalación existente, consulta [respaldo y recuperación](BACKUP-RECOVERY.es.md).
 
-[English](SETUP.md) · [Índice](INDEX.es.md)
+## 0. Antes de comenzar
 
-**Base revisada: `400adab`, PR #10.** Ruta manual de Windows para una instancia local nueva y aislada. Inspección estática; instalación limpia aún no ejecutada. No se necesita SMTP ni Mailpit.
+Esta guía es para instalar la aplicación en un PC de pruebas nuevo, sin conocimientos de programación. Necesitas conexión a Internet, permisos para instalar los programas, una cuenta Windows propia y un teléfono para el segundo factor. El repositorio es privado: necesitas autorización para acceder por GitHub o una descarga ZIP del repositorio autorizado.
 
+Elige **Windows PowerShell** (abre Inicio, escribe `Windows PowerShell`, pulsa Enter). No es el símbolo del sistema (CMD). Salvo los instaladores de programas que soliciten permisos, utiliza tu cuenta normal; no ejecutes la aplicación como administrador de Windows. No cambies la política de ejecución global, variables de usuario/sistema, firewall ni configuraciones de otros proyectos. Cada bloque de PowerShell se puede copiar entero y pegar en la terminal; pulsa Enter y espera a que regrese el cursor. Si aparece un error, detente.
 
-> La identidad comercial es Tramavirel. Las rutas, nombres de solución, bases y configuración técnica que incluyen `Orqelith` son intencionales. No los renombres ni ejecutes migraciones por el cambio de marca. El enlace GitHub permanece con su nombre anterior hasta que el titular renombre el repositorio.
+## 1. Instalar los programas
 
-## 1. Requisitos y descarga
+Las versiones son las de referencia. El instalador requiere Node.js 26.13.1 y acepta SDK 10.0.x. Usa versiones estables compatibles de Postman y Authenticator.
 
-Instala Git, el SDK .NET 10 (no solo el runtime), SQL Server 2022 Developer o Express, Node.js 26.13.1 (versión de referencia del proyecto) y Postman. SSMS facilita la inspección de SQL Server, pero no es requisito para ejecutar las API. Angular CLI 22.3.0, Angular Material 22.3.0 y Vitest 4.1.12 proceden del lockfile del frontend; no hace falta instalar Angular CLI globalmente. No se requiere Docker, WSL ni Visual Studio para esta ruta. Instala el motor SQL con Database Engine Services y SSMS desde los sitios oficiales; usa el SDK x64 de .NET 10, Git for Windows, Node.js y Postman de sus distribuidores oficiales. No instalar paquetes Angular globales para sustituir los del lockfile. En SSMS elige Database Engine, Server name e Integrated/Windows Authentication. En SQL Server Configuration Manager comprueba que el servicio de la instancia esté Running. La guía no presupone una unidad de disco o nombre de usuario particular.
+| Programa | Versión / requisito | Descarga oficial |
+|---|---|---|
+| Git | 2.56.1 x64, solo necesario si descargas por GitHub | [Git for Windows](https://git-scm.com/install/windows) |
+| .NET SDK | 10.0.404 x64; SDK 10 LTS, no solo Runtime | [.NET 10](https://dotnet.microsoft.com/es-es/download/dotnet/10.0) |
+| SQL Server | 2022 Express, motor de base de datos | [SQL Server 2022 Express](https://www.microsoft.com/es-mx/download/details.aspx?id=108838) |
+| SSMS | 22, recomendado para verificar las bases | [SQL Server Management Studio](https://learn.microsoft.com/es-es/ssms/install/install) |
+| Node.js | 26.13.1 x64; incluye npm 11.20.0 | [Node.js 26.13.1](https://nodejs.org/es/download/archive/v26.13.1) |
+| Postman Desktop | Estable x64, para pruebas de API | [Postman](https://www.postman.com/downloads/) |
+| Microsoft Authenticator | Estable en Android/iOS, o equivalente TOTP | [Microsoft Authenticator](https://support.microsoft.com/es-es/authenticator/download-microsoft-authenticator) |
 
-En PowerShell, elige una carpeta nueva de trabajo, sin reemplazar una instalación existente:
+Visual Studio y Visual Studio Code son editores de código opcionales; **no los necesitas**. El SDK es el conjunto de herramientas para compilar y ejecutar el backend. Angular CLI, Angular Material 22.3.0, TypeScript y Vitest 4.1.12 se restauran con `npm ci` desde el lockfile. ASP.NET Core/EF Core 10.0.15 y dotnet-ef 10.0.15 están definidos por el proyecto. No instales Angular CLI o EF globalmente. No se necesita Docker, WSL, SMTP ni Mailpit.
+
+### 1.1 Git (opcional para ZIP)
+
+En la página de Git selecciona **Git for Windows/x64 Setup**, no Portable ni ARM64. Abre el `.exe` descargado, acepta los términos y conserva las opciones predeterminadas; si aparece la opción de PATH, selecciona Git from the command line and also from 3rd-party software. Finaliza. No hace falta configurar un nombre de autor de Git para clonar y probar.
+
+![Página real de Git, referencia del 29/11/2026](assets/install/git-windows.png)
+
+### 1.2 .NET SDK
+
+Abre el enlace de .NET, busca la columna **Compilación de aplicaciones: SDK**, SDK 10.0.404; fila Windows, columna **Instaladores**, `x64`. No descargues exclusivamente ASP.NET Core Runtime ni archivos binarios comprimidos. Ejecuta el instalador, pulsa Install y Close cuando finalice. Si ya tienes SDK 10 con un parche más reciente compatible, no desinstales otro SDK: verifica `dotnet --version` desde la raíz.
+
+### 1.3 SQL Server 2022 Express (obligatorio)
+
+SQL Server almacena los datos. SSMS es una herramienta gráfica independiente. Abre el enlace de SQL Server 2022 Express de la tabla, elige Español o English, descarga y ejecuta el instalador.
+
+1. **Custom:** Ejecuta SQL2022-SSEI-Expr.exe y selecciona Personalizada (Custom). Si solicita idioma de instalación en inglés (English), selecciónalo; solo cambia el idioma del asistente. Confirma la carpeta de descarga de medios y pulsa Install. Cuando aparezca SQL Server Installation Center, selecciona Installation a la izquierda.
+
+2. **SQL Server Installation Center:** Pulsa el primer enlace: New SQL Server standalone installation or add features to an existing installation. No elijas Reporting Services, Management Tools, Data Tools ni Upgrade.
+
+   ![SQL Server Installation Center](assets/install/01-centro-instalacion.jpg)
+
+   *Centro de instalación: selecciona el primer enlace.*
+
+3. **License Terms / Install Rules:** Acepta los términos si estás de acuerdo. Avanza con Next por Global Rules, Microsoft Update, Product Updates, Install Setup Files e Install Rules. Resuelve errores bloqueantes. No habilites acceso remoto ni abras puertos de firewall para esta instalación local.
+
+4. **Azure Extension for SQL Server:** Desmarca la casilla Azure Extension for SQL Server. No rellenes Azure Service Principal, Subscription ID, Resource Group, Region o Tenant ID. Pulsa Next.
+
+   ![Azure Extension for SQL Server](assets/install/02-extension-azure.jpg)
+
+   *Extensión de Azure: la fotografía muestra la casilla antes de desmarcarla.*
+
+5. **Feature Selection:** Marca únicamente Database Engine Services. Desmarca SQL Server Replication, Machine Learning Services and Language Extensions, Full-Text and Semantic Extractions for Search, PolyBase Query Service for External Data y LocalDB. Conserva los directorios. Pulsa Next.
+
+   ![Feature Selection](assets/install/03-caracteristicas.jpg)
+
+   *Características: la fotografía muestra la selección inicial; deja únicamente Database Engine Services.*
+
+6. **Instance Configuration:** Selecciona Named instance. Escribe SQLEXPRESS; Instance ID debe mostrar SQLEXPRESS. No cambies el directorio. Si Installed instances ya contiene esa instancia, detente y usa un equipo aislado. Pulsa Next.
+
+   ![Instance Configuration](assets/install/04-instancia.jpg)
+
+   *Instancia con nombre SQLEXPRESS.*
+
+7. **Server Configuration:** En Service Accounts deja SQL Server Database Engine = Automatic y SQL Server Browser = Disabled. No cambies cuentas ni contraseñas. Deja desmarcada Grant Perform Volume Maintenance Tasks privilege y conserva Collation predeterminada. Pulsa Next.
+
+   ![Server Configuration](assets/install/05-servicios.jpg)
+
+   *Servicios: Database Engine en Automatic y SQL Server Browser en Disabled.*
+
+8. **Database Engine Configuration:** Selecciona Windows authentication mode (no Mixed Mode). La contraseña de sa queda deshabilitada. Comprueba que tu usuario aparece en Specify SQL Server administrators; si falta, pulsa Add Current User. Conserva Data Directories, TempDB, Memory, User Instances y FILESTREAM predeterminados. Pulsa Next.
+
+   ![Database Engine Configuration](assets/install/06-autenticacion.jpg)
+
+   *Autenticación de Windows; se ha ocultado el nombre del usuario.*
+
+9. **Installation Progress / Complete:** Si aparece Ready to Install, revisa Express 2022, SQLEXPRESS y Database Engine Services, y pulsa Install. Verifica Complete / Succeeded. Si el asistente se cierra y vuelve al centro, comprueba el servicio indicado abajo. Reinicia si lo solicita.
+
+Abre Windows PowerShell desde Inicio y ejecuta desde cualquier carpeta:
 
 ```powershell
-Set-Location $HOME
-git clone https://github.com/danny10/Orqelith.git
-Set-Location .\Orqelith
-git --no-pager log -1 --oneline
+Get-Service -Name 'MSSQL$SQLEXPRESS'
+```
+
+Debe aparecer `Running` y `SQL Server (SQLEXPRESS)`. Si aparece `Stopped`, inicia ese servicio desde Inicio → Servicios. Si no existe, revisa la instalación y el nombre de instancia. No crees bases manualmente. [Referencia oficial de Microsoft](https://learn.microsoft.com/es-es/sql/database-engine/install-windows/install-sql-server-from-the-installation-wizard-setup?view=sql-server-ver16).
+
+### 1.4 SSMS 22 (recomendado)
+
+1. Abre el enlace de SSMS y pulsa **Descargar el instalador de SQL Server Management Studio 22**. Ejecuta `vs_SSMS.exe` (versión de referencia 22.12.1).
+2. Se abrirá **Visual Studio Installer**; no instala Visual Studio IDE. En Cargas de trabajo desmarca todas las opciones, incluida **Híbrido y migración** si está seleccionada. Asistencia de IA, Inteligencia empresarial, Herramientas de código y DevOps de base de datos deben quedar desmarcadas.
+
+   ![SSMS 22 — Workloads](assets/install/07-ssms-cargas.jpg)
+
+   *SSMS: desmarca Híbrido y migración, que aparece seleccionado en la fotografía.*
+3. Conserva Componentes principales de SSMS, incluidos automáticamente. No añadas componentes individuales. Mantén la ubicación predeterminada.
+4. Elige Instalar durante la descarga y pulsa **Instalar** abajo a la derecha. Abre SSMS desde Inicio cuando termine. Reinicia si se solicita.
+
+Abre SQL Server Management Studio desde Inicio. Si no se abre la ventana de conexión, elige Explorador de objetos → Conectar → Motor de base de datos. Introduce:
+
+| Campo | Valor |
+|---|---|
+| Tipo (si aparece) | Motor de base de datos / Database Engine |
+| Servidor | `localhost\SQLEXPRESS` |
+| Autenticación | Windows Authentication |
+| Base | Predeterminada (`master`) |
+| Cifrado | Obligatorio / Mandatory |
+| Confiar en el certificado del servidor | Marcar solo para esta conexión de desarrollo local con certificado autofirmado, si es necesario |
+
+![Captura oficial de la ventana de conexión de SSMS (referencia visual, Microsoft Learn)](https://learn.microsoft.com/es-es/ssms/quickstarts/media/ssms-connect-query-sql-server/ssms-21-modern-connection-dialog-preview.png)
+
+La captura usa SSMS 21; los campos descritos también están documentados para la interfaz moderna, y su apariencia puede variar. [Tutorial oficial con más capturas](https://learn.microsoft.com/es-es/ssms/quickstarts/ssms-connect-query-sql-server#conexión-a-una-instancia-de-sql-server).
+
+Pulsa Conectar. En SSMS, selecciona Nueva consulta; en el selector de base de datos de la barra superior elige `master` en `localhost\SQLEXPRESS`. Copia este código y pulsa F5 (no lo ejecutes en PowerShell):
+
+```sql
+SELECT @@SERVERNAME AS ServerName,
+       SERVERPROPERTY('ProductVersion') AS ProductVersion,
+       SERVERPROPERTY('Edition') AS Edition;
+SELECT name FROM sys.databases
+WHERE name IN (N'TramavirelAuthDb', N'TramavirelClientesDb', N'TramavirelCobrosDb',
+               N'OrqelithAuthDb', N'OrqelithClientesDb', N'OrqelithCobrosDb');
+```
+
+La versión de SQL Server 2022 empieza por `16.`; la edición debe ser Express. La segunda consulta debe devolver **cero filas**, incluidas las denominaciones históricas. Si devuelve alguna, detente: no borres bases. El instalador creará las tres automáticamente. Una instancia predeterminada de SQL Server 2022 Developer también sirve para desarrollo; utiliza `localhost` en lugar de `localhost\SQLEXPRESS` y cambia el parámetro del comando 1, pero la ruta principal de esta guía es Express.
+
+### 1.5 Node.js y npm
+
+En la página del archivo de Node.js, desplázate hasta **Installer Packages**, selecciona `node-v26.13.1-x64.msi` (no el ZIP de Binary Downloads). Ejecuta el MSI, acepta la licencia y conserva Node.js runtime, npm package manager y Add to PATH. No marques instalación automática de herramientas adicionales (Python, Chocolatey, Build Tools) para módulos nativos. Pulsa Install y Finish.
+
+### 1.6 Postman y autenticador
+
+En Postman busca **The Postman app → Windows x64**, no Postman CLI ni plugins. Ejecuta el instalador de escritorio. No exportes colecciones/entornos con contraseñas ni sincronices secretos. En el teléfono abre el enlace de Microsoft Authenticator y elige Android o iOS; instala desde su tienda oficial. No agregues una cuenta TOTP hasta el paso 6. Puedes usar otro autenticador compatible con TOTP.
+
+### 1.7 Verificar programas
+
+Cierra las terminales viejas y abre una nueva ventana de Windows PowerShell para que cargue el PATH actualizado. Desde cualquier carpeta:
+
+```powershell
 dotnet --version
 node --version
 npm.cmd --version
-git --version
 ```
 
-Si el repositorio requiere autenticación, autoriza tu cuenta GitHub mediante el mecanismo habitual de Git. No escribas tokens en la URL. Los comandos siguientes parten de la carpeta que contiene `Orqelith.sln`.
+Resultados de referencia: `10.0.404` (SDK 10.0.x), `v26.13.1`, `11.20.0`. Si utilizas Git, ejecuta además `git --version` (referencia `git version 2.56.1.windows.1`; el sufijo puede variar). Si no se reconoce un comando, verifica la instalación y abre una terminal nueva. No instales otra versión automáticamente ni modifiques PATH global a mano.
 
-## 2. SQL Server y variables de conexión
+## 2. Obtener TRAMAVIREL desde GitHub
 
-Usa una instancia local dedicada y vacía para la instalación nueva. En el instalador de SQL Server elige Database Engine Services, autenticación de Windows y agrega tu cuenta como administradora de esa instancia de desarrollo. No uses una cuenta administrativa para las API en producción. En SSMS conéctate a `localhost` (instancia predeterminada) o `localhost\SQLEXPRESS` (si ese es el nombre instalado). Verifica que el servicio SQL Server está iniciado.
+Abre esta guía en GitHub desde el computador donde instalarás la aplicación. Inicia sesión con una cuenta autorizada. No necesitas archivos de otro equipo.
 
-| Variable | Base de datos |
-|---|---|
-| `AUTH_DB_CONNECTION_STRING` | `OrqelithAuthDb` |
-| `CLIENTES_DB_CONNECTION_STRING` | `OrqelithClientesDb` |
-| `COBROS_DB_CONNECTION_STRING` | `OrqelithCobrosDb` |
+### 2.1 Descargar con Git (recomendado)
 
-No crees manualmente tablas ni cambies datos de otras aplicaciones. Para verificar que esta ruta es realmente una instalación nueva, ejecuta en SSMS conectado a la instancia elegida:
-
-```sql
-SELECT name FROM sys.databases
-WHERE name IN (N'OrqelithAuthDb', N'OrqelithClientesDb', N'OrqelithCobrosDb');
-```
-
-Debe devolver cero filas. Si alguna existe, detente: usa el procedimiento de actualización o una instancia aislada nueva. No elimines bases para continuar.
-
-### Crear las variables desde PowerShell
-
-En la terminal raíz, usa el nombre de instancia que acabas de verificar. El ejemplo no contiene contraseña y emplea autenticación de Windows. `TrustServerCertificate=True` se limita a desarrollo local.
-
-```powershell
-$server = 'localhost'
-$env:AUTH_DB_CONNECTION_STRING = "Server=$server;Database=OrqelithAuthDb;Integrated Security=True;Encrypt=True;TrustServerCertificate=True;"
-$env:CLIENTES_DB_CONNECTION_STRING = "Server=$server;Database=OrqelithClientesDb;Integrated Security=True;Encrypt=True;TrustServerCertificate=True;"
-$env:COBROS_DB_CONNECTION_STRING = "Server=$server;Database=OrqelithCobrosDb;Integrated Security=True;Encrypt=True;TrustServerCertificate=True;"
-```
-
-Para Express, sustituye solo `$server` por `'localhost\SQLEXPRESS'` antes de crear las variables. Estas variables son del proceso: las terminales hijas las heredan, una consola independiente no. Para conservarlas entre terminales en esta cuenta Windows, y solo si esta cuenta se dedica a esta instalación local, puedes usar:
-
-```powershell
-foreach ($name in 'AUTH_DB_CONNECTION_STRING','CLIENTES_DB_CONNECTION_STRING','COBROS_DB_CONNECTION_STRING') {
-    [Environment]::SetEnvironmentVariable($name, [Environment]::GetEnvironmentVariable($name, 'Process'), 'User')
-}
-```
-
-Abre una terminal nueva para comprobar la persistencia. Alternativa gráfica: busca **Editar las variables de entorno de tu cuenta** en Windows, pulsa **Nueva** en Variables de usuario, introduce cada nombre y su cadena correspondiente. No crees simultáneamente una variable genérica `ConnectionStrings__DefaultConnection` para los tres servicios: podría hacer que varios servicios apunten a la misma base. No guardes contraseñas SQL o claves JWT en variables persistentes de Windows sin evaluar su exposición; no están cifradas por ese mecanismo.
-
-### Verificación sin imprimir secretos
-
-```powershell
-foreach ($name in 'AUTH_DB_CONNECTION_STRING','CLIENTES_DB_CONNECTION_STRING','COBROS_DB_CONNECTION_STRING') {
-    $value = [Environment]::GetEnvironmentVariable($name, 'Process')
-    if ([string]::IsNullOrWhiteSpace($value)) { throw "Variable no configurada: $name" }
-    $builder = [System.Data.SqlClient.SqlConnectionStringBuilder]::new($value)
-    Write-Host "$name -> $($builder['Data Source']) / $($builder['Initial Catalog'])"
-}
-```
-
-Confirma servidor y base de cada servicio. Para borrar una variable persistente que ya no corresponde, usa `[Environment]::SetEnvironmentVariable('NOMBRE', $null, 'User')` y cierra/abre las terminales afectadas. Para borrar solo la de la sesión actual usa `Remove-Item Env:\NOMBRE`. No elimines configuraciones de otras instalaciones.
-
-## 3. Configuración privada y JWT
-
-En los tres proyectos del commit revisado los tres `Program.cs` priorizan la variable de conexión específica sobre `ConnectionStrings:DefaultConnection`. Las fábricas de EF priorizan la variable específica, luego `ConnectionStrings__DefaultConnection` y finalmente un destino local predeterminado. **Por tanto no confíes únicamente en el archivo JSON para seleccionar el destino de una migración.** Las conexiones deben verificarse antes de ejecutar EF.
-
-Ruta recomendada de esta guía: archivos privados `appsettings.Development.json` por servicio, a partir de `appsettings.Development.example.json`, y variables explícitas para EF. Los archivos privados no deben versionarse. Genera una clave criptográfica distinta para cada instalación y compártela entre las tres API de esa instalación. `Jwt:Issuer=OrqelithAuth`, `Jwt:Audience=OrqelithApis`; clave de al menos 32 bytes UTF-8. El siguiente bloque prepara los archivos sin mostrar la clave y se niega a sobrescribir configuraciones existentes. Desde la raíz y en la terminal que contiene las tres variables anteriores:
+Abre Inicio → Windows PowerShell. Pulsa el icono de copiar del bloque de GitHub (esquina superior derecha), pega con clic derecho o Ctrl+V en PowerShell y pulsa Enter. El comando crea la carpeta TRAMAVIREL en tu usuario de Windows y descarga la rama correspondiente a esta guía.
 
 ```powershell
 & {
     $ErrorActionPreference = 'Stop'
-    $services = @(
-        @{Name='OrqelithAuth'; Variable='AUTH_DB_CONNECTION_STRING'},
-        @{Name='OrqelithClientes'; Variable='CLIENTES_DB_CONNECTION_STRING'},
-        @{Name='OrqelithCobros'; Variable='COBROS_DB_CONNECTION_STRING'}
-    )
-    foreach ($s in $services) {
-        if (Test-Path "$($s.Name)\appsettings.Development.json") { throw "Configuración privada existente: $($s.Name)" }
-        if (-not (Test-Path "$($s.Name)\appsettings.Development.example.json" -PathType Leaf)) { throw "Falta plantilla: $($s.Name)" }
-        if ([string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($s.Variable,'Process'))) { throw "Falta variable: $($s.Variable)" }
+    Set-Location $HOME
+    if (Test-Path -LiteralPath '.\TRAMAVIREL') {
+        throw 'La carpeta TRAMAVIREL ya existe. No sobrescribir.'
     }
-    $bytes = New-Object byte[] 48
-    $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
-    try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
-    $key = [Convert]::ToBase64String($bytes)
-    try {
-        foreach ($s in $services) {
-            $file = "$($s.Name)\appsettings.Development.json"
-            $json = Get-Content "$($s.Name)\appsettings.Development.example.json" -Raw | ConvertFrom-Json
-            $json.ConnectionStrings.DefaultConnection = [Environment]::GetEnvironmentVariable($s.Variable,'Process')
-            $json.Jwt.Key = $key
-            if ($s.Name -eq 'OrqelithAuth') {
-                $json | Add-Member -NotePropertyName Mail -NotePropertyValue ([PSCustomObject]@{SecurityFlowsEnabled=$false}) -Force
-                $mfaDir = Join-Path $env:LOCALAPPDATA ('Orqelith\MfaKeys-' + [Guid]::NewGuid().ToString('N'))
-                $json | Add-Member -NotePropertyName Security -NotePropertyValue ([PSCustomObject]@{MfaKeyDirectory=$mfaDir}) -Force
-            }
-            [IO.File]::WriteAllText((Join-Path (Get-Location).Path $file), ($json | ConvertTo-Json -Depth 20), [Text.UTF8Encoding]::new($false))
-            Write-Host "Configuración privada creada: $($s.Name)"
-        }
-    } finally { $key = $null; [Array]::Clear($bytes,0,$bytes.Length) }
+    git clone --branch fix/instalacion-limpia-tramavirel --single-branch https://github.com/danny10/Orqelith.git TRAMAVIREL
+    if ($LASTEXITCODE -ne 0) { throw 'No se pudo descargar TRAMAVIREL.' }
+    Set-Location -LiteralPath '.\TRAMAVIREL'
+    git --no-pager log -1 --oneline
+    if ($LASTEXITCODE -ne 0) { throw 'No se pudo verificar la version descargada.' }
 }
 ```
 
-No vuelvas a ejecutar este bloque en una instalación configurada: rotar la clave invalida sesiones. Los tres proyectos declaran `UserSecretsId`; consulta la alternativa de User Secrets a continuación. No mezcles fuentes sin comprobar cuál prevalece. El script existente de bootstrap exige el archivo Development de Auth. No copies User Secrets de otra instalación. El archivo `.env.example` corresponde a la opción Docker, no es un requisito de esta instalación. SMTP/Mailpit no son requisitos y sus flujos de entrega de correo no se consideran operativos.
+Si Git solicita autenticación, inicia sesión en el navegador con tu cuenta GitHub autorizada. No escribas tokens en la URL. Al finalizar verás el identificador del commit y su mensaje. El nombre histórico de la URL es técnico.
 
-### User Secrets (alternativa privada de desarrollo)
+### 2.2 Alternativa: ZIP de GitHub
 
-Los tres `.csproj` ya tienen `UserSecretsId`; no ejecutar `dotnet user-secrets init`. ASP.NET Core Development carga `appsettings.json`, `appsettings.Development.json`, User Secrets, variables de entorno y argumentos de configuración en orden de prioridad habitual creciente. Las variables SQL específicas se consultan explícitamente primero en `Program.cs`; las factories de EF no cargan User Secrets. No se recomienda duplicar claves entre mecanismos. El lanzador y bootstrap requieren archivos Development presentes, aunque los valores privados residan en User Secrets.
+En el [repositorio de esta versión](https://github.com/danny10/Orqelith/tree/fix/instalacion-limpia-tramavirel), pulsa **Code → Download ZIP**. Clic derecho sobre el ZIP → Extraer todo. Mueve o renombra la carpeta extraída a `TRAMAVIREL` dentro de tu carpeta de usuario; no sobrescribas una existente. La raíz debe contener `Orqelith.sln`, `scripts`, `frontend` y `docs`.
 
-Para configurar JWT mediante User Secrets en vez de guardar la clave en JSON, desde raíz en una instalación nueva, usar la misma clave aleatoria `$key` en los tres proyectos:
+### 2.3 Verificar la carpeta
+
+Abre Inicio → Windows PowerShell (no necesitas permisos de administrador). Copia y pega el bloque completo:
 
 ```powershell
-# Solo instalacion nueva / fresh installation only; do not run after starting APIs.
-$bytes = New-Object byte[] 48
-$rng = [Security.Cryptography.RandomNumberGenerator]::Create()
-try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
-$key = [Convert]::ToBase64String($bytes)
-try {
-foreach ($project in 'OrqelithAuth','OrqelithClientes','OrqelithCobros') {
-    dotnet user-secrets set 'Jwt:Key' $key --project $project
-    if ($LASTEXITCODE -ne 0) { throw "No se pudo configurar $project" }
+& {
+    $ErrorActionPreference = 'Stop'
+    Set-Location -LiteralPath (Join-Path $HOME 'TRAMAVIREL')
+    Get-Location
+    Test-Path .\Orqelith.sln
+    Test-Path .\scripts\SETUP_WINDOWS.ps1
 }
-} finally { $key = $null; [Array]::Clear($bytes,0,$bytes.Length) }
 ```
 
-Esta alternativa sustituye el valor JWT de los tres servicios; usar solo en instalación nueva, antes de arrancar. Si eliges User Secrets, deja `Jwt.Key` vacío en los tres JSON privados. El bloque genera la clave y la limpia. La CLI puede exponer temporalmente argumentos a procesos locales; no escribir una clave literal en el historial. Los User Secrets no están cifrados: restringir acceso a la cuenta Windows. En la ruta principal no hace falta este bloque. No ejecutar `dotnet user-secrets list` en capturas ni compartir su salida. Antes de iniciar, comprobar que no hay overrides de otra instalación (`Jwt__Key`, `Jwt__Issuer`, `Jwt__Audience`, `ConnectionStrings__DefaultConnection`, variables específicas, User Secrets). No modificar secretos de otra copia que use el mismo `UserSecretsId`.
+La ruta debe terminar en `TRAMAVIREL` dentro de tu carpeta de usuario. Las dos últimas líneas deben devolver `True`. Si aparece un error o `False`, detente y revisa la extracción o descarga de la sección 2. Los bloques siguientes entran automáticamente en esa carpeta, incluso si abres una terminal nueva.
 
-### Autenticación SQL alternativa
+## 3. Comando 1 — instalar y configurar
 
-La ruta probada históricamente usa Windows Auth. Para autenticación SQL (si la instancia admite modo mixto), provisiona un login exclusivo de desarrollo con permisos suficientes para crear/migrar sus bases, y una cuenta de ejecución de privilegio mínimo para producción. Construye cadenas mediante `SqlConnectionStringBuilder` y solicita la contraseña de forma oculta; evita ponerla en comandos, variables persistentes o archivos versionados. No habilitar `sa` ni reutilizar credenciales de otros sistemas. La sintaxis es `Server=...;Database=...;User ID=...;Password=...;Encrypt=True;TrustServerCertificate=True;` solo en local. Esta modalidad no ha sido probada aquí; el script SETUP_WINDOWS solo admite Windows Auth.
-
-## 4. Restaurar, compilar y migrar
-
-Desde la raíz, en la misma terminal con las variables SQL verificadas:
+Abre Windows PowerShell desde Inicio con tu usuario normal. Con SQL Server iniciado y sin variables de otra instalación, copia y pega el bloque completo. Este entra automáticamente en la carpeta `$HOME\TRAMAVIREL` y comprueba que existen la solución y el script antes de ejecutarlo:
 
 ```powershell
-dotnet restore Orqelith.sln
-dotnet tool restore
-dotnet build Orqelith.sln -c Release --no-restore
+& {
+    $ErrorActionPreference = 'Stop'
+    Set-Location -LiteralPath (Join-Path $HOME 'TRAMAVIREL')
+    if (-not (Test-Path -LiteralPath '.\Orqelith.sln' -PathType Leaf)) {
+        throw 'No se encontro la raiz del proyecto TRAMAVIREL. Revisa la seccion 2.'
+    }
+    if (-not (Test-Path -LiteralPath '.\scripts\SETUP_WINDOWS.ps1' -PathType Leaf)) {
+        throw 'No se encontro el script. Revisa la descarga.'
+    }
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\SETUP_WINDOWS.ps1 -SqlServer 'localhost\SQLEXPRESS'
+    if ($LASTEXITCODE -ne 0) { throw 'El comando no finalizo correctamente.' }
+}
 ```
 
-Detente si hay errores. `dotnet tool restore` recupera dotnet-ef 10.0.15 según `.config/dotnet-tools.json`. Para crear el esquema usa las migraciones ya incluidas, no crees una migración inicial nueva. Ejecuta una a una y comprueba el resultado antes de la siguiente:
+El permiso de ejecución se limita al proceso PowerShell invocado, no cambia la política global. Si tu instancia es la predeterminada usa `-SqlServer 'localhost'`. No uses `-AllowExisting` ni `01_PrepararBases.ps1` para una instalación nueva. El script verifica los destinos antes de restaurar/compilar, instala dependencias locales, compila .NET Release y Angular, genera una clave JWT aleatoria protegida con DPAPI de Windows, prepara las configuraciones privadas y aplica las migraciones ya existentes. No se necesita escribir claves ni contraseñas SQL. No uses la cuenta de Windows administradora de SQL para producción.
+
+| Variable de entorno (solo proceso de cada API o EF) | Base de datos nueva | Migraciones esperadas |
+|---|---|---:|
+| `AUTH_DB_CONNECTION_STRING` | `TramavirelAuthDb` | 18 |
+| `CLIENTES_DB_CONNECTION_STRING` | `TramavirelClientesDb` | 7 |
+| `COBROS_DB_CONNECTION_STRING` | `TramavirelCobrosDb` | 9 |
+| Total | | 34 |
+
+**No tienes que ejecutar las variables manualmente.** Se generan automáticamente con autenticación de Windows. El siguiente bloque es la referencia exacta lista para copiar únicamente si un técnico necesita usar EF manualmente en una consola separada de esta instalación, después de verificar el destino. No lo ejecutes antes del asistente ni dejes esa consola abierta para arrancar: el lanzador nuevo rechaza overrides ajenos. Las factories de EF no leen los JSON privados y pueden usar un destino histórico si faltan estas variables.
 
 ```powershell
-dotnet ef database update --project OrqelithAuth --startup-project OrqelithAuth --context AuthDbContext
-```
-```powershell
-dotnet ef database update --project OrqelithClientes --startup-project OrqelithClientes --context ClientesDbContext
-```
-```powershell
-dotnet ef database update --project OrqelithCobros --startup-project OrqelithCobros --context CobrosDbContext
-```
-
-En SSMS selecciona cada base y ejecuta `SELECT MigrationId FROM dbo.__EFMigrationsHistory ORDER BY MigrationId;`. El corte E6 tiene Auth 18, Clientes 7 y Cobros 9 (34 en total). Las últimas migraciones son `20261128020000_ConcurrenciaMembresias`, `20261128010000_ConcurrenciaClientes` y `20261128010100_ConcurrenciaCobros`, respectivamente. La cantidad no sustituye verificar identificadores y orden. Si falla una migración, no continúes ni ejecutes `Down` a ciegas.
-
-## 5. Crear el primer Administrador Global (offline)
-
-Con Auth detenido y las bases ya migradas, desde la raíz:
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\CREAR_ADMIN_GLOBAL_LOCAL.ps1
+$env:AUTH_DB_CONNECTION_STRING = 'Server=localhost\SQLEXPRESS;Database=TramavirelAuthDb;Integrated Security=True;Encrypt=True;TrustServerCertificate=True;'
+$env:CLIENTES_DB_CONNECTION_STRING = 'Server=localhost\SQLEXPRESS;Database=TramavirelClientesDb;Integrated Security=True;Encrypt=True;TrustServerCertificate=True;'
+$env:COBROS_DB_CONNECTION_STRING = 'Server=localhost\SQLEXPRESS;Database=TramavirelCobrosDb;Integrated Security=True;Encrypt=True;TrustServerCertificate=True;'
+foreach ($name in 'AUTH_DB_CONNECTION_STRING','CLIENTES_DB_CONNECTION_STRING','COBROS_DB_CONNECTION_STRING') {
+    $builder = [System.Data.SqlClient.SqlConnectionStringBuilder]::new([Environment]::GetEnvironmentVariable($name,'Process'))
+    Write-Host "$name -> $($builder['Data Source']) / $($builder['Initial Catalog'])"
+}
 ```
 
-Introduce un correo nuevo bajo tu control y una contraseña de al menos 12 caracteres, 4 distintos, con mayúscula, minúscula, dígito y símbolo. El script pide la contraseña de forma oculta, utiliza `--bootstrap-global` y elimina/restaura las variables temporales. La implementación crea un usuario activo con correo confirmado, asigna el rol `AdministradorGlobal`, registra `BOOTSTRAP_GLOBAL` y rechaza un segundo administrador global mediante ese bootstrap. No hay credenciales predeterminadas. No lo repitas si ya existe un Global ni alteres roles directamente por SQL.
+Para instancia predeterminada cambia `localhost\SQLEXPRESS` por `localhost` en las tres líneas. No configures variables de usuario/sistema ni `ConnectionStrings__DefaultConnection` común. Cierra esta consola al terminar. `TrustServerCertificate=True` se limita a esta conexión local de desarrollo; no usar en producción.
 
-Resultado previsto por el código: `Administrador Global creado. Active MFA antes de administrar organizaciones.`
+El instalador espera 18, 7 y 9 migraciones, y muestra `TRAMAVIREL setup complete` solo después de finalizar. En SSMS, conectado a la misma instancia SQL utilizada por el instalador, actualiza Bases de datos. Abre Nueva consulta, selecciona `master` y copia este código; pulsa F5:
 
-## 6. Iniciar las API y verificar
-
-Desde la raíz, en la terminal que tiene las variables específicas, usa tres ventanas hijas o consolas con configuración verificada. Alternativa manual al lanzador:
-
-```powershell
-dotnet run --project OrqelithAuth --launch-profile http
-```
-```powershell
-dotnet run --project OrqelithClientes --launch-profile http
-```
-```powershell
-dotnet run --project OrqelithCobros --launch-profile http
+```sql
+SELECT N'Auth' AS Service, COUNT(*) AS Migrations FROM TramavirelAuthDb.dbo.__EFMigrationsHistory
+UNION ALL SELECT N'Clientes', COUNT(*) FROM TramavirelClientesDb.dbo.__EFMigrationsHistory
+UNION ALL SELECT N'Cobros', COUNT(*) FROM TramavirelCobrosDb.dbo.__EFMigrationsHistory;
 ```
 
-Cada comando ocupa su propia terminal. Desde una cuarta terminal, comprueba `http://localhost:5101/health`, `:5102/health`, `:5103/health` y las tres rutas `/health/ready`. Espera 200. Health prueba disponibilidad del proceso; readiness comprueba dependencias, no identifica por sí solo la base SQL. Swagger está disponible en `/swagger` bajo Development. No publiques Swagger ni HTTP local en producción.
+Resultado esperado: `Auth 18`, `Clientes 7`, `Cobros 9`. Comprueba los identificadores en cada `__EFMigrationsHistory`: últimas migraciones Auth `20261128020000_ConcurrenciaMembresias`, Clientes `20261128010000_ConcurrenciaClientes`, Cobros `20261128010100_ConcurrenciaCobros`. No crees una migración inicial ni tablas a mano. Si falla la instalación, puede haber archivos privados o bases parciales; no borres ni repitas a ciegas. Conserva el error sin información sensible y solicita revisión.
 
-Puedes usar `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\INICIAR_LOCAL.ps1` desde la terminal configurada; abre tres ventanas con perfiles `http`, no inicia Angular. El script exige los archivos Development. Confirma cada consola.
+**Configuración privada:** los tres `appsettings.Development.json` contienen las conexiones y no se versionan; `secrets.tramavirel.json` (en la raíz, excluido de Git y Docker) almacena únicamente la clave JWT cifrada mediante DPAPI, que se descifra en el proceso local de cada API. No copies ese archivo a otro usuario/equipo. El directorio MFA es único bajo `%LOCALAPPDATA%\TRAMAVIREL`; no lo borres ni lo compartas. Los identificadores JWT, namespaces y bases preexistentes se conservan. No mezcles User Secrets de otra instalación. Si el asistente detecta variables o User Secrets de otra copia, detente y usa una cuenta Windows limpia; no los borres.
 
-## 7. Primeras pruebas con Postman
+## 4. Comando 2 — crear el Administrador Global
 
-Importa la colección y el entorno de ejemplo sin secretos. Selecciona el entorno local, configura `adminEmail`, `adminPassword`, `adminCodigoMfa` (vacío antes de configurar MFA; luego código TOTP vigente). Nunca guardes el secreto TOTP en el entorno exportado. Para habilitar envíos, establece `confirmarValidacion=BD_AISLADA_VERIFICADA` solo tras verificar físicamente las tres conexiones aisladas. No es prueba técnica del destino. La colección usa `authUrl`, `clientesUrl`, `cobrosUrl`. En una instalación nueva, Health y login preceden a MFA; después de habilitar MFA (204), se revocan sesiones y debes repetir login con el código vigente antes de administrar organizaciones. La clave devuelta por `mfa/setup` se registra manualmente en tu autenticador; no compartirla. No ejecutar Runner global. Continúa con [Postman](POSTMAN.es.md) y su índice de solicitudes. No se han ejecutado las nuevas peticiones de esta revisión.
-
-## 8. Angular
-
-Desde la raíz abre una terminal independiente:
+Después de que el comando 1 termine correctamente y hayas verificado las tres bases en SSMS, deja la API Auth detenida. Abre Windows PowerShell desde Inicio (o utiliza la misma terminal). Copia y pega el bloque completo; se ubicará automáticamente en `$HOME\TRAMAVIREL`. No ejecutes este comando si ya existe un Administrador Global:
 
 ```powershell
-Set-Location .\frontend
-npm.cmd ci
-npm.cmd run build
-npm.cmd start
+& {
+    $ErrorActionPreference = 'Stop'
+    Set-Location -LiteralPath (Join-Path $HOME 'TRAMAVIREL')
+    if (-not (Test-Path -LiteralPath '.\Orqelith.sln' -PathType Leaf)) {
+        throw 'No se encontro la raiz del proyecto TRAMAVIREL. Revisa la seccion 2.'
+    }
+    if (-not (Test-Path -LiteralPath '.\scripts\CREAR_ADMIN_GLOBAL_LOCAL.ps1' -PathType Leaf)) {
+        throw 'No se encontro el script. Revisa la descarga.'
+    }
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\CREAR_ADMIN_GLOBAL_LOCAL.ps1
+    if ($LASTEXITCODE -eq 2) { Write-Host 'No se creo el administrador. Revisa el mensaje anterior.' -ForegroundColor Yellow }
+    elseif ($LASTEXITCODE -ne 0) { throw 'El comando no finalizo correctamente.' }
+}
 ```
 
-Detente ante errores de instalación o compilación. Abre `http://localhost:4200`, inicia sesión con el Global y su TOTP. Angular usa el proxy local y no requiere una clave JWT en el navegador. Las pantallas administrativas están disponibles; no se atribuyen interfaces comerciales aún planificadas.
+Cuando pregunte correo, escribe uno propio o, exclusivamente para una prueba local sin correo real, `admin@tramavirel.test`. Pulsa Enter. El script muestra los requisitos de contraseña: al menos 12 caracteres y 4 diferentes, una mayúscula (A-Z), una minúscula (a-z), un número (0-9) y un carácter no alfanumérico (por ejemplo `!` o `#`). Escribe una contraseña nueva y única; la entrada está oculta. Pulsa Enter y repítela cuando se solicite. Si no cumple los requisitos o no coincide, el script te indica qué corregir y vuelve a pedirla sin iniciar el backend. Si aparece un rechazo del servicio después de la validación local, detente y conserva solo el mensaje sin credenciales. No existe una contraseña predeterminada. Guarda tu contraseña en un gestor seguro.
 
-## 9. Mantenimiento y diagnóstico
+El comando offline crea un Global activo con correo confirmado, asigna `AdministradorGlobal`, registra la auditoría y se niega a crear otro por esta vía. Resultado esperado: `Administrador Global creado. Active MFA antes de administrar organizaciones.` No inyectes credenciales en SQL ni repitas el comando si ya existe un Global. La cuenta SQL de Windows y el Administrador Global de TRAMAVIREL son cuentas diferentes.
 
-- `DataSource` no admitida en Windows PowerShell: usar el constructor con una cadena de conexión explícita o las claves canónicas del builder. `scripts/SETUP_WINDOWS.ps1` del commit 400adab conserva ese patrón. Por ello esta guía utiliza la ruta manual; no se modifica el script en esta entrega.
-- SQL no conecta: verifica nombre de instancia, servicio iniciado y permisos. No desactives cifrado indiscriminadamente.
-- JWT inválido entre servicios: comprueba coherencia de Issuer/Audience y clave sin imprimirla, y el contexto de organización. No desactives validación de firma, expiración ni MFA.
-- 401/403/404/409/429: distinguen autenticación, permisos, alcance del recurso, conflictos y limitación temporal. No repitas login agresivamente. La política Identity bloquea tras 5 intentos por 15 minutos; rate limiting es un mecanismo separado y deberá calibrarse al desplegar.
-- MFA: preserva `%LOCALAPPDATA%\Orqelith\MfaKeys` o el `Security:MfaKeyDirectory` configurado fuera del repositorio. Las claves protegidas con DPAPI dependen de la cuenta Windows. No borres las claves para intentar resolver un error.
-- Instalación existente: no utilices el bootstrap ni el asistente de instalación nueva. Detén escrituras, respalda código, SQL y claves privadas, verifica historial de migraciones, aplica solo las pendientes y comprueba los datos existentes. No copies configuraciones privadas de validación.
+## 5. Comando 3 — iniciar todo
 
-**Pendiente de aceptación:** ejecutar una instalación nueva en una instancia aislada Windows/SQL Server y recorrer Postman. La guía ha sido contrastada estáticamente con los scripts, Program.cs, factories, plantillas, manifiestos y DTO del archivo entregado. No se ejecutaron estos comandos en Windows.
+Después de crear el Administrador Global, abre una nueva ventana de Windows PowerShell desde Inicio con tu usuario normal. Copia y pega el bloque completo; no necesitas entrar manualmente en la carpeta:
+
+```powershell
+& {
+    $ErrorActionPreference = 'Stop'
+    Set-Location -LiteralPath (Join-Path $HOME 'TRAMAVIREL')
+    if (-not (Test-Path -LiteralPath '.\Orqelith.sln' -PathType Leaf)) {
+        throw 'No se encontro la raiz del proyecto TRAMAVIREL. Revisa la seccion 2.'
+    }
+    if (-not (Test-Path -LiteralPath '.\scripts\INICIAR_LOCAL.ps1' -PathType Leaf)) {
+        throw 'No se encontro el script. Revisa la descarga.'
+    }
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\INICIAR_LOCAL.ps1
+    if ($LASTEXITCODE -ne 0) { throw 'El comando no finalizo correctamente.' }
+}
+```
+
+El lanzador compila las tres APIs en secuencia antes de abrir las terminales. Si una compilación falla, no inicia las aplicaciones. Cuando finalicen las compilaciones, abre cuatro terminales tituladas TRAMAVIREL (Auth, Clientes, Cobros y Angular). Déjalas abiertas. Espera a que las APIs indiquen `Now listening on` y Angular indique su dirección local. Si alguna falla, no continúes. El lanzador comprueba los puertos y no mata procesos de otras aplicaciones. No imprime JWT ni transmite su clave a Angular.
+
+| Servicio | Dirección de desarrollo |
+|---|---|
+| TRAMAVIREL (navegador) | http://localhost:4200 |
+| Auth | http://localhost:5101/swagger |
+| Clientes | http://localhost:5102/swagger |
+| Cobros | http://localhost:5103/swagger |
+
+Desde otra terminal (cualquier carpeta) comprueba las seis rutas:
+
+```powershell
+foreach ($port in 5101,5102,5103) {
+    foreach ($path in 'health','health/ready') {
+        $url = "http://localhost:$port/$path"
+        $result = Invoke-WebRequest -UseBasicParsing -Uri $url -TimeoutSec 10
+        Write-Host "$url -> $($result.StatusCode)"
+    }
+}
+```
+
+Deben responder 200. `health` prueba disponibilidad y `health/ready` dependencias; no sustituyen la comprobación SQL de la sección 3. No publiques Swagger ni HTTP de desarrollo en producción. Abre el navegador y escribe `http://localhost:4200`.
+
+## 6. Primer ingreso y MFA
+
+1. Introduce el correo y la contraseña que creaste en el comando 2. Si el Administrador Global todavía no ha verificado MFA, aparecerá automáticamente **Protege tu cuenta**. No podrás entrar a organizaciones ni a otros módulos hasta completar MFA; actualizar la página o cambiar la URL no elimina este requisito. Puedes cerrar sesión y continuar más tarde.
+2. Confirma tu contraseña y pulsa **Configurar autenticador**. Se muestra una clave TOTP; no compartas esa clave ni tomes capturas de ella. Si actualizas la página antes de activar MFA, confirma nuevamente tu contraseña para obtener la clave.
+3. Abre Microsoft Authenticator en el teléfono → agregar cuenta → otra cuenta (TOTP) → introducir código/clave manualmente; utiliza la clave que muestra la aplicación. Si la versión del autenticador no permite entrada manual, usa otro TOTP compatible. Mantén hora automática en el teléfono.
+4. Introduce el código vigente de 6 dígitos y pulsa **Activar MFA**. Se cierran sesiones anteriores; vuelve a iniciar sesión con correo, contraseña y código vigente. No desactives MFA para el Global.
+5. Comprueba que puedes entrar al panel y consultar organizaciones. Inicialmente las bases son nuevas; crea solo datos ficticios de prueba. La recuperación de cuenta por correo no está habilitada en esta ruta.
+
+Alternativa de activación: Postman, solicitudes 01.01–01.04 de la [guía](../postman/TESTING-GUIDE.es.md). Si ya activaste MFA por Angular, **no repitas 01.02/01.03**; empieza por 01.04. No compartas capturas de tokens, claves o contraseñas.
+
+## 7. Probar con Postman
+
+En Postman Desktop pulsa Import y selecciona los dos archivos de la carpeta `postman` dentro de `TRAMAVIREL` en tu carpeta de usuario de Windows: `Orqelith.postman_collection.json` y `Orqelith.postman_environment.example.json`. Selecciona el entorno importado en el selector superior. Configura localmente `adminEmail`, `adminPassword`, `adminCodigoMfa` (código vigente, no secreto), `authUrl=http://localhost:5101`, `clientesUrl=http://localhost:5102`, `cobrosUrl=http://localhost:5103`. No exportes ni sincronices las credenciales o tokens.
+
+Ejecuta 00.01–00.06, luego 01.04 si MFA ya está habilitado, 01.05, 01.06 y 01.07 (espera los códigos indicados en el índice). Si MFA no está activo, sigue el flujo 01.01–01.04. Para envíos con escritura, configura `confirmarValidacion=BD_AISLADA_VERIFICADA` solo tras comprobar los tres destinos reales; no es una verificación automática del servidor. Sigue [guía Postman](POSTMAN.es.md) e [índice de solicitudes](../postman/TESTING-GUIDE.es.md). No ejecutes el Runner global ni repitas cobros/pagos a ciegas.
+
+## 8. Uso diario: detener y volver a iniciar
+
+Para detener, cierra sesión en el navegador. En cada una de las cuatro terminales tituladas TRAMAVIREL pulsa `Ctrl+C`; si npm pregunta si termina el proceso, confirma. Cuando vuelva el cursor escribe `exit`. No uses `taskkill /IM dotnet.exe` ni mates todos los procesos Node. SQL Server queda iniciado como servicio Windows. Puedes apagar el PC normalmente.
+
+Para iniciar de nuevo, abre Windows PowerShell desde Inicio y copia el bloque completo. No importa en qué carpeta se abra la terminal:
+
+```powershell
+& {
+    $ErrorActionPreference = 'Stop'
+    Set-Location -LiteralPath (Join-Path $HOME 'TRAMAVIREL')
+    if (-not (Test-Path -LiteralPath '.\Orqelith.sln' -PathType Leaf)) {
+        throw 'No se encontro la raiz del proyecto TRAMAVIREL. Revisa la seccion 2.'
+    }
+    if (-not (Test-Path -LiteralPath '.\scripts\INICIAR_LOCAL.ps1' -PathType Leaf)) {
+        throw 'No se encontro el script. Revisa la descarga.'
+    }
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\INICIAR_LOCAL.ps1
+    if ($LASTEXITCODE -ne 0) { throw 'El comando no finalizo correctamente.' }
+}
+```
+
+Abre `http://localhost:4200`. No repitas el comando 1 ni el 2, no reinstales dependencias y no generes una clave JWT nueva. Después de una actualización autorizada sigue el procedimiento de actualización del código y dependencias antes de arrancar. Las bases históricas `OrqelithAuthDb`, `OrqelithClientesDb`, `OrqelithCobrosDb` **no se renombran ni migran automáticamente**. Los scripts históricos que mencionan esas bases no son instrucciones para esta instalación nueva.
+
+## 9. Errores frecuentes y seguridad
+
+| Problema | Acción |
+|---|---|
+| Error `-File` / archivo `.ps1` no existe | Copia el bloque completo de la sección correspondiente: incluye el cambio de carpeta y la verificación del script. Si falla la ruta, revisa la sección 2. No repitas la instalación. |
+| SDK/Node no encontrado | Instala versión indicada y abre nueva consola. |
+| SQL no conecta | Comprueba `MSSQL$SQLEXPRESS`, servidor/instancia, usuario de Windows y permisos. No habilites acceso remoto. |
+| Error `DataSource` | El nuevo script usa claves canónicas de `SqlConnectionStringBuilder`; si reaparece, verifica la versión descargada y registra el error exacto. |
+| Base/configuración ya existe | No sobrescribir, eliminar o ejecutar `-AllowExisting`. Revisa el destino y usa la ruta de actualización. |
+| Overrides/User Secrets detectados | Usa una cuenta Windows limpia. No borres los secretos del proyecto laboral. |
+| Puerto ocupado | Cierra solo tu instancia de TRAMAVIREL o pide ayuda para identificar el proceso. No mates procesos automáticamente. |
+| JWT/MFA inválido | Mantén la misma cuenta Windows y archivos privados; no sustituyas la clave ni desactives MFA. La rotación explícita de JWT usa `ROTAR_JWT_LOCAL_SEGURO.ps1` con APIs detenidas y confirmación; invalida JWT anteriores y puede requerir nuevo login. |
+| 401/403/404/409/429 | Revisa autenticación, permisos, alcance, conflicto o límite temporal. Identity bloquea tras 5 intentos por 15 minutos; no repitas login agresivamente. |
+| Error `CS2012` / DLL bloqueada | Detén únicamente las terminales de TRAMAVIREL con Ctrl+C. El lanzador compila las APIs de forma secuencial y las inicia sin recompilar. Si persiste, revisa qué proceso mantiene el archivo abierto; no desactives el antivirus ni borres bases de datos. |
+| Error compilación/migración | Detén el flujo y conserva el primer error sin datos sensibles. No generes migraciones ni elimines bases para resolverlo. |
+
+HTTP, Windows Authentication con permisos de creación, certificado SQL de desarrollo y DPAPI son decisiones exclusivas de la prueba local. No se modificaron autenticación, políticas, endpoints ni contratos del producto.
+
+## 10. Comprobación final
+
+Abre una ventana de Windows PowerShell desde Inicio y copia el bloque completo para comprobar el instalador sin modificar bases de datos:
+
+```powershell
+& {
+    $ErrorActionPreference = 'Stop'
+    Set-Location -LiteralPath (Join-Path $HOME 'TRAMAVIREL')
+    if (-not (Test-Path -LiteralPath '.\Orqelith.sln' -PathType Leaf)) {
+        throw 'No se encontro la raiz del proyecto TRAMAVIREL. Revisa la seccion 2.'
+    }
+    if (-not (Test-Path -LiteralPath '.\scripts\TEST_LOCAL_SETUP.ps1' -PathType Leaf)) {
+        throw 'No se encontro el script. Revisa la descarga.'
+    }
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\TEST_LOCAL_SETUP.ps1
+    if ($LASTEXITCODE -ne 0) { throw 'El comando no finalizo correctamente.' }
+}
+```
+
+Comprueba 34 migraciones, seis rutas de salud HTTP 200, acceso Global con MFA, solicitudes iniciales Postman y reinicio sin repetir configuración. Consulta [pruebas](TESTING.es.md). No compartas credenciales ni capturas de secretos.

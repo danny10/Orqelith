@@ -27,7 +27,7 @@ Login, MFA, perfil, seguridad de cuenta, sesiones, administración de organizaci
 
 ## Seguridad e integración
 
-Access token en memoria y refresh HttpOnly. Los guards son UX; las API validan sesión, tenant y permisos. Manejar 401, 403, 404, 409 y 429; no reintentar agresivamente. No introducir secretos ni HTML inseguro. Los listados comerciales usan POST JSON; los administrativos nuevos pueden usar GET con parámetros según contrato. SignalR es infraestructura de avisos, no entrega garantizada; el frontend administrativo usa recarga silenciosa. No declarar integración Angular SignalR completa.
+Access token en memoria y refresh HttpOnly. Los guards son UX; las API validan sesión, tenant y permisos. Manejar 401, 403, 404, 409 y 429; no reintentar agresivamente. No introducir secretos ni HTML inseguro. Los listados comerciales usan POST JSON; los administrativos nuevos pueden usar GET con parámetros según contrato. Las APIs de Clientes y Cobros publican notificaciones SignalR mediante `/hubs/tenant`; las pantallas administrativas Angular actualizan los listados mediante recarga silenciosa y eventos de primer plano. Los avisos SignalR no sustituyen la lectura del estado persistido.
 
 ## Desarrollo y formato
 
