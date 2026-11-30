@@ -39,7 +39,7 @@ Complete [setup](SETUP.md), create the first Global Administrator and start the 
 | 12 | Create B, B customers/charge, check isolation from A | 201/200/404 |
 | 13–25 | Independent advanced scenarios: disabled mail, revocation, pagination, suspension, cookies, regressions | Prepare fresh contexts and versions first |
 
-Advanced scenarios may revoke sessions, suspend accounts or change state. Log in again with appropriate context and reread detail to capture versions. Preserve `oldRowVersion` only for stale-version tests. For batch changes first inspect impact and select real IDs/versions from response. For session IDs inspect the current session list. A new Global session in B may be necessary to keep `orgBToken` valid independently of A; never reuse A's token for B. Browser transport uses its own handle/cookies. Disabled email flows reject calls; the confirmation route with an invalid token returns 401. Never generate email tokens from SQL. The advanced groups are not certified as an unattended fresh-install run.
+Advanced scenarios may revoke sessions, suspend accounts or change state. Log in again with appropriate context and reread detail to capture versions. Preserve `oldRowVersion` only for stale-version tests. For batch changes first inspect impact and select real IDs/versions from response. For session IDs inspect the current session list. A new Global session in B may be necessary to keep `orgBToken` valid independently of A; never reuse A's token for B. Browser transport uses its own handle/cookies. Disabled email flows reject calls; the confirmation route with an invalid token returns 401. Never generate email tokens from SQL. Run advanced groups individually with their documented prerequisites.
 
 ## 4. Results and recovery
 
