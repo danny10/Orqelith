@@ -114,7 +114,7 @@ Abre SQL Server Management Studio desde Inicio. Si no se abre la ventana de cone
 
 ![Captura oficial de la ventana de conexión de SSMS (referencia visual, Microsoft Learn)](https://learn.microsoft.com/es-es/ssms/quickstarts/media/ssms-connect-query-sql-server/ssms-21-modern-connection-dialog-preview.png). La captura usa SSMS 21; los campos descritos también están documentados para la interfaz moderna, y su apariencia puede variar. [Tutorial oficial con más capturas](https://learn.microsoft.com/es-es/ssms/quickstarts/ssms-connect-query-sql-server#conexión-a-una-instancia-de-sql-server).
 
-Pulsa Conectar. En Nueva consulta, copia este código y pulsa F5:
+Pulsa Conectar. En SSMS, selecciona Nueva consulta; en el selector de base de datos de la barra superior elige `master` en `localhost\SQLEXPRESS`. Copia este código y pulsa F5 (no lo ejecutes en PowerShell):
 
 ```sql
 SELECT @@SERVERNAME AS ServerName,
@@ -178,23 +178,37 @@ En el [repositorio de esta versión](https://github.com/danny10/Orqelith/tree/fi
 
 ### 2.3 Verificar la carpeta
 
-Copia y pega en Windows PowerShell:
+Abre Inicio → Windows PowerShell (no necesitas permisos de administrador). Copia y pega el bloque completo:
 
 ```powershell
-Set-Location (Join-Path $HOME 'TRAMAVIREL')
-Get-Location
-Test-Path .\Orqelith.sln
-Test-Path .\scripts\SETUP_WINDOWS.ps1
+& {
+    $ErrorActionPreference = 'Stop'
+    Set-Location -LiteralPath (Join-Path $HOME 'TRAMAVIREL')
+    Get-Location
+    Test-Path .\Orqelith.sln
+    Test-Path .\scripts\SETUP_WINDOWS.ps1
+}
 ```
 
-Las dos últimas líneas deben devolver True. Si no, localiza la raíz que contiene la solución. Ejecuta los comandos siguientes desde esa raíz, no desde frontend ni scripts.
+La ruta debe terminar en `TRAMAVIREL` dentro de tu carpeta de usuario. Las dos últimas líneas deben devolver `True`. Si aparece un error o `False`, detente y revisa la extracción o descarga de la sección 2. Los bloques siguientes entran automáticamente en esa carpeta, incluso si abres una terminal nueva.
 
 ## 3. Comando 1 — instalar y configurar
 
-Desde la raíz, con SQL Server iniciado y ninguna variable de otra instalación en la terminal, copia y pega:
+Abre Windows PowerShell desde Inicio con tu usuario normal. Con SQL Server iniciado y sin variables de otra instalación, copia y pega el bloque completo. Este entra automáticamente en la carpeta `$HOME\TRAMAVIREL` y comprueba que existen la solución y el script antes de ejecutarlo:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\SETUP_WINDOWS.ps1 -SqlServer 'localhost\SQLEXPRESS'
+& {
+    $ErrorActionPreference = 'Stop'
+    Set-Location -LiteralPath (Join-Path $HOME 'TRAMAVIREL')
+    if (-not (Test-Path -LiteralPath '.\Orqelith.sln' -PathType Leaf)) {
+        throw 'No se encontro la raiz del proyecto TRAMAVIREL. Revisa la seccion 2.'
+    }
+    if (-not (Test-Path -LiteralPath '.\scripts\SETUP_WINDOWS.ps1' -PathType Leaf)) {
+        throw 'No se encontro el script. Revisa la descarga.'
+    }
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\SETUP_WINDOWS.ps1 -SqlServer 'localhost\SQLEXPRESS'
+    if ($LASTEXITCODE -ne 0) { throw 'El comando no finalizo correctamente.' }
+}
 ```
 
 El permiso de ejecución se limita al proceso PowerShell invocado, no cambia la política global. Si tu instancia es la predeterminada usa `-SqlServer 'localhost'`. No uses `-AllowExisting` ni `01_PrepararBases.ps1` para una instalación nueva. El script verifica los destinos antes de restaurar/compilar, instala dependencias locales, compila .NET Release y Angular, genera una clave JWT aleatoria protegida con DPAPI de Windows, prepara las configuraciones privadas y aplica las migraciones ya existentes. No se necesita escribir claves ni contraseñas SQL. No uses la cuenta de Windows administradora de SQL para producción.
@@ -220,7 +234,7 @@ foreach ($name in 'AUTH_DB_CONNECTION_STRING','CLIENTES_DB_CONNECTION_STRING','C
 
 Para instancia predeterminada cambia `localhost\SQLEXPRESS` por `localhost` en las tres líneas. No configures variables de usuario/sistema ni `ConnectionStrings__DefaultConnection` común. Cierra esta consola al terminar. `TrustServerCertificate=True` se limita a esta conexión local de desarrollo; no usar en producción.
 
-El instalador espera 18, 7 y 9 migraciones, y muestra `TRAMAVIREL setup complete` solo después de finalizar. En SSMS, actualiza Bases de datos y ejecuta:
+El instalador espera 18, 7 y 9 migraciones, y muestra `TRAMAVIREL setup complete` solo después de finalizar. En SSMS, conectado a la misma instancia SQL utilizada por el instalador, actualiza Bases de datos. Abre Nueva consulta, selecciona `master` y copia este código; pulsa F5:
 
 ```sql
 SELECT N'Auth' AS Service, COUNT(*) AS Migrations FROM TramavirelAuthDb.dbo.__EFMigrationsHistory
@@ -234,10 +248,21 @@ Resultado esperado: `Auth 18`, `Clientes 7`, `Cobros 9`. Comprueba los identific
 
 ## 4. Comando 2 — crear el Administrador Global
 
-Con las tres bases verificadas y sin la API Auth iniciada, desde la raíz:
+Después de que el comando 1 termine correctamente y hayas verificado las tres bases en SSMS, deja la API Auth detenida. Abre Windows PowerShell desde Inicio (o utiliza la misma terminal). Copia y pega el bloque completo; se ubicará automáticamente en `$HOME\TRAMAVIREL`. No ejecutes este comando si ya existe un Administrador Global:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\CREAR_ADMIN_GLOBAL_LOCAL.ps1
+& {
+    $ErrorActionPreference = 'Stop'
+    Set-Location -LiteralPath (Join-Path $HOME 'TRAMAVIREL')
+    if (-not (Test-Path -LiteralPath '.\Orqelith.sln' -PathType Leaf)) {
+        throw 'No se encontro la raiz del proyecto TRAMAVIREL. Revisa la seccion 2.'
+    }
+    if (-not (Test-Path -LiteralPath '.\scripts\CREAR_ADMIN_GLOBAL_LOCAL.ps1' -PathType Leaf)) {
+        throw 'No se encontro el script. Revisa la descarga.'
+    }
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\CREAR_ADMIN_GLOBAL_LOCAL.ps1
+    if ($LASTEXITCODE -ne 0) { throw 'El comando no finalizo correctamente.' }
+}
 ```
 
 Cuando pregunte correo, escribe uno propio o, exclusivamente para prueba local sin correo real, `admin@tramavirel.test`. Pulsa Enter. Cuando pregunte contraseña, escribe una nueva y única de al menos 12 caracteres, con 4 caracteres distintos, mayúsculas, minúsculas, números y símbolos. La escritura está oculta; es normal no ver los caracteres. Pulsa Enter. No hay contraseña de ejemplo universal. Guarda la contraseña en tu gestor personal.
@@ -246,10 +271,21 @@ El comando offline crea un Global activo con correo confirmado, asigna `Administ
 
 ## 5. Comando 3 — iniciar todo
 
-Desde la raíz, en una consola nueva si abriste otra para las variables manuales:
+Después de crear el Administrador Global, abre una nueva ventana de Windows PowerShell desde Inicio con tu usuario normal. Copia y pega el bloque completo; no necesitas entrar manualmente en la carpeta:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\INICIAR_LOCAL.ps1
+& {
+    $ErrorActionPreference = 'Stop'
+    Set-Location -LiteralPath (Join-Path $HOME 'TRAMAVIREL')
+    if (-not (Test-Path -LiteralPath '.\Orqelith.sln' -PathType Leaf)) {
+        throw 'No se encontro la raiz del proyecto TRAMAVIREL. Revisa la seccion 2.'
+    }
+    if (-not (Test-Path -LiteralPath '.\scripts\INICIAR_LOCAL.ps1' -PathType Leaf)) {
+        throw 'No se encontro el script. Revisa la descarga.'
+    }
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\INICIAR_LOCAL.ps1
+    if ($LASTEXITCODE -ne 0) { throw 'El comando no finalizo correctamente.' }
+}
 ```
 
 Abre cuatro terminales tituladas TRAMAVIREL (Auth, Clientes, Cobros y Angular). Déjalas abiertas. Espera a que las APIs indiquen `Now listening on` y Angular indique su dirección local. Si alguna falla, no continúes. El lanzador comprueba los puertos y no mata procesos de otras aplicaciones. No imprime JWT ni transmite su clave a Angular.
@@ -287,7 +323,7 @@ Alternativa de activación: Postman, solicitudes 01.01–01.04 de la [guía](../
 
 ## 7. Probar con Postman
 
-En Postman Desktop pulsa Import y selecciona los dos archivos de la carpeta `postman`: `Orqelith.postman_collection.json` y `Orqelith.postman_environment.example.json`. Selecciona el entorno importado en el selector superior. Configura localmente `adminEmail`, `adminPassword`, `adminCodigoMfa` (código vigente, no secreto), `authUrl=http://localhost:5101`, `clientesUrl=http://localhost:5102`, `cobrosUrl=http://localhost:5103`. No exportes ni sincronices las credenciales o tokens.
+En Postman Desktop pulsa Import y selecciona los dos archivos de la carpeta `postman` dentro de `TRAMAVIREL` en tu carpeta de usuario de Windows: `Orqelith.postman_collection.json` y `Orqelith.postman_environment.example.json`. Selecciona el entorno importado en el selector superior. Configura localmente `adminEmail`, `adminPassword`, `adminCodigoMfa` (código vigente, no secreto), `authUrl=http://localhost:5101`, `clientesUrl=http://localhost:5102`, `cobrosUrl=http://localhost:5103`. No exportes ni sincronices las credenciales o tokens.
 
 Ejecuta 00.01–00.06, luego 01.04 si MFA ya está habilitado, 01.05, 01.06 y 01.07 (espera los códigos indicados en el índice). Si MFA no está activo, sigue el flujo 01.01–01.04. Para envíos con escritura, configura `confirmarValidacion=BD_AISLADA_VERIFICADA` solo tras comprobar los tres destinos reales; no es una verificación automática del servidor. Sigue [guía Postman](POSTMAN.es.md) e [índice de solicitudes](../postman/TESTING-GUIDE.es.md). No ejecutes el Runner global ni repitas cobros/pagos a ciegas.
 
@@ -295,11 +331,21 @@ Ejecuta 00.01–00.06, luego 01.04 si MFA ya está habilitado, 01.05, 01.06 y 01
 
 Para detener, cierra sesión en el navegador. En cada una de las cuatro terminales tituladas TRAMAVIREL pulsa `Ctrl+C`; si npm pregunta si termina el proceso, confirma. Cuando vuelva el cursor escribe `exit`. No uses `taskkill /IM dotnet.exe` ni mates todos los procesos Node. SQL Server queda iniciado como servicio Windows. Puedes apagar el PC normalmente.
 
-Al día siguiente abre Windows PowerShell y ejecuta:
+Para iniciar de nuevo, abre Windows PowerShell desde Inicio y copia el bloque completo. No importa en qué carpeta se abra la terminal:
 
 ```powershell
-Set-Location (Join-Path $HOME 'TRAMAVIREL')
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\INICIAR_LOCAL.ps1
+& {
+    $ErrorActionPreference = 'Stop'
+    Set-Location -LiteralPath (Join-Path $HOME 'TRAMAVIREL')
+    if (-not (Test-Path -LiteralPath '.\Orqelith.sln' -PathType Leaf)) {
+        throw 'No se encontro la raiz del proyecto TRAMAVIREL. Revisa la seccion 2.'
+    }
+    if (-not (Test-Path -LiteralPath '.\scripts\INICIAR_LOCAL.ps1' -PathType Leaf)) {
+        throw 'No se encontro el script. Revisa la descarga.'
+    }
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\INICIAR_LOCAL.ps1
+    if ($LASTEXITCODE -ne 0) { throw 'El comando no finalizo correctamente.' }
+}
 ```
 
 Abre `http://localhost:4200`. No repitas el comando 1 ni el 2, no reinstales dependencias y no generes una clave JWT nueva. Después de una actualización autorizada sigue el procedimiento de actualización del código y dependencias antes de arrancar. Las bases históricas `OrqelithAuthDb`, `OrqelithClientesDb`, `OrqelithCobrosDb` **no se renombran ni migran automáticamente**. Los scripts históricos que mencionan esas bases no son instrucciones para esta instalación nueva.
@@ -308,6 +354,7 @@ Abre `http://localhost:4200`. No repitas el comando 1 ni el 2, no reinstales dep
 
 | Problema | Acción |
 |---|---|
+| Error `-File` / archivo `.ps1` no existe | Copia el bloque completo de la sección correspondiente: incluye el cambio de carpeta y la verificación del script. Si falla la ruta, revisa la sección 2. No repitas la instalación. |
 | SDK/Node no encontrado | Instala versión indicada y abre nueva consola. |
 | SQL no conecta | Comprueba `MSSQL$SQLEXPRESS`, servidor/instancia, usuario de Windows y permisos. No habilites acceso remoto. |
 | Error `DataSource` | El nuevo script usa claves canónicas de `SqlConnectionStringBuilder`; si reaparece, verifica la versión descargada y registra el error exacto. |
@@ -322,10 +369,21 @@ HTTP, Windows Authentication con permisos de creación, certificado SQL de desar
 
 ## 10. Comprobación final
 
-Desde la raíz, comprueba el instalador sin modificar bases de datos:
+Abre una ventana de Windows PowerShell desde Inicio y copia el bloque completo para comprobar el instalador sin modificar bases de datos:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\TEST_LOCAL_SETUP.ps1
+& {
+    $ErrorActionPreference = 'Stop'
+    Set-Location -LiteralPath (Join-Path $HOME 'TRAMAVIREL')
+    if (-not (Test-Path -LiteralPath '.\Orqelith.sln' -PathType Leaf)) {
+        throw 'No se encontro la raiz del proyecto TRAMAVIREL. Revisa la seccion 2.'
+    }
+    if (-not (Test-Path -LiteralPath '.\scripts\TEST_LOCAL_SETUP.ps1' -PathType Leaf)) {
+        throw 'No se encontro el script. Revisa la descarga.'
+    }
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\TEST_LOCAL_SETUP.ps1
+    if ($LASTEXITCODE -ne 0) { throw 'El comando no finalizo correctamente.' }
+}
 ```
 
 Comprueba 34 migraciones, seis rutas de salud HTTP 200, acceso Global con MFA, solicitudes iniciales Postman y reinicio sin repetir configuración. Consulta [pruebas](TESTING.es.md). No compartas credenciales ni capturas de secretos.
