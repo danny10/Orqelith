@@ -2,17 +2,17 @@
 
 [Español](SETUP.es.md) · [Home](../README.md) · [Index](INDEX.md)
 
-**Integrated baseline: `17d1982` (2026-11-29).** This installation candidate still requires an actual clean Windows x64 run. Do not use this procedure to upgrade an existing installation or on a work-managed computer. For upgrades see [backup and recovery](BACKUP-RECOVERY.md). No schema change; JWT remains HS256 and RS256 is outside this delivery.
+This guide installs TRAMAVIREL on Windows x64 with a new SQL instance. For upgrades see [backup and recovery](BACKUP-RECOVERY.md).
 
 ## 0. Before starting
 
-You need internet access, permission to install the programs, your own Windows account, a clean test computer and a phone for multifactor authentication. The repository is private: obtain authorized GitHub access or the complete source ZIP supplied by its owner.
+You need internet access, permission to install the programs, your own Windows account, a clean test computer and a phone for multifactor authentication. The repository is private: obtain authorized GitHub access or a source ZIP from the authorized repository.
 
 Open **Windows PowerShell** from the Start menu, not Command Prompt. Apart from installers that request elevation, run the application under your normal Windows account. Do not change the global execution policy, user/system environment variables, firewall or other projects' settings. Copy each PowerShell block as a whole, paste it into the terminal and press Enter. Stop on errors.
 
 ## 1. Install the programs
 
-All seven download pages were opened by the owner on 2026-11-29. Versions are the reference at that cutoff. Setup requires Node.js 26.13.1 for this reproducible test and accepts SDK 10.0.x. Do not retain a vulnerable patch; verify any version change before repeating the test. Use a supported stable Postman and authenticator release.
+These are reference versions. Setup requires Node.js 26.13.1 and accepts SDK 10.0.x. Use supported stable Postman and authenticator releases.
 
 | Program | Version / requirement | Official download |
 |---|---|---|
@@ -30,7 +30,7 @@ Visual Studio and Visual Studio Code are optional editors. The SDK contains the 
 
 Select **Git for Windows/x64 Setup**, not Portable or ARM64. Run the `.exe`, accept the license and keep the default options. If asked about PATH, choose Git from the command line and also from 3rd-party software. Finish the installation. Cloning/testing does not require configuring a Git author name.
 
-![Actual Git download page, cropped from owner's screenshot, 2026-11-29](assets/install/git-windows.png)
+![Actual Git download page, visual reference, 2026-11-29](assets/install/git-windows.png)
 
 ### 1.2 .NET SDK
 
@@ -38,28 +38,42 @@ In the .NET download page, locate **SDK 10.0.404**, the Windows row, the Install
 
 ### 1.3 SQL Server 2022 Express (required)
 
-SQL Server stores the actual data. SSMS is a separate graphical administration tool.
+SQL Server stores data. SSMS is a separate graphical tool. Open the download link above, select a language, download and run the installer.
 
-1. Select your language and Download on the Express 2022 page. Run `SQL2022-SSEI-Expr.exe` (the filename can vary by language). Accept elevation only for the program installation.
-2. Choose **Custom** to control the instance name. Download the media, open the installation center and choose **New SQL Server stand-alone installation**. Do not upgrade or add features to someone else's instance.
-3. Confirm Express and accept the license if you agree. Address installation prerequisites. If Azure Extension appears, uncheck it: Azure Arc is not needed for this local test.
-4. In Feature Selection, select **Database Engine Services**. Additional Analysis Services, Machine Learning, PolyBase and other optional services are not needed.
-5. Under Instance Configuration, choose **Named instance** and enter `SQLEXPRESS`. If that instance already contains other projects, stop and use a clean dedicated test computer/instance instead.
-6. Keep the recommended service account and Automatic startup for SQL Server. Do not open firewall ports, enable remote access or change other services' accounts.
-7. In Database Engine Configuration, select **Windows Authentication Mode**, then **Add Current User** as administrator of this development instance. Do not enable `sa` or mixed mode for this route.
-8. Review Express 2022, SQLEXPRESS, Database Engine and Windows Authentication, then choose Install. Verify success, close and restart if prompted.
+1. **Custom:** Run SQL2022-SSEI-Expr.exe and choose Custom. If prompted for English installation media, select English; it only changes setup language. Confirm the download directory, choose Install, then select Installation in SQL Server Installation Center.
 
-See [Microsoft's SQL Server 2022 installation wizard](https://learn.microsoft.com/es-es/sql/database-engine/install-windows/install-sql-server-from-the-installation-wizard-setup?view=sql-server-ver16#instalar-sql-server-2022) for the actual screens and choices. In a new Windows PowerShell window (any folder):
+2. **SQL Server Installation Center:** Choose the first link: New SQL Server standalone installation or add features to an existing installation. Do not select Reporting Services, Management Tools, Data Tools or Upgrade.
+
+3. **License Terms / Install Rules:** Accept the terms if you agree. Advance through Global Rules, Microsoft Update, Product Updates, Install Setup Files and Install Rules with Next. Resolve blocking errors; do not enable remote access or open firewall ports.
+
+4. **Azure Extension for SQL Server:** Uncheck Azure Extension for SQL Server. Leave Azure Service Principal, Subscription ID, Resource Group, Region and Tenant ID empty. Click Next.
+
+5. **Feature Selection:** Select only Database Engine Services. Uncheck SQL Server Replication, Machine Learning Services and Language Extensions, Full-Text and Semantic Extractions for Search, PolyBase Query Service for External Data and LocalDB. Keep default directories. Click Next.
+
+6. **Instance Configuration:** Select Named instance and enter SQLEXPRESS; Instance ID should be SQLEXPRESS. Keep the default directory. If Installed instances already includes that instance, stop and use an isolated computer. Click Next.
+
+7. **Server Configuration:** In Service Accounts keep SQL Server Database Engine = Automatic and SQL Server Browser = Disabled. Do not change accounts or passwords. Leave Grant Perform Volume Maintenance Tasks privilege unchecked and keep default Collation. Click Next.
+
+8. **Database Engine Configuration:** Select Windows authentication mode, not Mixed Mode. The sa password fields remain disabled. Verify your Windows account appears under Specify SQL Server administrators; if missing, choose Add Current User. Keep Data Directories, TempDB, Memory, User Instances and FILESTREAM defaults. Click Next.
+
+9. **Installation Progress / Complete:** If Ready to Install appears, verify Express 2022, SQLEXPRESS and Database Engine Services, then choose Install. Check Complete / Succeeded. If setup closes and returns to the installation center, check the service below. Restart if requested.
+
+![Illustrated selection reference](assets/install/sql-ssms-choices.svg)
+
+Open Windows PowerShell from Start and run from any directory:
 
 ```powershell
 Get-Service -Name 'MSSQL$SQLEXPRESS'
 ```
 
-Expected: `Running`. If stopped, open Start → Services → SQL Server (SQLEXPRESS) → Start. If the service is missing, check the installed instance name.
+Expected: `Running` and `SQL Server (SQLEXPRESS)`. If stopped, start that service from Start → Services. If missing, check installation and instance name. Do not create databases manually. [Official Microsoft reference](https://learn.microsoft.com/en-us/sql/database-engine/install-windows/install-sql-server-from-the-installation-wizard-setup?view=sql-server-ver16).
 
 ### 1.4 SQL Server Management Studio 22 (recommended)
 
-Click Download SQL Server Management Studio 22 installer and run `vs_SSMS.exe`. Select the basic SSMS installation, not unrelated development workloads. It may use a Visual Studio-style installer; the Visual Studio IDE is not required.
+1. Open the SSMS link and choose Download SQL Server Management Studio 22 installer. Run `vs_SSMS.exe` (reference version 22.12.1).
+2. **Visual Studio Installer** opens; it does not install the Visual Studio IDE. Under Workloads uncheck all options, including **Hybrid and migration** if selected. AI assistance, Business intelligence, Code tools and Database DevOps remain unchecked.
+3. Keep the automatically included SSMS core components and default location. Do not add individual components.
+4. Choose Install while downloading and click **Install** at bottom right. Open SSMS from Start when finished. Restart if prompted.
 
 Launch SSMS from Start. If necessary, choose Object Explorer → Connect → Database Engine. Set:
 
@@ -107,26 +121,38 @@ npm.cmd --version
 
 Reference output: `10.0.404` (SDK 10.0.x), `v26.13.1`, `11.20.0`. If using Git, also run `git --version` (reference `git version 2.56.1.windows.1`; suffix may vary). If a command is missing, verify installation and open a new terminal. Do not automatically install another version or manually change the global PATH.
 
-## 2. Obtain the source code
+## 2. Download TRAMAVIREL from GitHub
 
-Choose only one route. This guide uses the folder `TRAMAVIREL` under your Windows home (`$HOME`). Never overwrite an existing copy.
+Open this guide in GitHub on the installation computer. Sign in with an authorized account. No files from another computer are required.
 
-**A. ZIP (recommended for the candidate before merge):** save the complete source ZIP supplied by the owner, not the changes-only ZIP or private continuity package. In File Explorer, right-click the ZIP → Extract All. In PowerShell run `(Join-Path $HOME 'TRAMAVIREL')` and paste that destination into the extraction dialog. If the folder already exists, use a new one. The extracted root contains `Orqelith.sln`, `scripts`, `frontend`, the three projects and `docs`. If extraction created an extra nested folder, navigate to the folder containing the solution.
+### 2.1 Download with Git (recommended)
 
-**B. GitHub (after this revision is integrated):** in a normal terminal:
+Open Start → Windows PowerShell. Click the copy icon in the top-right corner of this GitHub code block, paste into PowerShell and press Enter. This creates TRAMAVIREL under your Windows home and downloads the branch corresponding to this guide.
 
 ```powershell
-Set-Location $HOME
-if (Test-Path .\TRAMAVIREL) { throw 'TRAMAVIREL already exists; do not overwrite.' }
-git clone https://github.com/danny10/Orqelith.git TRAMAVIREL
-if ($LASTEXITCODE -ne 0) { throw 'Repository download failed.' }
-Set-Location .\TRAMAVIREL
-git --no-pager log -1 --oneline
+& {
+    $ErrorActionPreference = 'Stop'
+    Set-Location $HOME
+    if (Test-Path -LiteralPath '.\TRAMAVIREL') {
+        throw 'TRAMAVIREL already exists. Do not overwrite it.'
+    }
+    git clone --branch fix/instalacion-limpia-tramavirel --single-branch https://github.com/danny10/Orqelith.git TRAMAVIREL
+    if ($LASTEXITCODE -ne 0) { throw 'Repository download failed.' }
+    Set-Location -LiteralPath '.\TRAMAVIREL'
+    git --no-pager log -1 --oneline
+    if ($LASTEXITCODE -ne 0) { throw 'Could not verify the downloaded revision.' }
+}
 ```
 
-Authorize your GitHub account if required; never put tokens in the URL. The URL and internal project identifiers retain historical names for compatibility. Before merge the remote may not include this candidate.
+If Git prompts for authentication, sign in via your authorized GitHub account in the browser. Never put tokens in the URL. The final line shows the commit identifier and message. The historical URL is a technical identifier.
 
-For either route, in Windows PowerShell:
+### 2.2 Alternative: GitHub ZIP
+
+In the [repository for this version](https://github.com/danny10/Orqelith/tree/fix/instalacion-limpia-tramavirel), select **Code → Download ZIP**. Right-click the ZIP → Extract All. Move or rename the extracted folder to `TRAMAVIREL` under your home; never overwrite existing copies. The root contains `Orqelith.sln`, `scripts`, `frontend` and `docs`.
+
+### 2.3 Verify the directory
+
+Copy into Windows PowerShell:
 
 ```powershell
 Set-Location (Join-Path $HOME 'TRAMAVIREL')
@@ -135,7 +161,7 @@ Test-Path .\Orqelith.sln
 Test-Path .\scripts\SETUP_WINDOWS.ps1
 ```
 
-Both checks must return `True`. If you selected a different directory, navigate there first. **Run all setup and startup commands from this root, not `frontend` or `scripts`.**
+The last two lines must return True. If not, locate the root containing the solution. Run subsequent commands from that root, not frontend or scripts.
 
 ## 3. Command 1 — install and configure
 
@@ -268,12 +294,12 @@ Open `http://localhost:4200`. Do not rerun commands 1 and 2, reinstall dependenc
 
 Local HTTP, Windows Authentication with creation rights, trusted development SQL certificate and DPAPI are exclusive to this development setup. Application authentication, policies, endpoints and contracts are unchanged.
 
-## 10. Fresh installation acceptance
+## 10. Final verification
 
-From the root, before merge, run the installer tests without SQL or real data:
+From the root, check setup without modifying databases:
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\TEST_LOCAL_SETUP.ps1
 ```
 
-Actual acceptance requires seven downloads, version checks, builds, 34 migrations, Global creation, six health checks, login/MFA, graceful shutdown, restart after reboot, and initial Postman tests. Git and SSMS images are reference material, not evidence of running this candidate. Record real clean-PC screenshots without credentials, tokens, MFA keys or personal data. Windows/SQL Server execution is not available in the preparation environment.
+Verify 34 migrations, six health endpoints returning HTTP 200, Global sign-in with MFA, initial Postman requests and restart without repeating setup. See [testing](TESTING.md). Never share credentials or screenshots of secrets.
