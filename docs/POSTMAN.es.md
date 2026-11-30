@@ -1,4 +1,4 @@
-> **Estado vigente E1-R9 / E6 (29/11/2026):** 12/12 bloques y 40/40 solicitudes P01–P03 aprobados; 551/551 pruebas automatizadas no SQL. Consulte [acta y pendientes](VALIDACION-E1-R9.es.md). Formato C# y Gitleaks del código limpio E5 aprobados; original actualizado, 34/34 migraciones y arranque local confirmado. Las cifras anteriores son históricas. CI remoto, historial Git, CodeQL, pruebas SQL aisladas, instalación limpia y producción pendientes.
+# y Gitleaks del código limpio E5 aprobados; original actualizado, 34/34 migraciones y arranque local confirmado. Las cifras anteriores son históricas. CI remoto, historial Git, CodeQL, pruebas SQL aisladas, instalación limpia y producción pendientes.
 
 # Guía de Postman — instalación nueva y pruebas
 
@@ -6,7 +6,7 @@
 
 ## 1. Antes de importar
 
-Completa la guía de instalación desde cero: variables SQL, migraciones, bootstrap offline del primer Global y arranque de APIs. **No usar las bases originales ni un servidor productivo.** La colección contiene 207 solicitudes; no es un Runner integral. Se aprobaron las 40 solicitudes P01–P03; las demás no se acreditan en esta campaña. Se conservan los casos anteriores y se incorporan rutas de Fase 3; los escenarios antiguos avanzados requieren revisión y preparación adicional antes de cada envío.
+Completa la [instalación](SETUP.es.md), crea el primer Administrador Global y arranca las APIs. Usa exclusivamente bases de pruebas de TRAMAVIREL. La colección contiene 207 solicitudes organizadas por escenarios; algunas cambian el contexto de seguridad, revocan sesiones o crean movimientos financieros. Ejecuta las carpetas según sus precondiciones y orden, no mediante Run all.
 
 1. En Postman Desktop pulsa Import y selecciona `postman/Orqelith.postman_collection.json` y `postman/Orqelith.postman_environment.example.json`. Selecciona el entorno importado. No reemplaces tu entorno privado de trabajo.
 2. En Environments, usa los valores locales, no compartidos. Define `confirmarValidacion` = `BD_AISLADA_VERIFICADA` exclusivamente tras comprobar los tres destinos SQL aislados. La barrera de colección limita localhost:5101–5103; **no verifica físicamente SQL**. Nunca Run all. Desactiva cookie jar en pruebas Bearer normales o limpia las cookies locales antes de iniciar; usa el transporte cookie exclusivamente en su carpeta específica.
@@ -39,7 +39,7 @@ Completa la guía de instalación desde cero: variables SQL, migraciones, bootst
 | 12 | Crear B y sus propios clientes/cobro, comprobar aislamiento desde A | 201/200/404 |
 | 13–25 | Escenarios avanzados independientes: correo deshabilitado, revocación, paginación, suspensión, cookies, regresiones | Preparar contextos y versiones primero; no ejecutar en bloque |
 
-Los escenarios 13–25 pueden invalidar tokens, desactivar cuentas y cambiar estados. Vuelve a hacer login, seleccionar contexto y releer detalles para obtener las versiones; si `orgBToken` dejó de ser vigente, autentica una sesión separada de Global para B o repite el cambio de contexto y actualiza las variables del escenario. No uses JWT de A como B. Para caso de versión antigua, conserva `oldRowVersion` antes del cambio. En pruebas de lote lee primero el impacto y copia IDs/versiones de esa respuesta; para sesión usa `data.items` del listado (contrasta respuesta real). En pruebas browser usa su propio handle/cookies, no mezcles con refresh JSON. Los casos de seguridad de correo deshabilitado esperan rechazo; confirmación con token deliberadamente inválido devuelve 401. No crear tokens de confirmación en SQL. Los casos avanzados no se han certificado como una secuencia automática desde cero.
+Los escenarios 13–25 pueden invalidar tokens, desactivar cuentas y cambiar estados. Vuelve a hacer login, seleccionar contexto y releer detalles para obtener las versiones; si `orgBToken` dejó de ser vigente, autentica una sesión separada de Global para B o repite el cambio de contexto y actualiza las variables del escenario. No uses JWT de A como B. Para caso de versión antigua, conserva `oldRowVersion` antes del cambio. En pruebas de lote lee primero el impacto y copia IDs/versiones de esa respuesta; para sesión usa `data.items` del listado (contrasta respuesta real). En pruebas browser usa su propio handle/cookies, no mezcles con refresh JSON. Los casos de seguridad de correo deshabilitado esperan rechazo; confirmación con token deliberadamente inválido devuelve 401. No crear tokens de confirmación en SQL. Cada caso avanzado tiene sus propias precondiciones.
 
 ## 4. Cómo interpretar resultados y recuperar una prueba
 
@@ -50,9 +50,9 @@ Un `Test Results` verde indica que la aserción de esa petición pasó, no que t
 Tras `03.05`, ejecutar `03.05a–c`; tras `03.08`, ejecutar `03.08a–d`; tras `04.17`, ejecutar `04.17a–c`. No volver a leer el recurso entre la captura de la versión anterior y el intento obsoleto. Los PUT capturan versiones nuevas solo tras éxito; las negativas no las reemplazan. `18.04` usa la versión real vigente de Persona B (`personaBRowVersion`) para comprobar 404 por aislamiento, no 400 de validación. Ver [contrato y pruebas](CONCURRENCY-COMMERCIAL.es.md).
 
 
-## Validación E1-R9 con cuentas y bases existentes (P01–P03)
+## Regresión de clientes, cobros y aislamiento (P01–P03)
 
-Esta sección documenta la campaña ya aprobada, no ordena repetirla. Para una futura ejecución autorizada, usa exclusivamente las tres bases aisladas verificadas, cuentas existentes y datos comerciales ficticios. No uses Runner completo. No crees bases ni administradores para reproducir el cierre. La instalación nueva descrita arriba es un flujo diferente.
+Esta sección describe una regresión específica sobre una instalación de pruebas configurada. Usa las tres bases aisladas, cuentas de prueba existentes y datos ficticios. No uses Runner completo ni crees un administrador adicional. Consulta el acta de validación para resultados históricos.
 
 1. Con Global autenticado mediante 01.04, verifica el destino B y entra con 02.03. Confirma que las altas de Clientes/Cobros permiten el escenario; si están pausadas, registra el estado y solo reanuda temporalmente con autorización y motivo. Un 409 de admisión no es un conflicto de RowVersion. Restaura la configuración al finalizar.
 2. P01: ejecuta 03.01–03.08d, incluyendo las letras, en orden. P02: 04.01–04.18, incluyendo 04.17a–c. Revisa HTTP y Test Results; no reejecutes escrituras ni regeneres claves de idempotencia. Si expira el contexto Global, 13.02 rota el refresh del contexto actual; si falla, 01.04 y 02.03 con B. Conserva los IDs y las versiones. El inventario exacto está en [Acta E1-R9](VALIDACION-E1-R9.es.md).

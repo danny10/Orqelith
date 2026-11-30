@@ -27,7 +27,7 @@ Login, MFA, profile, account security, sessions, organization and user administr
 
 ## Security and integration
 
-In-memory access token and HttpOnly refresh. Guards support UX; APIs enforce session, tenant and permissions. Handle 401, 403, 404, 409 and 429 without aggressive retries. No client secrets or unsafe HTML. Commercial listings use POST JSON; newer administration lists may use GET query parameters as contracted. SignalR is notification infrastructure, not guaranteed delivery; administration uses silent refresh. Full Angular SignalR integration is not claimed.
+In-memory access token and HttpOnly refresh. Guards support UX; APIs enforce session, tenant and permissions. Handle 401, 403, 404, 409 and 429 without aggressive retries. No client secrets or unsafe HTML. Commercial listings use POST JSON; newer administration lists may use GET query parameters as contracted. Clientes and Cobros APIs publish SignalR notifications through `/hubs/tenant`; Angular administration refreshes lists silently using foreground events. SignalR notifications do not replace reading persisted state.
 
 ## Development and formatting
 

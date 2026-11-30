@@ -1,4 +1,4 @@
-> **Current E1-R9 / E6 status (2026-11-29):** 12/12 blocks and 40/40 P01–P03 requests passed; 551/551 non-SQL automated tests. See [record and pending items](VALIDACION-E1-R9.md). C# formatting and clean E5 source Gitleaks scan passed; original installation updated, 34/34 migrations and local startup confirmed. Earlier figures are historical. Hosted CI, Git history scan, CodeQL, isolated SQL tests, clean install and production remain pending.
+# formatting and clean E5 source Gitleaks scan passed; original installation updated, 34/34 migrations and local startup confirmed. Earlier figures are historical. Hosted CI, Git history scan, CodeQL, isolated SQL tests, clean install and production remain pending.
 
 # Postman guide — fresh installation and testing
 
@@ -6,7 +6,7 @@
 
 ## 1. Before importing
 
-Complete the [fresh setup](SETUP.md): SQL variables, migrations, first Global offline bootstrap and API startup. Use **isolated databases only**, never original or production data. The collection contains 207 requests. The 40 P01–P03 requests passed; the remaining requests are not credited in this campaign; legacy advanced scenarios require preparation and review before each Send. Never run the whole collection.
+Complete [setup](SETUP.md), create the first Global Administrator and start the APIs. Use isolated TRAMAVIREL test databases only. The collection contains 207 requests organized by scenario; some change security context, revoke sessions or create financial movements. Follow the documented prerequisites and order rather than Run all.
 
 1. In Postman Desktop choose Import, select `postman/Orqelith.postman_collection.json` and `postman/Orqelith.postman_environment.example.json`, then select the imported environment. Do not replace your private working environment.
 2. Enter private local values in Environments. Set `confirmarValidacion` to `BD_AISLADA_VERIFICADA` only after independently confirming all three isolated SQL destinations. The collection restricts localhost ports 5101–5103; this is not proof of actual SQL identity. Disable or clear the cookie jar for bearer tests, use cookies only for their separate transport scenario.
