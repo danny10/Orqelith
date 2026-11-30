@@ -112,7 +112,9 @@ Launch SSMS from Start. If necessary, choose Object Explorer → Connect → Dat
 | Encryption | Mandatory |
 | Trust Server Certificate | Only if needed for this self-signed local development connection |
 
-![Official connection dialog screenshot (Microsoft Learn)](https://learn.microsoft.com/es-es/ssms/quickstarts/media/ssms-connect-query-sql-server/ssms-21-modern-connection-dialog-preview.png) shows SSMS 21 as a visual reference; the appearance can vary. See [official illustrated connection tutorial](https://learn.microsoft.com/es-es/ssms/quickstarts/ssms-connect-query-sql-server#conexión-a-una-instancia-de-sql-server).
+![Official connection dialog screenshot (Microsoft Learn)](https://learn.microsoft.com/es-es/ssms/quickstarts/media/ssms-connect-query-sql-server/ssms-21-modern-connection-dialog-preview.png)
+
+The screenshot shows SSMS 21 as a visual reference; the appearance can vary. See [official illustrated connection tutorial](https://learn.microsoft.com/es-es/ssms/quickstarts/ssms-connect-query-sql-server#conexión-a-una-instancia-de-sql-server).
 
 Choose Connect. In SSMS, click New Query and select `master` in the database selector on `localhost\SQLEXPRESS`. Paste the following SQL and press F5 (do not run it in PowerShell):
 

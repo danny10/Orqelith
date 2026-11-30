@@ -112,7 +112,9 @@ Abre SQL Server Management Studio desde Inicio. Si no se abre la ventana de cone
 | Cifrado | Obligatorio / Mandatory |
 | Confiar en el certificado del servidor | Marcar solo para esta conexión de desarrollo local con certificado autofirmado, si es necesario |
 
-![Captura oficial de la ventana de conexión de SSMS (referencia visual, Microsoft Learn)](https://learn.microsoft.com/es-es/ssms/quickstarts/media/ssms-connect-query-sql-server/ssms-21-modern-connection-dialog-preview.png). La captura usa SSMS 21; los campos descritos también están documentados para la interfaz moderna, y su apariencia puede variar. [Tutorial oficial con más capturas](https://learn.microsoft.com/es-es/ssms/quickstarts/ssms-connect-query-sql-server#conexión-a-una-instancia-de-sql-server).
+![Captura oficial de la ventana de conexión de SSMS (referencia visual, Microsoft Learn)](https://learn.microsoft.com/es-es/ssms/quickstarts/media/ssms-connect-query-sql-server/ssms-21-modern-connection-dialog-preview.png)
+
+La captura usa SSMS 21; los campos descritos también están documentados para la interfaz moderna, y su apariencia puede variar. [Tutorial oficial con más capturas](https://learn.microsoft.com/es-es/ssms/quickstarts/ssms-connect-query-sql-server#conexión-a-una-instancia-de-sql-server).
 
 Pulsa Conectar. En SSMS, selecciona Nueva consulta; en el selector de base de datos de la barra superior elige `master` en `localhost\SQLEXPRESS`. Copia este código y pulsa F5 (no lo ejecutes en PowerShell):
 
