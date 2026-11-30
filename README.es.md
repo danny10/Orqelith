@@ -1,4 +1,4 @@
-> **Referencia vigente (29/11/2026):** [Identidad, compatibilidad y evidencia de la versión base](docs/IDENTITY.es.md). La base `c2a1702` (PR #23) tiene compilación Release local confirmada y CI previo aprobado (329 pruebas backend sin SQL y 33 SQL); el cambio de marca aún requiere validación. Los cortes anteriores se conservan como evidencia histórica.
+> **Referencia vigente (29/11/2026):** [Identidad, compatibilidad y evidencia](docs/IDENTITY.es.md). Identidad TRAMAVIREL integrada en `17d1982` según evidencia del titular; resultados anteriores de `c2a1702` (PR #23) son históricos. Instalación limpia de esta revisión candidata pendiente de ejecución.
 
 > **Corte histórico E1-R9 / E6 (29/11/2026):** 12/12 bloques y 40/40 solicitudes P01–P03 aprobados; 551/551 pruebas automatizadas no SQL. Consulte [acta y pendientes](docs/VALIDACION-E1-R9.es.md). Formato C# y Gitleaks del código limpio E5 aprobados; original actualizado, 34/34 migraciones y arranque local confirmado. Las cifras anteriores son históricas. CI remoto, historial Git, CodeQL, pruebas SQL aisladas, instalación limpia y producción pendientes.
 
@@ -24,11 +24,13 @@ Tramavirel es una plataforma de gestión para profesionales independientes y emp
 
 ## Stack y módulos
 
+La tabla usa los nombres de base de la **instalación nueva**. Las bases históricas `OrqelithAuthDb`, `OrqelithClientesDb`, `OrqelithCobrosDb` no se renombran ni migran automáticamente. Los identificadores internos se conservan.
+
 | Proyecto | Responsabilidad | Base de datos |
 |---|---|---|
-| `OrqelithAuth` | Usuarios, roles, MFA, sesiones, organizaciones y membresías | `OrqelithAuthDb` |
-| `OrqelithClientes` | Personas y empresas cliente, filtradas por organización | `OrqelithClientesDb` |
-| `OrqelithCobros` | Cobros, pagos, abonos, saldos, movimientos e idempotencia | `OrqelithCobrosDb` |
+| `OrqelithAuth` | Usuarios, roles, MFA, sesiones, organizaciones y membresías | `TramavirelAuthDb` |
+| `OrqelithClientes` | Personas y empresas cliente, filtradas por organización | `TramavirelClientesDb` |
+| `OrqelithCobros` | Cobros, pagos, abonos, saldos, movimientos e idempotencia | `TramavirelCobrosDb` |
 | `OrqelithCommon` | JWT, autorización, excepciones y utilidades compartidas | Sin base propia |
 
 **Tecnología:** Angular/Material 22.3.0 · TypeScript · Vitest 4.1.12 · .NET 10 · ASP.NET Core · EF Core 10 · SQL Server · Identity · JWT/refresh rotation · TOTP MFA · Serilog · Swagger/OpenAPI · xUnit · Postman. SQL Server se ejecuta de forma local o independiente; **Docker es opcional**.
@@ -44,7 +46,7 @@ Tramavirel es una plataforma de gestión para profesionales independientes y emp
 
 ## Inicio rápido — Windows, sin Docker
 
-Sigue [instalación completa](docs/SETUP.es.md): instala requisitos, configura variables SQL y JWT, aplica migraciones, crea primer Global offline, inicia API, activa MFA, prueba Postman y ejecuta Angular. La guía manual evita el problema conocido de `SETUP_WINDOWS.ps1`. No requiere SMTP. Para actualización sin pérdida de datos consulta [respaldos](docs/BACKUP-RECOVERY.es.md).
+Sigue [instalación completa](docs/SETUP.es.md): instala requisitos, configura variables SQL y JWT, aplica migraciones, crea primer Global offline, inicia API, activa MFA, prueba Postman y ejecuta Angular. La ruta nueva automatiza instalación, bootstrap y arranque de las tres API y Angular; requiere validación limpia. No requiere SMTP. Para actualización sin pérdida de datos consulta [respaldos](docs/BACKUP-RECOVERY.es.md).
 
 ## Probar con Postman
 

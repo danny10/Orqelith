@@ -1,4 +1,4 @@
-> **Current reference (2026-11-29):** [Identity, compatibility and baseline evidence](docs/IDENTITY.md). Baseline `c2a1702` (PR #23) has confirmed local Release build and prior CI results (329 non-SQL backend tests and 33 SQL tests); the rebranding still requires validation. Earlier cutoffs are retained as historical evidence.
+> **Current reference (2026-11-29):** [Identity, compatibility and evidence](docs/IDENTITY.md). TRAMAVIREL identity integrated in `17d1982` according to maintainer evidence; prior results for `c2a1702` (PR #23) are historical. Clean installation of this candidate remains unexecuted.
 
 > **Historical E1-R9 / E6 status (2026-11-29):** 12/12 blocks and 40/40 P01–P03 requests passed; 551/551 non-SQL automated tests. See [record and pending items](docs/VALIDACION-E1-R9.md). C# formatting and clean E5 source Gitleaks scan passed; original installation updated, 34/34 migrations and local startup confirmed. Earlier figures are historical. Hosted CI, Git history scan, CodeQL, isolated SQL tests, clean install and production remain pending.
 
@@ -24,11 +24,13 @@ Tramavirel is a business platform for freelancers and businesses, covering ident
 
 ## Stack and services
 
+The table uses **fresh installation** database names. Historical `OrqelithAuthDb`, `OrqelithClientesDb`, `OrqelithCobrosDb` are not renamed or migrated automatically. Internal identifiers are retained.
+
 | Project | Responsibility | Database |
 |---|---|---|
-| `OrqelithAuth` | Identity, roles, MFA, sessions, tenant organizations and memberships | `OrqelithAuthDb` |
-| `OrqelithClientes` | Individual and business customers, tenant-scoped | `OrqelithClientesDb` |
-| `OrqelithCobros` | Charges, payments, installments, balances, ledger and idempotency | `OrqelithCobrosDb` |
+| `OrqelithAuth` | Identity, roles, MFA, sessions, tenant organizations and memberships | `TramavirelAuthDb` |
+| `OrqelithClientes` | Individual and business customers, tenant-scoped | `TramavirelClientesDb` |
+| `OrqelithCobros` | Charges, payments, installments, balances, ledger and idempotency | `TramavirelCobrosDb` |
 | `OrqelithCommon` | Shared JWT/security, exception handling and utilities | None |
 
 **Stack:** .NET 10 · ASP.NET Core · EF Core 10 · SQL Server · Identity · JWT/refresh rotation · TOTP MFA · Serilog · Swagger/OpenAPI · xUnit · Postman. Docker is **optional**, not required for local development.
@@ -44,7 +46,7 @@ Tramavirel is a business platform for freelancers and businesses, covering ident
 
 ## Quick start — Windows without Docker
 
-Follow [full setup](docs/SETUP.md): prerequisites, SQL variables and JWT, migrations, first offline Global bootstrap, API startup, MFA, Postman, Angular. Manual route avoids the known setup script issue. SMTP not required. [Backup and upgrade](docs/BACKUP-RECOVERY.md).
+Follow [full setup](docs/SETUP.md): prerequisites, SQL variables and JWT, migrations, first offline Global bootstrap, API startup, MFA, Postman, Angular. The new route automates installation, bootstrap and startup of all three APIs and Angular; clean acceptance is pending. SMTP not required. [Backup and upgrade](docs/BACKUP-RECOVERY.md).
 
 ## Test with Postman
 

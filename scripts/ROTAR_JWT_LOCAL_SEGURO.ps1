@@ -1,5 +1,21 @@
-param([string]$Proyecto = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path)
+﻿param([string]$Proyecto = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path)
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'LOCAL_CONFIG.ps1')
+if (Test-TramavirelFreshConfiguration $Proyecto) {
+    Assert-TramavirelEnvironment $Proyecto
+    Assert-TramavirelPorts @(5101,5102,5103)
+    Get-TramavirelLocalKey $Proyecto | Out-Null
+    if ((Read-Host 'Invalida JWT anteriores. Escriba ROTAR JWT para confirmar') -cne 'ROTAR JWT') { throw 'Cancelado.' }
+    $file = Join-Path $Proyecto 'secrets.tramavirel.json'
+    $temp = Join-Path $Proyecto ('secrets.tramavirel.' + [Guid]::NewGuid().ToString('N') + '.json')
+    $backup = Join-Path $Proyecto ('secrets.tramavirel.' + [Guid]::NewGuid().ToString('N') + '.json')
+    try {
+        Write-TramavirelNewJson $temp ([PSCustomObject]@{ProtectedJwtKey=(New-TramavirelProtectedKey)})
+        [IO.File]::Replace($temp,$file,$backup)
+    } finally { if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp } }
+    Write-Host 'Clave local renovada. Inicia las APIs e inicia sesion nuevamente. Respaldo cifrado guardado localmente.'
+    return
+}
 if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) { throw 'Falta SDK dotnet.' }
 if (([Environment]::GetEnvironmentVariable('Jwt__Key','User')) -or
     ([Environment]::GetEnvironmentVariable('Jwt__Key','Machine')) -or

@@ -1,8 +1,12 @@
 # Changelog / Historial de cambios
 
+## Unreleased — Fresh Windows setup / Instalación limpia Windows
+
+- Candidate based on integrated `17d1982`: guided ES/EN installation, official links, fresh Tramavirel database names, local-only configuration and DPAPI-protected JWT, Windows PowerShell SQL builder fix, existing migration counts, offline Global bootstrap and four-terminal startup. Installer tests added; actual Windows/SQL acceptance pending. Existing databases, API contracts, frontend, dependencies and schema unchanged. / Candidato sobre `17d1982`: instalación ES/EN, enlaces oficiales, bases nuevas Tramavirel, configuración privada y JWT protegido por DPAPI, corrección del builder SQL, verificación de migraciones, Global offline y arranque de cuatro terminales. Pruebas del instalador añadidas; aceptación Windows/SQL pendiente. Bases existentes, contratos, frontend, dependencias y esquema sin cambios.
+
 ## Unreleased — Tramavirel identity / Identidad Tramavirel
 
-- Rebrand visible Angular labels, logo and favicon; preserve all functional code and technical identifiers. Add proprietary-rights notice, security and contribution policies and bilingual identity/roadmap references. Validation pending. / Actualiza nombre visible, logotipo y favicon Angular; conserva lógica e identificadores técnicos. Añade reserva de derechos, políticas de seguridad y contribución y referencias bilingües de identidad y roadmap. Validación pendiente.
+- Rebrand visible Angular labels, logo and favicon; preserve all functional code and technical identifiers. Add proprietary-rights notice, security and contribution policies and bilingual identity/roadmap references. Integrated in `17d1982` per maintainer evidence. / Actualiza nombre visible, logotipo y favicon Angular; conserva lógica e identificadores técnicos. Añade reserva de derechos, políticas de seguridad y contribución y referencias bilingües de identidad y roadmap. Integrado en `17d1982` según evidencia del titular.
 
 ## Unreleased — B2.8 .NET servicing / Mantenimiento .NET
 

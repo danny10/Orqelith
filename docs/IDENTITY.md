@@ -6,13 +6,13 @@ TRAMAVIREL (formerly Orqelith) is a modular business management platform under d
 
 ## Technical compatibility
 
-Keep `Orqelith.sln`, .NET project paths/names, namespaces, assemblies, Angular/npm configuration, Postman identifiers/files, Docker, workflows, variables, API routes, headers, cookies, storage and MFA keys, JWT, databases and migrations. Do not perform a global Orqelith-to-Tramavirel replacement. The GitHub name and local folders are not renamed by this package. The old SVG remains as a historical asset; branding views use the new local PNG.
+Keep `Orqelith.sln`, .NET project paths/names, namespaces, assemblies, Angular/npm configuration, Postman identifiers/files, Docker, workflows, variables, API routes, headers, cookies, storage and MFA keys, JWT, existing databases and migrations. Fresh installations configure `TramavirelAuthDb`, `TramavirelClientesDb` and `TramavirelCobrosDb` without renaming existing databases. Do not perform a global Orqelith-to-Tramavirel replacement. The GitHub name and local folders are not renamed by this package. The old SVG remains as a historical asset; branding views use the new local PNG.
 
 ## Evidence and scope
 
 - Git baseline `c2a1702`, PR #23, dated 2026-11-29: 329 non-SQL backend tests and 33 SQL tests passed in candidate CI; post-merge checks confirmed by the maintainer; local validation confirmed NuGet restore, Release build and EF CLI 10.0.15.
 - Prior E1-R9 evidence: 12/12 blocks, 40/40 Postman requests and 222 Vitest tests; do not attribute these results to the new identity without validation.
 - B3: 20/20 files restored with SHA-256 verification; SQL database recovery not tested. Local SDK/runtime, CodeQL/Semgrep and SQL recovery deferred; no global environment changes or changes to other projects. RS256 pending and out of scope.
-- Rebranding changes presentation and documentation only, not methods, contracts, dependencies, tests or schema. Validate build and light/dark presentation, login, initial password change, sidebar and favicon before integration.
+- Identity integrated in `17d1982` according to maintainer evidence: build, frontend tests and visual review of login, light/dark mode, favicon, menu and other documented flows. No new execution of every suite is claimed. Rebranding changed presentation and documentation, not methods, contracts, dependencies or schema. The subsequent installation candidate awaits acceptance.
 - Accounting, human resources, payroll and new modules belong to the [roadmap](ROADMAP.md); they are not represented as implemented.
-- DNDA application has not been filed; disclose AI assistance and confirm the scope of human authorship before filing. Do not confuse copyright registration with SIC trademark registration.
+- The owner reports the DNDA application was submitted and is under review; no granted certificate is claimed. SIC trademark/logo registration is deferred. Do not publish the filing number or personal information.
