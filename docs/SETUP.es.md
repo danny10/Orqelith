@@ -263,11 +263,12 @@ Después de que el comando 1 termine correctamente y hayas verificado las tres b
         throw 'No se encontro el script. Revisa la descarga.'
     }
     powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\CREAR_ADMIN_GLOBAL_LOCAL.ps1
-    if ($LASTEXITCODE -ne 0) { throw 'El comando no finalizo correctamente.' }
+    if ($LASTEXITCODE -eq 2) { Write-Host 'No se creo el administrador. Revisa el mensaje anterior.' -ForegroundColor Yellow }
+    elseif ($LASTEXITCODE -ne 0) { throw 'El comando no finalizo correctamente.' }
 }
 ```
 
-Cuando pregunte correo, escribe uno propio o, exclusivamente para prueba local sin correo real, `admin@tramavirel.test`. Pulsa Enter. Cuando pregunte contraseña, escribe una nueva y única de al menos 12 caracteres, con 4 caracteres distintos, mayúsculas, minúsculas, números y símbolos. La escritura está oculta; es normal no ver los caracteres. Pulsa Enter. No hay contraseña de ejemplo universal. Guarda la contraseña en tu gestor personal.
+Cuando pregunte correo, escribe uno propio o, exclusivamente para una prueba local sin correo real, `admin@tramavirel.test`. Pulsa Enter. El script muestra los requisitos de contraseña: al menos 12 caracteres y 4 diferentes, una mayúscula (A-Z), una minúscula (a-z), un número (0-9) y un carácter no alfanumérico (por ejemplo `!` o `#`). Escribe una contraseña nueva y única; la entrada está oculta. Pulsa Enter y repítela cuando se solicite. Si no cumple los requisitos o no coincide, el script te indica qué corregir y vuelve a pedirla sin iniciar el backend. Si aparece un rechazo del servicio después de la validación local, detente y conserva solo el mensaje sin credenciales. No existe una contraseña predeterminada. Guarda tu contraseña en un gestor seguro.
 
 El comando offline crea un Global activo con correo confirmado, asigna `AdministradorGlobal`, registra la auditoría y se niega a crear otro por esta vía. Resultado esperado: `Administrador Global creado. Active MFA antes de administrar organizaciones.` No inyectes credenciales en SQL ni repitas el comando si ya existe un Global. La cuenta SQL de Windows y el Administrador Global de TRAMAVIREL son cuentas diferentes.
 

@@ -9,6 +9,7 @@ if (-not (Test-Path (Join-Path $root 'OrqelithAuth\appsettings.Development.json'
     throw 'Configure primero Auth local con SETUP_WINDOWS.ps1 o una configuracion privada equivalente.'
 }
 . (Join-Path $PSScriptRoot 'LOCAL_CONFIG.ps1')
+. (Join-Path $PSScriptRoot 'BOOTSTRAP_INPUT.ps1')
 $fresh = Test-TramavirelFreshConfiguration $root
 Assert-TramavirelPorts @(5101)
 if ($fresh) {
@@ -16,13 +17,15 @@ if ($fresh) {
     $service = Get-TramavirelServices | Where-Object { $_.Project -eq 'OrqelithAuth' }
     Get-TramavirelLocalConnection $root $service | Out-Null
 }
-Write-Host 'TRAMAVIREL offline bootstrap: crea UN Global si no existe.'
-$email = Read-Host 'Correo NUEVO del Administrador Global'
-if ($email -notmatch '^[^@\s]+@[^@\s]+\.[^@\s]+$') { throw 'Correo invalido.' }
-$passwordSecure = Read-Host -AsSecureString 'Contrasena fuerte (oculta)'
-$ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($passwordSecure)
-try { $password = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr) }
-finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr) }
+Write-Host ''
+Write-Host 'TRAMAVIREL - Crear Administrador Global' -ForegroundColor Cyan
+Write-Host 'Este procedimiento crea una sola cuenta global si todavia no existe.'
+do {
+    $email = Read-Host 'Correo NUEVO del Administrador Global'
+    if ($email -match '^[^@\s]+@[^@\s]+\.[^@\s]+$') { break }
+    Write-Host 'Correo invalido. Introduce una direccion completa.' -ForegroundColor Yellow
+} while ($true)
+$password = Read-TramavirelBootstrapPassword
 $oldEmail = [Environment]::GetEnvironmentVariable('ORQ_BOOTSTRAP_EMAIL','Process')
 $oldPass = [Environment]::GetEnvironmentVariable('ORQ_BOOTSTRAP_PASSWORD','Process')
 $oldEnv = [Environment]::GetEnvironmentVariable('ASPNETCORE_ENVIRONMENT','Process')
@@ -38,7 +41,13 @@ try {
     try {
         if ($fresh) { & dotnet run --project OrqelithAuth --configuration Release --no-restore --no-launch-profile -- --bootstrap-global }
         else { & dotnet run --project OrqelithAuth --no-launch-profile -- --bootstrap-global }
-        if ($LASTEXITCODE -ne 0) { throw 'Bootstrap fallido. No intentes crear roles por SQL. Revisa el mensaje del servicio.' }
+        $bootstrapExitCode = $LASTEXITCODE
+        if ($bootstrapExitCode -eq 2) {
+            Write-Host 'No se creo el administrador. La validacion del servicio rechazo la contrasena.' -ForegroundColor Yellow
+            Write-Host 'Si la validacion local fue correcta, conserva solo el mensaje del error y solicita revision. No compartas la contrasena.'
+            exit 2
+        }
+        if ($bootstrapExitCode -ne 0) { throw 'Bootstrap fallido. No intentes crear roles por SQL. Revisa el mensaje del servicio.' }
     }
     finally { Pop-Location }
 }
@@ -52,6 +61,5 @@ finally {
         $env:AUTH_DB_CONNECTION_STRING = $oldConnection
     }
     $password = $null
-    $passwordSecure.Dispose()
 }
 Write-Host 'Listo. Ejecuta INICIAR_LOCAL.ps1 y abre http://localhost:4200. Configura MFA.' -ForegroundColor Green

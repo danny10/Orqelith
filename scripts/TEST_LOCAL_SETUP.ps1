@@ -3,6 +3,7 @@
 param()
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'LOCAL_CONFIG.ps1')
+. (Join-Path $PSScriptRoot 'BOOTSTRAP_INPUT.ps1')
 $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $script:passed = 0
 function Assert-True([bool]$Condition, [string]$Description) {
@@ -15,11 +16,26 @@ function Assert-Throws([scriptblock]$Action, [string]$Description) {
     try { & $Action | Out-Null } catch { $failed = $true }
     Assert-True $failed $Description
 }
-foreach ($name in 'LOCAL_CONFIG.ps1','SETUP_WINDOWS.ps1','INICIAR_LOCAL.ps1','CREAR_ADMIN_GLOBAL_LOCAL.ps1','ROTAR_JWT_LOCAL_SEGURO.ps1','TEST_LOCAL_SETUP.ps1') {
+foreach ($name in 'LOCAL_CONFIG.ps1','BOOTSTRAP_INPUT.ps1','SETUP_WINDOWS.ps1','INICIAR_LOCAL.ps1','CREAR_ADMIN_GLOBAL_LOCAL.ps1','ROTAR_JWT_LOCAL_SEGURO.ps1','TEST_LOCAL_SETUP.ps1') {
     $tokens = $null; $errors = $null
     [void][System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot $name),[ref]$tokens,[ref]$errors)
     Assert-True ($errors.Count -eq 0) "Parse $name"
 }
+# Synthetic inputs only; never use or print a real password.
+$valid = 'TestOnly!24Zq'
+Assert-True (@(Get-TramavirelBootstrapPasswordErrors $valid).Count -eq 0) 'Valid bootstrap password'
+Assert-True (@(Get-TramavirelBootstrapPasswordErrors 'A1!b').Count -gt 0) 'Short password refused'
+Assert-True (@(Get-TramavirelBootstrapPasswordErrors 'TestOnly!Zqzz').Count -gt 0) 'Missing ASCII digit refused'
+Assert-True (@(Get-TramavirelBootstrapPasswordErrors 'testonly!24zq').Count -gt 0) 'Missing ASCII uppercase refused'
+Assert-True (@(Get-TramavirelBootstrapPasswordErrors 'TESTONLY!24ZQ').Count -gt 0) 'Missing ASCII lowercase refused'
+Assert-True (@(Get-TramavirelBootstrapPasswordErrors 'TestOnly24Zq').Count -gt 0) 'Missing non-alphanumeric refused'
+Assert-True (@(Get-TramavirelBootstrapPasswordErrors 'AaAaAaAaAaAa').Count -eq 3) 'Case-sensitive distinct character count'
+Assert-True (@(Get-TramavirelBootstrapPasswordErrors '').Count -eq 6) 'Empty password refused'
+Assert-True (@(Get-TramavirelBootstrapPasswordErrors '            ').Count -gt 0) 'Whitespace-only refused'
+Assert-True (Test-TramavirelBootstrapPasswordMatch $valid $valid) 'Exact confirmation accepted'
+Assert-True (-not (Test-TramavirelBootstrapPasswordMatch $valid 'testOnly!24Zq')) 'Case mismatch refused'
+Assert-True (-not (Test-TramavirelBootstrapPasswordMatch $valid ($valid + ' '))) 'Trailing space mismatch refused'
+$valid = $null
 $services = @(Get-TramavirelServices)
 Assert-True ($services.Count -eq 3) 'Three services'
 Assert-True ((($services | ForEach-Object { $_.Database }) -join ',') -ceq 'TramavirelAuthDb,TramavirelClientesDb,TramavirelCobrosDb') 'New database names'

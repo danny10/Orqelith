@@ -263,11 +263,12 @@ After command 1 completes successfully and all three databases are verified in S
         throw 'Script not found. Check the download.'
     }
     powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\CREAR_ADMIN_GLOBAL_LOCAL.ps1
-    if ($LASTEXITCODE -ne 0) { throw 'Command did not complete successfully.' }
+    if ($LASTEXITCODE -eq 2) { Write-Host 'Administrator was not created. Review the message above.' -ForegroundColor Yellow }
+    elseif ($LASTEXITCODE -ne 0) { throw 'Command did not complete successfully.' }
 }
 ```
 
-At the email prompt enter your own email, or `admin@tramavirel.test` exclusively as a fictional local test account with no real email delivery. Press Enter. Choose a unique password with at least 12 characters, 4 distinct characters, uppercase, lowercase, number and symbol. Password entry is hidden. Press Enter and save it in your personal password manager. There is no universal default password.
+At the email prompt enter your own email, or `admin@tramavirel.test` only for a fictional local test account without email delivery. Press Enter. The script displays the password requirements: at least 12 characters and 4 distinct characters, an uppercase (A-Z) and lowercase (a-z) letter, a digit (0-9), and a non-alphanumeric character (for example `!` or `#`). Enter a new unique password; input is hidden. Press Enter and confirm when prompted. If a requirement fails or the confirmation does not match, the script explains what to correct and prompts again without starting the backend. If the service rejects the locally validated input, stop and retain only the message, without credentials. There is no default password. Store it in a secure password manager.
 
 The offline bootstrap creates one active, confirmed user, assigns `AdministradorGlobal`, records the audit and rejects creation of a second Global through this route. Expected message: `Administrador Global creado. Active MFA antes de administrar organizaciones.` Do not insert users through SQL or repeat the bootstrap when a Global exists. Your Windows SQL login and the TRAMAVIREL Global Administrator are different accounts.
 
