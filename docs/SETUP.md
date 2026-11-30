@@ -316,8 +316,8 @@ All should return 200. Health checks do not replace SQL destination verification
 
 ## 6. First login and MFA
 
-1. Enter the email/password you created. Open your account menu → **Seguridad de mi cuenta** (Account Security; `/seguridad` when authenticated).
-2. In multifactor authentication, enter your password and click **Configurar autenticador**. A TOTP key appears; never share or screenshot it.
+1. Enter the email/password you created. If the Global Administrator has not verified MFA, **Protege tu cuenta** (Protect your account) opens automatically. Organizations and other modules remain unavailable until MFA is completed; refreshing or changing the URL does not remove the requirement. You can sign out and continue later.
+2. Confirm your password and click **Configurar autenticador**. A TOTP key appears; never share or screenshot it. If you refresh before activation, confirm your password again to obtain the key.
 3. In the phone authenticator, add an Other/TOTP account manually using that key. If manual key entry is not available, use another compatible TOTP app. Keep automatic phone time enabled.
 4. Enter the current six-digit code and click **Activar MFA**. Earlier sessions close; log in again with email, password and current code. Global MFA must remain enabled.
 5. Check the dashboard and organizations. Fresh databases contain no existing business data; use fictional test records. Email recovery is disabled for this route.

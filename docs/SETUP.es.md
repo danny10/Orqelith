@@ -316,8 +316,8 @@ Deben responder 200. `health` prueba disponibilidad y `health/ready` dependencia
 
 ## 6. Primer ingreso y MFA
 
-1. Introduce el correo y la contraseña que creaste en el comando 2. Abre el menú de tu cuenta → **Seguridad de mi cuenta** (ruta `http://localhost:4200/seguridad` si ya estás autenticado).
-2. En Autenticación multifactor, escribe tu contraseña y pulsa **Configurar autenticador**. Se muestra una clave TOTP; no compartas esa clave ni tomes capturas de ella.
+1. Introduce el correo y la contraseña que creaste en el comando 2. Si el Administrador Global todavía no ha verificado MFA, aparecerá automáticamente **Protege tu cuenta**. No podrás entrar a organizaciones ni a otros módulos hasta completar MFA; actualizar la página o cambiar la URL no elimina este requisito. Puedes cerrar sesión y continuar más tarde.
+2. Confirma tu contraseña y pulsa **Configurar autenticador**. Se muestra una clave TOTP; no compartas esa clave ni tomes capturas de ella. Si actualizas la página antes de activar MFA, confirma nuevamente tu contraseña para obtener la clave.
 3. Abre Microsoft Authenticator en el teléfono → agregar cuenta → otra cuenta (TOTP) → introducir código/clave manualmente; utiliza la clave que muestra la aplicación. Si la versión del autenticador no permite entrada manual, usa otro TOTP compatible. Mantén hora automática en el teléfono.
 4. Introduce el código vigente de 6 dígitos y pulsa **Activar MFA**. Se cierran sesiones anteriores; vuelve a iniciar sesión con correo, contraseña y código vigente. No desactives MFA para el Global.
 5. Comprueba que puedes entrar al panel y consultar organizaciones. Inicialmente las bases son nuevas; crea solo datos ficticios de prueba. La recuperación de cuenta por correo no está habilitada en esta ruta.

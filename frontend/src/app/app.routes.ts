@@ -1,6 +1,11 @@
 import { Observable } from 'rxjs';
 import { Routes } from '@angular/router';
-import { authGuard, initialPasswordGuard } from './core/guards/auth.guard';
+import {
+  authGuard,
+  initialMfaGuard,
+  initialPasswordGuard,
+  pendingGlobalMfaGuard,
+} from './core/guards/auth.guard';
 import {
   organizationGuard,
   organizationDetailGuard,
@@ -11,16 +16,19 @@ import { roleGuard } from './core/guards/role.guard';
 export const routes: Routes = [
   {
     path: 'auth/login',
+    canActivate: [pendingGlobalMfaGuard],
     loadComponent: () =>
       import('./features/auth/login/login.component').then((m) => m.LoginComponent),
   },
   {
     path: 'auth/confirmar-correo',
+    canActivate: [pendingGlobalMfaGuard],
     loadComponent: () =>
       import('./features/auth/confirm-email.component').then((m) => m.ConfirmEmailComponent),
   },
   {
     path: 'auth/recuperar',
+    canActivate: [pendingGlobalMfaGuard],
     loadComponent: () =>
       import('./features/auth/recovery.component').then((m) => m.RecoveryComponent),
   },
@@ -30,9 +38,16 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/auth/password-change.component').then((m) => m.PasswordChangeComponent),
   },
+  {
+    path: 'auth/configurar-mfa',
+    canActivate: [initialMfaGuard],
+    loadComponent: () =>
+      import('./features/auth/initial-mfa.component').then((m) => m.InitialMfaComponent),
+  },
   { path: 'auth/registro', redirectTo: 'auth/login', pathMatch: 'full' },
   {
     path: '403',
+    canActivate: [pendingGlobalMfaGuard],
     loadComponent: () =>
       import('./features/errors/forbidden.component').then((m) => m.ForbiddenComponent),
   },
@@ -196,6 +211,7 @@ export const routes: Routes = [
   },
   {
     path: '**',
+    canActivate: [pendingGlobalMfaGuard],
     loadComponent: () =>
       import('./features/errors/not-found.component').then((m) => m.NotFoundComponent),
   },
