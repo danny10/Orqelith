@@ -10,7 +10,7 @@ public sealed class ClientesDbContextFactory : IDesignTimeDbContextFactory<Clien
     {
         // El diseño del modelo no necesita conectarse a SQL Server.
         // Para aplicar migraciones, configurar la variable de entorno propia del servicio.
-        var connection = Environment.GetEnvironmentVariable("CLIENTES_DB_CONNECTION_STRING")
+        var connection = Environment.GetEnvironmentVariable("TRAMAVIREL_CLIENTES_DB_CONNECTION_STRING")
             ?? Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection")
             ?? "Server=localhost;Database=OrqelithClientesDb;Integrated Security=True;TrustServerCertificate=True;";
         var options = new DbContextOptionsBuilder<ClientesDbContext>()

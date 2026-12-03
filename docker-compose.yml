@@ -30,7 +30,7 @@ services:
     security_opt: ["no-new-privileges:true"]
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      AUTH_DB_CONNECTION_STRING: "Server=sqlserver,1433;Database=OrqelithAuthDb;User Id=sa;Password=${SQL_SA_PASSWORD};TrustServerCertificate=True;"
+      TRAMAVIREL_AUTH_DB_CONNECTION_STRING: "Server=sqlserver,1433;Database=OrqelithAuthDb;User Id=sa;Password=${SQL_SA_PASSWORD};TrustServerCertificate=True;"
       Jwt__Issuer: "${JWT_ISSUER:?Debe configurar JWT_ISSUER}"
       Jwt__Audience: "${JWT_AUDIENCE:?Debe configurar JWT_AUDIENCE}"
       Jwt__Key: "${JWT_KEY:?Debe configurar JWT_KEY}"
@@ -54,7 +54,7 @@ services:
     security_opt: ["no-new-privileges:true"]
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      CLIENTES_DB_CONNECTION_STRING: "Server=sqlserver,1433;Database=OrqelithClientesDb;User Id=sa;Password=${SQL_SA_PASSWORD};TrustServerCertificate=True;"
+      TRAMAVIREL_CLIENTES_DB_CONNECTION_STRING: "Server=sqlserver,1433;Database=OrqelithClientesDb;User Id=sa;Password=${SQL_SA_PASSWORD};TrustServerCertificate=True;"
       Jwt__Issuer: "${JWT_ISSUER:?Debe configurar JWT_ISSUER}"
       Jwt__Audience: "${JWT_AUDIENCE:?Debe configurar JWT_AUDIENCE}"
       Jwt__Key: "${JWT_KEY:?Debe configurar JWT_KEY}"
@@ -78,7 +78,7 @@ services:
     security_opt: ["no-new-privileges:true"]
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      COBROS_DB_CONNECTION_STRING: "Server=sqlserver,1433;Database=OrqelithCobrosDb;User Id=sa;Password=${SQL_SA_PASSWORD};TrustServerCertificate=True;"
+      TRAMAVIREL_COBROS_DB_CONNECTION_STRING: "Server=sqlserver,1433;Database=OrqelithCobrosDb;User Id=sa;Password=${SQL_SA_PASSWORD};TrustServerCertificate=True;"
       Jwt__Issuer: "${JWT_ISSUER:?Debe configurar JWT_ISSUER}"
       Jwt__Audience: "${JWT_AUDIENCE:?Debe configurar JWT_AUDIENCE}"
       Jwt__Key: "${JWT_KEY:?Debe configurar JWT_KEY}"

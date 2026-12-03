@@ -8,9 +8,9 @@ if (-not (Test-Path (Join-Path $root 'Orqelith.sln') -PathType Leaf)) { throw 'S
 $out = Join-Path (Join-Path $env:USERPROFILE 'Downloads') ('TRAMAVIREL_SQL_' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $out -ErrorAction Stop | Out-Null
 $targets = @(
-    @{ Project='OrqelithAuth'; Context='AuthDbContext'; Variable='AUTH_DB_CONNECTION_STRING' },
-    @{ Project='OrqelithClientes'; Context='ClientesDbContext'; Variable='CLIENTES_DB_CONNECTION_STRING' },
-    @{ Project='OrqelithCobros'; Context='CobrosDbContext'; Variable='COBROS_DB_CONNECTION_STRING' }
+    @{ Project='OrqelithAuth'; Context='AuthDbContext'; Variable='TRAMAVIREL_AUTH_DB_CONNECTION_STRING' },
+    @{ Project='OrqelithClientes'; Context='ClientesDbContext'; Variable='TRAMAVIREL_CLIENTES_DB_CONNECTION_STRING' },
+    @{ Project='OrqelithCobros'; Context='CobrosDbContext'; Variable='TRAMAVIREL_COBROS_DB_CONNECTION_STRING' }
 )
 Push-Location $root
 try {

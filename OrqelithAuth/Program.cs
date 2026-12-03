@@ -41,10 +41,10 @@ builder.Host.UseSerilog((context, configuration) =>
     .WriteTo.Console();
 });
 
-var connection = Environment.GetEnvironmentVariable("AUTH_DB_CONNECTION_STRING")
+var connection = Environment.GetEnvironmentVariable("TRAMAVIREL_AUTH_DB_CONNECTION_STRING")
     ?? builder.Configuration.GetConnectionString("DefaultConnection");
 if (string.IsNullOrWhiteSpace(connection))
-    throw new InvalidOperationException("Configure AUTH_DB_CONNECTION_STRING o ConnectionStrings:DefaultConnection.");
+    throw new InvalidOperationException("Configure TRAMAVIREL_AUTH_DB_CONNECTION_STRING o ConnectionStrings:DefaultConnection.");
 builder.Services.AddDbContext<AuthDbContext>(options => options.UseSqlServer(connection, sql => sql.CommandTimeout(60)));
 builder.Services.AddIdentityCore<Usuario>(options =>
 {

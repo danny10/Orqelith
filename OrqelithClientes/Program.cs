@@ -31,10 +31,10 @@ builder.Host.UseSerilog((context, configuration) => configuration.ReadFrom.Confi
             OrqelithCommon.Realtime.RealtimeLogSafety.ContainsCredentialMarker(property.Value.ToString())))
     .WriteTo.Console());
 
-var connection = Environment.GetEnvironmentVariable("CLIENTES_DB_CONNECTION_STRING")
+var connection = Environment.GetEnvironmentVariable("TRAMAVIREL_CLIENTES_DB_CONNECTION_STRING")
     ?? builder.Configuration.GetConnectionString("DefaultConnection");
 if (string.IsNullOrWhiteSpace(connection))
-    throw new InvalidOperationException("Configure CLIENTES_DB_CONNECTION_STRING o ConnectionStrings:DefaultConnection.");
+    throw new InvalidOperationException("Configure TRAMAVIREL_CLIENTES_DB_CONNECTION_STRING o ConnectionStrings:DefaultConnection.");
 builder.Services.AddDbContext<ClientesDbContext>(options => options.UseSqlServer(connection, sql => sql.CommandTimeout(60)));
 builder.Services.AddOrqelithJwt(builder.Configuration);
 builder.Services.AddHttpContextAccessor();

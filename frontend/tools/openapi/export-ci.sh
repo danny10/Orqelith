@@ -39,7 +39,7 @@ PY
       DOTNET_ROOT="${DOTNET_ROOT:-$(dirname "$(realpath "$(command -v dotnet)")")}" \
       ASPNETCORE_ENVIRONMENT=Development DOTNET_ENVIRONMENT=Development \
       ASPNETCORE_URLS="http://127.0.0.1:$port" \
-      AUTH_DB_CONNECTION_STRING="$connection" CLIENTES_DB_CONNECTION_STRING="$connection" COBROS_DB_CONNECTION_STRING="$connection" \
+      TRAMAVIREL_AUTH_DB_CONNECTION_STRING="$connection" TRAMAVIREL_CLIENTES_DB_CONNECTION_STRING="$connection" TRAMAVIREL_COBROS_DB_CONNECTION_STRING="$connection" \
       ConnectionStrings__DefaultConnection="$connection" \
       Jwt__Issuer=OrqelithAuth Jwt__Audience=OrqelithApis Jwt__Key="$key" Jwt__SigningAlgorithm=HS256 \
       Auth__BaseUrl=http://127.0.0.1:19511/ Services__ClientesBaseUrl=http://127.0.0.1:19512/ \

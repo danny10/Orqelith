@@ -12,9 +12,9 @@ Each service reads its dedicated environment variable first and otherwise uses `
 
 | Service | Connection variable | JWT settings |
 | --- | --- | --- |
-| Auth | `AUTH_DB_CONNECTION_STRING` | `Jwt__Issuer`, `Jwt__Audience`, `Jwt__Key`, optional `Jwt__AccessTokenMinutes` |
-| Clientes | `CLIENTES_DB_CONNECTION_STRING` | Same signing settings |
-| Cobros | `COBROS_DB_CONNECTION_STRING` | Same signing settings; plus `Services__ClientesBaseUrl` |
+| Auth | `TRAMAVIREL_AUTH_DB_CONNECTION_STRING` | `Jwt__Issuer`, `Jwt__Audience`, `Jwt__Key`, optional `Jwt__AccessTokenMinutes` |
+| Clientes | `TRAMAVIREL_CLIENTES_DB_CONNECTION_STRING` | Same signing settings |
+| Cobros | `TRAMAVIREL_COBROS_DB_CONNECTION_STRING` | Same signing settings; plus `Services__ClientesBaseUrl` |
 
 Configure `Services:ClientesBaseUrl` for Cobros to `http://localhost:5102/` **only for local Development**, or use a valid HTTPS endpoint in other environments. Never put real usernames, passwords, access tokens or signing keys in the repository. `appsettings.Development.example.json` provides a template but is **not** a usable credentials file.
 

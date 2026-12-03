@@ -217,18 +217,18 @@ Execution-policy bypass applies only to the invoked PowerShell process, not glob
 
 | Environment variable (API/EF process only) | New database | Expected migrations |
 |---|---|---:|
-| `AUTH_DB_CONNECTION_STRING` | `TramavirelAuthDb` | 20 |
-| `CLIENTES_DB_CONNECTION_STRING` | `TramavirelClientesDb` | 8 |
-| `COBROS_DB_CONNECTION_STRING` | `TramavirelCobrosDb` | 10 |
+| `TRAMAVIREL_AUTH_DB_CONNECTION_STRING` | `TramavirelAuthDb` | 20 |
+| `TRAMAVIREL_CLIENTES_DB_CONNECTION_STRING` | `TramavirelClientesDb` | 8 |
+| `TRAMAVIREL_COBROS_DB_CONNECTION_STRING` | `TramavirelCobrosDb` | 10 |
 | Total | | 38 |
 
 **No manual environment setup is needed.** The following exact examples are only for a technician performing manual EF work in a separate verified terminal, not before the assistant or startup. Close that terminal when finished. EF design-time factories do not read the private JSON files and can fall back to a historical target if variables are omitted.
 
 ```powershell
-$env:AUTH_DB_CONNECTION_STRING = 'Server=localhost\SQLEXPRESS;Database=TramavirelAuthDb;Integrated Security=True;Encrypt=True;TrustServerCertificate=True;'
-$env:CLIENTES_DB_CONNECTION_STRING = 'Server=localhost\SQLEXPRESS;Database=TramavirelClientesDb;Integrated Security=True;Encrypt=True;TrustServerCertificate=True;'
-$env:COBROS_DB_CONNECTION_STRING = 'Server=localhost\SQLEXPRESS;Database=TramavirelCobrosDb;Integrated Security=True;Encrypt=True;TrustServerCertificate=True;'
-foreach ($name in 'AUTH_DB_CONNECTION_STRING','CLIENTES_DB_CONNECTION_STRING','COBROS_DB_CONNECTION_STRING') {
+$env:TRAMAVIREL_AUTH_DB_CONNECTION_STRING = 'Server=localhost\SQLEXPRESS;Database=TramavirelAuthDb;Integrated Security=True;Encrypt=True;TrustServerCertificate=True;'
+$env:TRAMAVIREL_CLIENTES_DB_CONNECTION_STRING = 'Server=localhost\SQLEXPRESS;Database=TramavirelClientesDb;Integrated Security=True;Encrypt=True;TrustServerCertificate=True;'
+$env:TRAMAVIREL_COBROS_DB_CONNECTION_STRING = 'Server=localhost\SQLEXPRESS;Database=TramavirelCobrosDb;Integrated Security=True;Encrypt=True;TrustServerCertificate=True;'
+foreach ($name in 'TRAMAVIREL_AUTH_DB_CONNECTION_STRING','TRAMAVIREL_CLIENTES_DB_CONNECTION_STRING','TRAMAVIREL_COBROS_DB_CONNECTION_STRING') {
     $builder = [System.Data.SqlClient.SqlConnectionStringBuilder]::new([Environment]::GetEnvironmentVariable($name,'Process'))
     Write-Host "$name -> $($builder['Data Source']) / $($builder['Initial Catalog'])"
 }

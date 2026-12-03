@@ -10,7 +10,7 @@ public sealed class CobrosDbContextFactory : IDesignTimeDbContextFactory<CobrosD
     {
         // El diseño del modelo no necesita conectarse a SQL Server.
         // Para aplicar migraciones, configurar la variable de entorno propia del servicio.
-        var connection = Environment.GetEnvironmentVariable("COBROS_DB_CONNECTION_STRING")
+        var connection = Environment.GetEnvironmentVariable("TRAMAVIREL_COBROS_DB_CONNECTION_STRING")
             ?? Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection")
             ?? "Server=localhost;Database=OrqelithCobrosDb;Integrated Security=True;TrustServerCertificate=True;";
         var options = new DbContextOptionsBuilder<CobrosDbContext>()

@@ -92,11 +92,11 @@ foreach ($service in $services) {
 }
 Assert-Throws { New-TramavirelConnection 'remote.example' 'master' } 'Remote SQL refused'
 Assert-Throws { New-TramavirelConnection 'localhost;Password=x' 'master' } 'Connection-string injection refused'
-$old = $env:AUTH_DB_CONNECTION_STRING
+$old = $env:TRAMAVIREL_AUTH_DB_CONNECTION_STRING
 try {
-    $env:AUTH_DB_CONNECTION_STRING = 'test-only'
+    $env:TRAMAVIREL_AUTH_DB_CONNECTION_STRING = 'test-only'
     Assert-Throws { Assert-TramavirelEnvironment $root } 'Inherited database override refused'
-} finally { $env:AUTH_DB_CONNECTION_STRING = $old }
+} finally { $env:TRAMAVIREL_AUTH_DB_CONNECTION_STRING = $old }
 $temporary = Join-Path ([IO.Path]::GetTempPath()) ('TRAMAVIREL-SetupTest-' + [Guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($temporary)
 try {

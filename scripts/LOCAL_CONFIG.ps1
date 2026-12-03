@@ -2,9 +2,9 @@
 # Shared helpers for isolated TRAMAVIREL fresh installations on Windows.
 function Get-TramavirelServices {
     @(
-        @{ Project='OrqelithAuth'; Database='TramavirelAuthDb'; Context='AuthDbContext'; Env='AUTH_DB_CONNECTION_STRING'; Port=5101; Count=20 },
-        @{ Project='OrqelithClientes'; Database='TramavirelClientesDb'; Context='ClientesDbContext'; Env='CLIENTES_DB_CONNECTION_STRING'; Port=5102; Count=8 },
-        @{ Project='OrqelithCobros'; Database='TramavirelCobrosDb'; Context='CobrosDbContext'; Env='COBROS_DB_CONNECTION_STRING'; Port=5103; Count=10 }
+        @{ Project='OrqelithAuth'; Database='TramavirelAuthDb'; Context='AuthDbContext'; Env='TRAMAVIREL_AUTH_DB_CONNECTION_STRING'; Port=5101; Count=20 },
+        @{ Project='OrqelithClientes'; Database='TramavirelClientesDb'; Context='ClientesDbContext'; Env='TRAMAVIREL_CLIENTES_DB_CONNECTION_STRING'; Port=5102; Count=8 },
+        @{ Project='OrqelithCobros'; Database='TramavirelCobrosDb'; Context='CobrosDbContext'; Env='TRAMAVIREL_COBROS_DB_CONNECTION_STRING'; Port=5103; Count=10 }
     )
 }
 # Compile all applications before starting any process that may load shared assemblies.
@@ -73,7 +73,7 @@ function New-TramavirelConnection([string]$Server, [string]$Database) {
 function Assert-TramavirelEnvironment([string]$Root) {
     # Do not overwrite another installation's process or persistent settings.
     $names = @(Get-ChildItem Env: | Where-Object {
-        $_.Name -match '^(AUTH_DB_CONNECTION_STRING|CLIENTES_DB_CONNECTION_STRING|COBROS_DB_CONNECTION_STRING|URLS|DOTNET_ENVIRONMENT|ORQ_BOOTSTRAP_EMAIL|ORQ_BOOTSTRAP_PASSWORD)$|^(Jwt|ConnectionStrings|Security|Mail|Services|RateLimit|Kestrel|AllowedHosts)(:|__|$)|^ASPNETCORE_'
+        $_.Name -match '^(TRAMAVIREL_AUTH_DB_CONNECTION_STRING|TRAMAVIREL_CLIENTES_DB_CONNECTION_STRING|TRAMAVIREL_COBROS_DB_CONNECTION_STRING|URLS|DOTNET_ENVIRONMENT|ORQ_BOOTSTRAP_EMAIL|ORQ_BOOTSTRAP_PASSWORD)$|^(Jwt|ConnectionStrings|Security|Mail|Services|RateLimit|Kestrel|AllowedHosts)(:|__|$)|^ASPNETCORE_'
     } | ForEach-Object { $_.Name })
     if ($names.Count -gt 0) { throw ('Conflicting environment variables (names only): ' + ($names -join ', ') + '. Use a clean Windows account/terminal; no settings were removed.') }
     foreach ($service in (Get-TramavirelServices)) {

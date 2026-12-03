@@ -35,10 +35,10 @@ builder.Host.UseSerilog((context, configuration) => configuration.ReadFrom.Confi
     .WriteTo.Console());
 // Cada microservicio obtiene su conexión desde su configuración local o variable de entorno.
 // El appsettings.Development.json permite usar F5 sin configurar variables del sistema.
-var connection = Environment.GetEnvironmentVariable("COBROS_DB_CONNECTION_STRING")
+var connection = Environment.GetEnvironmentVariable("TRAMAVIREL_COBROS_DB_CONNECTION_STRING")
     ?? builder.Configuration.GetConnectionString("DefaultConnection");
 if (string.IsNullOrWhiteSpace(connection))
-    throw new InvalidOperationException("Configure COBROS_DB_CONNECTION_STRING o ConnectionStrings:DefaultConnection.");
+    throw new InvalidOperationException("Configure TRAMAVIREL_COBROS_DB_CONNECTION_STRING o ConnectionStrings:DefaultConnection.");
 var clientesUri = ServiceEndpoint.Validate(builder.Configuration["Services:ClientesBaseUrl"],
     builder.Environment.IsDevelopment(), builder.Configuration.GetValue<bool>("Services:AllowDockerHttpInDevelopment"),
     "clientes", "Services:ClientesBaseUrl");

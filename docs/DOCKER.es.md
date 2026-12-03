@@ -32,9 +32,9 @@ if ($LASTEXITCODE -ne 0 -or $mapping -ne '127.0.0.1:14333') { throw 'Unexpected 
 dotnet tool restore
 if ($LASTEXITCODE -ne 0) { throw 'EF tool restore failed' }
 $targets = @(
-    @{ Project='OrqelithAuth'; Variable='AUTH_DB_CONNECTION_STRING'; Context='AuthDbContext'; Database='OrqelithAuthDb' },
-    @{ Project='OrqelithClientes'; Variable='CLIENTES_DB_CONNECTION_STRING'; Context='ClientesDbContext'; Database='OrqelithClientesDb' },
-    @{ Project='OrqelithCobros'; Variable='COBROS_DB_CONNECTION_STRING'; Context='CobrosDbContext'; Database='OrqelithCobrosDb' }
+    @{ Project='OrqelithAuth'; Variable='TRAMAVIREL_AUTH_DB_CONNECTION_STRING'; Context='AuthDbContext'; Database='OrqelithAuthDb' },
+    @{ Project='OrqelithClientes'; Variable='TRAMAVIREL_CLIENTES_DB_CONNECTION_STRING'; Context='ClientesDbContext'; Database='OrqelithClientesDb' },
+    @{ Project='OrqelithCobros'; Variable='TRAMAVIREL_COBROS_DB_CONNECTION_STRING'; Context='CobrosDbContext'; Database='OrqelithCobrosDb' }
 )
 foreach ($target in $targets) {
     $previous = [Environment]::GetEnvironmentVariable($target.Variable, 'Process')

@@ -217,18 +217,18 @@ El permiso de ejecución se limita al proceso PowerShell invocado, no cambia la 
 
 | Variable de entorno (solo proceso de cada API o EF) | Base de datos nueva | Migraciones esperadas |
 |---|---|---:|
-| `AUTH_DB_CONNECTION_STRING` | `TramavirelAuthDb` | 20 |
-| `CLIENTES_DB_CONNECTION_STRING` | `TramavirelClientesDb` | 8 |
-| `COBROS_DB_CONNECTION_STRING` | `TramavirelCobrosDb` | 10 |
+| `TRAMAVIREL_AUTH_DB_CONNECTION_STRING` | `TramavirelAuthDb` | 20 |
+| `TRAMAVIREL_CLIENTES_DB_CONNECTION_STRING` | `TramavirelClientesDb` | 8 |
+| `TRAMAVIREL_COBROS_DB_CONNECTION_STRING` | `TramavirelCobrosDb` | 10 |
 | Total | | 38 |
 
 **No tienes que ejecutar las variables manualmente.** Se generan automáticamente con autenticación de Windows. El siguiente bloque es la referencia exacta lista para copiar únicamente si un técnico necesita usar EF manualmente en una consola separada de esta instalación, después de verificar el destino. No lo ejecutes antes del asistente ni dejes esa consola abierta para arrancar: el lanzador nuevo rechaza overrides ajenos. Las factories de EF no leen los JSON privados y pueden usar un destino histórico si faltan estas variables.
 
 ```powershell
-$env:AUTH_DB_CONNECTION_STRING = 'Server=localhost\SQLEXPRESS;Database=TramavirelAuthDb;Integrated Security=True;Encrypt=True;TrustServerCertificate=True;'
-$env:CLIENTES_DB_CONNECTION_STRING = 'Server=localhost\SQLEXPRESS;Database=TramavirelClientesDb;Integrated Security=True;Encrypt=True;TrustServerCertificate=True;'
-$env:COBROS_DB_CONNECTION_STRING = 'Server=localhost\SQLEXPRESS;Database=TramavirelCobrosDb;Integrated Security=True;Encrypt=True;TrustServerCertificate=True;'
-foreach ($name in 'AUTH_DB_CONNECTION_STRING','CLIENTES_DB_CONNECTION_STRING','COBROS_DB_CONNECTION_STRING') {
+$env:TRAMAVIREL_AUTH_DB_CONNECTION_STRING = 'Server=localhost\SQLEXPRESS;Database=TramavirelAuthDb;Integrated Security=True;Encrypt=True;TrustServerCertificate=True;'
+$env:TRAMAVIREL_CLIENTES_DB_CONNECTION_STRING = 'Server=localhost\SQLEXPRESS;Database=TramavirelClientesDb;Integrated Security=True;Encrypt=True;TrustServerCertificate=True;'
+$env:TRAMAVIREL_COBROS_DB_CONNECTION_STRING = 'Server=localhost\SQLEXPRESS;Database=TramavirelCobrosDb;Integrated Security=True;Encrypt=True;TrustServerCertificate=True;'
+foreach ($name in 'TRAMAVIREL_AUTH_DB_CONNECTION_STRING','TRAMAVIREL_CLIENTES_DB_CONNECTION_STRING','TRAMAVIREL_COBROS_DB_CONNECTION_STRING') {
     $builder = [System.Data.SqlClient.SqlConnectionStringBuilder]::new([Environment]::GetEnvironmentVariable($name,'Process'))
     Write-Host "$name -> $($builder['Data Source']) / $($builder['Initial Catalog'])"
 }
