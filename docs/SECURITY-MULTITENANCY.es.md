@@ -2,7 +2,7 @@
 
 [English version](SECURITY-MULTITENANCY.md).
 
-Consulta [administración de organizaciones](API.es.md) y [seguridad y autorización](SECURITY.es.md) para los contratos y controles aplicables.
+Consulta [administración de organizaciones](API.es.md) y [seguridad y autorización](SECURITY-HARDENING.es.md) para los contratos y controles aplicables.
 
 ## Roles y responsabilidades
 
@@ -55,4 +55,4 @@ Antes de una actualización de bases existentes, identifica la instancia y las b
 
 ## Verificación
 
-Utiliza organizaciones y datos ficticios en bases aisladas. Comprueba acceso permitido, acceso cruzado rechazado, sesión revocada, contexto ausente y conservación de datos tras un intento no autorizado. Consulta [Postman](POSTMAN.es.md) y [pruebas](TESTING.es.md).
+Utiliza organizaciones y datos ficticios en bases aisladas. Comprueba acceso permitido, acceso cruzado rechazado, sesión revocada, contexto ausente y conservación de datos tras un intento no autorizado. Consulta [Postman](../postman/TESTING-GUIDE.es.md) y [pruebas](TESTING.es.md).

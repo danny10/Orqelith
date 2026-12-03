@@ -1,5 +1,7 @@
 # Referencia de la API HTTP
 
+Esta guía explica contratos, permisos y comportamiento; para el inventario exhaustivo de rutas, consulta [API-ROUTES](API-ROUTES.es.md).
+
 ## Convenciones
 
 Puertos del perfil local (`launchSettings.json`): Auth `http://localhost:5101`, Clientes `http://localhost:5102`, Cobros `http://localhost:5103`. Swagger en `/swagger` **solo en Development**. Cada API ofrece `GET /health` (liveness) y `GET /health/ready` (disponibilidad de dependencias).
@@ -84,7 +86,7 @@ Algunas respuestas exitosas de controladores usan `{ "success": true, "message":
 
 Las excepciones de aplicación se representan como `application/problem+json` con `status`, `title`, `detail`, `instance`, `traceId`. Se adjunta `X-Trace-Id` en la cabecera de respuesta. Las excepciones internas no revelan la traza completa al cliente.
 
-Ver [Seguridad](SECURITY.es.md) y [Modelo de datos](DATA-MODEL.es.md).
+Ver [Seguridad](SECURITY-HARDENING.es.md) y [Modelo de datos](DATA-MODEL.es.md).
 
 ## Transporte seguro de sesión y validación
 Consulta [seguridad y criterios de aceptación](SECURITY-HARDENING.es.md). El refresh JSON solo está disponible para clientes de desarrollo sin contexto de navegador; Angular usa cookie HttpOnly.
@@ -114,7 +116,7 @@ Los listados administrativos indicados usan POST y filtros JSON (`pagina`, `tama
 
 ## Referencias vigentes
 
-[Setup](SETUP.es.md) · [Project structure](ARCHITECTURE.es.md#estructura-del-repositorio) · [Postman](POSTMAN.es.md) · [HTTP route inventory](API-ROUTES.es.md) · [Backup and recovery](BACKUP-RECOVERY.es.md).
+[Setup](SETUP.es.md) · [Project structure](ARCHITECTURE.es.md#estructura-del-repositorio) · [Postman](../postman/TESTING-GUIDE.es.md) · [HTTP route inventory](API-ROUTES.es.md) · [Backup and recovery](BACKUP-RECOVERY.es.md).
 
 ## Administración de organizaciones
 

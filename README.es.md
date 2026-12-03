@@ -41,16 +41,16 @@ La implementación aplica SOLID y separación de responsabilidades, APIs REST, D
 
 ## Calidad y API
 
-Validación local del 2 de diciembre: 972 ejecuciones aprobadas en fase 3 (536 xUnit sin SQL, 42 SQL Server, 384 Vitest y 10 Playwright). Después, 29 xUnit/SQL y 7 Vitest de regresión específica aprobadas para PF-04/AF-01, más build Angular de producción. No sumar como pruebas únicas. Postman: 112 aprobadas manualmente de 115 (3 no aplicables); 38 migraciones verificadas; auditorías npm y NuGet sin vulnerabilidades reportadas. Consulta [resultados y alcance](docs/TESTING.es.md#resultados-de-validación-local). GitHub Actions define los controles; su ejecución remota en la revisión actual y la revisión independiente siguen pendientes.
+El proyecto cuenta con pruebas automatizadas xUnit, SQL Server, Vitest y Playwright, validación manual Postman y controles de CI. Los workflows de la revisión técnica publicada tras el PR #27 finalizaron correctamente en los jobs ejecutados; CodeQL permaneció omitido. Consulta [resultados, alcance y revisión independiente](docs/TESTING.es.md#resultados-de-validación-local).
 
-La [colección Postman](docs/POSTMAN.es.md) contiene 115 solicitudes en 22 carpetas, un entorno de ejemplo de 105 variables e instrucciones por escenario. Usa datos ficticios y bases aisladas. Consulta la [referencia de solicitudes](postman/TESTING-GUIDE.es.md) y la [guía de pruebas](docs/TESTING.es.md).
+[Guía e índice de la colección Postman](postman/TESTING-GUIDE.es.md): utiliza exclusivamente datos ficticios y bases aisladas.
 
 ## Documentación
 
 - Instalación y operación local: [Windows](docs/SETUP.es.md) (incluye errores frecuentes), [Docker opcional](docs/DOCKER.es.md), [respaldo y recuperación](docs/BACKUP-RECOVERY.es.md).
 - Referencia técnica: [Arquitectura y estructura](docs/ARCHITECTURE.es.md), [modelo de datos](docs/DATA-MODEL.es.md), [frontend](docs/FRONTEND.es.md), [API](docs/API.es.md), [inventario HTTP](docs/API-ROUTES.es.md).
-- Seguridad: [autorización y sesiones](docs/SECURITY.es.md), [endurecimiento](docs/SECURITY-HARDENING.es.md), [aislamiento multiempresa](docs/SECURITY-MULTITENANCY.es.md).
-- Desarrollo y calidad: [desarrollo](docs/DEVELOPMENT.es.md), [pruebas](docs/TESTING.es.md), [Postman](docs/POSTMAN.es.md), [roadmap](docs/ROADMAP.es.md), [historial de cambios](CHANGELOG.md).
+- Seguridad: [autenticación, sesiones y endurecimiento](docs/SECURITY-HARDENING.es.md), [aislamiento multiempresa](docs/SECURITY-MULTITENANCY.es.md).
+- Desarrollo y calidad: [desarrollo](docs/DEVELOPMENT.es.md), [pruebas](docs/TESTING.es.md), [Postman](postman/TESTING-GUIDE.es.md), [roadmap](docs/ROADMAP.es.md), [historial de cambios](CHANGELOG.md).
 
 ## Alcance
 

@@ -1,5 +1,7 @@
 # Desarrollo local
 
+Esta guía cubre el mantenimiento diario de una instalación ya configurada; para descargar, instalar y crear las bases por primera vez, sigue [SETUP](SETUP.es.md). No repitas el instalador para arrancar una instalación existente.
+
 ## Requisitos
 
 - SDK .NET 10 y herramienta `dotnet-ef` del manifiesto local (restauración con `dotnet tool restore`).
@@ -25,7 +27,7 @@ Para Cobros, usar `http://localhost:5102/` únicamente en Development local o un
 3. Desde la raíz: `dotnet restore Orqelith.sln` y `dotnet tool restore` cuando se necesite EF CLI.
 4. **Solo si se decidió actualizar las bases de Tramavirel**, ejecutar las migraciones explícitas del [Modelo de datos](DATA-MODEL.es.md), verificando primero instancia y base.
 5. Iniciar el perfil compartido de Visual Studio o ejecutar `dotnet run --project ./OrqelithAuth --launch-profile http` y equivalentes de Clientes y Cobros.
-6. Swagger en `http://localhost:5101/swagger`, `http://localhost:5102/swagger`, `http://localhost:5103/swagger` en Development. `GET /health` indica respuesta del proceso, no disponibilidad SQL.
+6. Swagger en `http://localhost:5101/swagger`, `http://localhost:5102/swagger`, `http://localhost:5103/swagger` en Development. `GET /health` indica respuesta del proceso; `GET /health/ready` comprueba disponibilidad de dependencias.
 7. Importar `postman/Orqelith.postman_collection.json` para los ejemplos. Usar solo datos ficticios y limpiar variables de sesión antes de exportar.
 
 ## Convenciones
@@ -45,7 +47,7 @@ C# cuatro espacios, 120 caracteres recomendados; `.editorconfig` y `dotnet forma
 
 ## Referencias vigentes
 
-[Setup](SETUP.es.md) · [Project structure](ARCHITECTURE.es.md#estructura-del-repositorio) · [Postman](POSTMAN.es.md) · [HTTP route inventory](API-ROUTES.es.md) · [Backup and recovery](BACKUP-RECOVERY.es.md).
+[Setup](SETUP.es.md) · [Project structure](ARCHITECTURE.es.md#estructura-del-repositorio) · [Postman](../postman/TESTING-GUIDE.es.md) · [HTTP route inventory](API-ROUTES.es.md) · [Backup and recovery](BACKUP-RECOVERY.es.md).
 
 ## Gestión de versiones
 

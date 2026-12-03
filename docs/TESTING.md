@@ -2,27 +2,24 @@
 
 ## Local validation results
 
-Cutoff: December 2, 2026 (Colombia). TRAMAVIREL local validation, not production certification. Results refer to two technical revisions identified by the SHA-256 of the canonical 899-file inventory (not Git commits):
+Documentation cutoff: December 3, 2026 (Colombia). Published technical revision: `9a35d67721c41aceba2f04ba815e9d35c1cdd77d` (PR #27). The December 2 full local validation relates to the code before the last corrections and its test environment; it is neither production certification nor a fresh full run on the latest commit.
 
-- Phase 3, before PF-04/AF-01: `f05ea135b7cd488ee219ae35299b672f9bd51673a0005d0fe580853e41242b58`.
-- After PF-04/AF-01: `956e6786659b804412915318ab40fb1f986dfd87a412f4c0fd1cc7d1686cb24c`. Subsequent documentation-only consolidation does not change this revision's executable code.
-
-| Phase 3 suite | Passed |
+| Suite | Passed executions |
 |---|---:|
 | Non-SQL xUnit (Auth 260, Clientes 130, Cobros 146) | 536 |
 | Real SQL Server (Auth 20, Clientes 8, Cobros 14) | 42 |
 | Vitest 4.1.12 (106 files) | 384 |
 | Playwright with synthetic API | 6 |
 | Playwright with isolated real APIs | 4 |
-| **Phase 3 total** | **972** |
+| **Full local validation total** | **972** |
 
-Source: `RESULTADO_REANUDADO_380987d0.json` and `vitest.log`. Backend: 578/578, zero failures and zero not executed; real browser: 4/4, zero failures, skips or flaky cases. The synthetic browser summary does not detail skips. Candidate build and lint passed. 65 structural OpenAPI checks had no issues (not complete semantic equivalence), and 61 installation contract checks passed (not a new clean installation). Do not add phases, checks, Postman requests or repeated executions as unique cases.
+Backend: 578/578, zero failures or not executed; real browser: 4/4, zero failures, skips or flaky cases. The synthetic browser summary does not detail skips. Candidate build and lint passed. 65 structural OpenAPI checks had no issues (not complete semantic equivalence) and 61 installer contract checks passed (not a fresh clean installation). These are recorded executions, not a count of unique cases.
 
-### Subsequent targeted regression: PF-04 and AF-01
+### Subsequent targeted regression
 
-`RESULTADO_PF04_AF01.json` (2026-12-02, 20:02 UTC): 29/29 selected xUnit tests including real SQL concurrency and rollback; 7/7 Vitest; zero failures and skips. SDK 10.0.401, Node 26.13.1, restore, formatting and Angular production build passed. All 11 files were applied and 899/899 final hashes verified. These 36 executions are recorded separately: **not 36 additional unique tests or a fresh full run of the 972**. The frontend workflow now requires `npm run build -- --configuration production`; remote GitHub Actions for this revision has not run. PF-04/AF-01 changed no dependencies or migrations.
+On December 2, 29/29 selected xUnit executions (including real SQL concurrency and rollback) and 7/7 Vitest passed with no failures or skips, for transactional MFA recovery-code consumption audit and the Angular production-build CI gate. SDK 10.0.401, Node 26.13.1, restore, formatting and production build passed. Do not add these 36 executions to 972 as unique tests. No dependencies or migrations changed in this intervention.
 
-### Coverage measured in phase 3
+### Coverage measured in the full local validation
 
 | Component | Functional lines |
 |---|---:|
@@ -31,23 +28,28 @@ Source: `RESULTADO_REANUDADO_380987d0.json` and `vitest.log`. Backend: 578/578, 
 | Cobros | 1,147/1,671 (68.64%) |
 | Angular | 57.12% |
 
-Backend: union of unique lines (assembly, relative file, line) across xUnit and SQL, excluding migrations and identified generated files. Vitest V8: statements 49.42%, branches 52.57%, functions 53.60%. No combined backend branch coverage is inferred, percentages are not added across projects, and no new threshold is imposed. Coverage was not remeasured after PF-04/AF-01.
+Backend: union of unique lines (assembly, relative file, line) across xUnit and SQL, excluding migrations and identified generated files. Vitest V8: statements 49.42%, branches 52.57%, functions 53.60%. No combined backend branch coverage is inferred, percentages are not added across projects, and no new threshold is imposed. Coverage was not remeasured after the subsequent targeted regressions.
 
 ### Complementary verification
 
-- Current Postman: 115 requests, 22 folders and 105 example variables; 112 manually passed, 3 not applicable because Global MFA was already configured. Manual validation accepted by the owner; no Runner report. Do not run the whole collection automatically or repeat approved cases without cause.
-- Migrations: Auth 20, Clientes 8, Cobros 10 (38 total), verified in Validation per the earlier record and in temporary databases per reports. PF-07 verified atomic rejection of incompatible data; no new preflight was added.
-- PF-01: 24 local measurements, median spread 4.59 ms; generic messages, not constant-time certification. PF-02: concurrent TOTP 200/401 and one session. PF-05: 134 active log lines inspected with no synthetic credential matches; not external log certification.
-- PF-03: password recovery through local SMTP with message received, single-use token, session revocation and new password; 30-minute expiration supported by a historical test. STARTTLS and an external provider were not tested. External email is deferred; not an installation or MFA prerequisite.
-- PF-06: local HTTPS with validated ephemeral certificate, Secure/HttpOnly/SameSite Strict cookies and revocation. PF-08: three SQL backups restored, CHECKDB, counts and MFA using DPAPI under the same Windows account. Does not establish cross-machine recovery, production or external proxy behavior.
-- PF-09: isolated HS256/Dual/Final transition, refresh and revocation across three APIs; actual RS256 activation deferred.
-- SE-17: December 2 npm/NuGet reports found zero known reported vulnerabilities (735 npm dependencies and 7 .NET projects; NuGet included transitive packages, with locked-mode restore). Dependency manifests were unchanged by PF-04/AF-01. This is not a guarantee against unknown vulnerabilities or a substitute for future audits.
+- Postman: 112 applicable requests manually passed, 3 not applicable because Global MFA was already configured; no Runner report. See the [current guide](../postman/TESTING-GUIDE.md). Do not repeat approved cases without a relevant change.
+- Migrations: Auth 20, Clientes 8 and Cobros 10 (38 total). Verified in isolated databases and Validation; for Original, the owner supplied the December 2 report: four migrations applied, transaction committed, three verified SQL backups and MFA backup, no invalid/duplicate documents or incompatible financial amounts detected. Original startup, sign-in and views confirmed by the owner. This is not a fresh full-suite run.
+- Security: 24 local generic-rejection measurements (median spread 4.59 ms, not constant-time certification); concurrent TOTP 200/401 and one session; 134 active log lines inspected without synthetic credential matches. Atomic rejection of incompatible data checked in isolated tests.
+- Recovery: local SMTP with received message, single-use token, session revocation and new password; 30-minute expiration supported by a historical test. STARTTLS and external provider not tested; external email deferred.
+- Local HTTPS with a validated ephemeral certificate, Secure/HttpOnly/SameSite Strict cookies and revocation. Three SQL backups restored, CHECKDB, counts and MFA with DPAPI under the same Windows account in isolated databases; not proof of cross-machine recovery or production.
+- HS256/Dual/Final transition, refresh and revocation verified across the three isolated APIs; actual RS256 activation deferred.
+- December 2 local audits: npm and NuGet reported no known vulnerabilities (735 npm dependencies and 7 .NET projects, including transitive NuGet packages with locked-mode restore). This does not guarantee absence of unknown vulnerabilities.
+- Independent review completed: of 19 findings in review 3, 12 fully corrected, 6 preserved by explicit decision, 1 not verifiable (clean installation), and 0 incomplete findings, defects or regressions detected within that scope. Claude performed static analysis of a ZIP preceding PR #27 and did not execute tests. The other 71 findings were not reaudited in that review.
 
-Additional private sources: `RESULTADO_PF01_PF05_PF11.json`, `RESULTADO_PF02_PF03_PF06_PF07_PF08.json`, `TRAMAVIREL_NPM_Audit.json` and the corrected NuGet report. Evidence is retained outside the repository; logs, secrets, databases and personal paths are not published. Independent review of the 19 partial findings is pending (phase 3); Docker, external SMTP, actual RS256 activation, Outbox publisher, distributed SignalR, automatic record deletion and production deployment/CD are deferred. No production performance or security certification is claimed.
+### GitHub Actions for the published revision
+
+After PR #27 merged, the stated commit's results were verified: [Backend CI](https://github.com/danny10/Orqelith/actions/runs/47034779283), [Frontend CI](https://github.com/danny10/Orqelith/actions/runs/47034779280) and [Security](https://github.com/danny10/Orqelith/actions/runs/47034779330). Four successful jobs, zero failures and two skipped (CodeQL C# and JS/TS). Release build, non-SQL xUnit, isolated SQL integration, NuGet audit, formatting, ESLint, Angular production build, Vitest, npm audit, OpenAPI and Gitleaks steps passed. Do not attribute the 972 local executions or a new unverified test count to this CI run.
+
+The owner confirmed the earlier clean installation; it was not repeated on PR #27 by explicit decision. Actual Docker execution, external SMTP, active RS256, Outbox publisher, distributed SignalR, automatic record deletion and production deployment/CD remain deferred. Private evidence stays outside the repository; do not publish sensitive logs, secrets or databases. No production certification is claimed.
 
 ## Reproducing tests and scope
 
-The preceding three phases had separate runs; do not add them together. To consolidate coverage: `node scripts/consolidate-coverage.mjs <evidence-directory> <new-report.json>` (six project/mode folders with Cobertura and `vitest.log`). Real E2E uses isolated synthetic accounts and temporary SQL databases; never use existing databases. Do not repeat suites without relevant changes. `scripts/TEST_LOCAL_SETUP.ps1` checks installer contracts without reinstalling; a clean installation from the updated repository must be verified after authorized integration.
+Run only relevant scenarios in authorized environments. To consolidate coverage: `node scripts/consolidate-coverage.mjs <evidence-directory> <new-report.json>` (six project/mode folders with Cobertura and `vitest.log`). Real E2E uses isolated synthetic accounts and temporary SQL databases, never existing databases. `scripts/TEST_LOCAL_SETUP.ps1` checks installer contracts without reinstalling. Do not repeat suites or clean installation without a relevant change.
 
 ## Projects and coverage
 
@@ -99,7 +101,7 @@ npm.cmd test -- --coverage
 
 ## Functional and integration testing
 
-See the [Postman guide](POSTMAN.md) and [request index](../postman/TESTING-GUIDE.md). Reproduce only relevant scenarios with fictional data and isolated databases.
+See the [Postman guide and request index](../postman/TESTING-GUIDE.md). Reproduce only relevant scenarios with fictional data and isolated databases.
 
 Local installation verification includes database creation, migrations, startup of all three APIs and Angular, health endpoints and Global Administrator MFA setup. Follow the [setup guide](SETUP.md).
 
@@ -141,6 +143,6 @@ Suggested additional verification: concurrency, tenant-scoped writes, audit writ
 
 ## Concurrency scenarios
 
-Verify person, company, charge and membership conflicts; absent or stale versions, ABA, duplicate batch items, transactions, auditing and revocation. A concurrent payment can invalidate a charge edit. Verify that no partial changes are saved and stale writes are not automatically replayed with a new version. Use [Postman](POSTMAN.md) and isolated SQL tests.
+Verify person, company, charge and membership conflicts; absent or stale versions, ABA, duplicate batch items, transactions, auditing and revocation. A concurrent payment can invalidate a charge edit. Verify that no partial changes are saved and stale writes are not automatically replayed with a new version. Use [Postman](../postman/TESTING-GUIDE.md) and isolated SQL tests.
 
 Real browser tests require APIs and isolated temporary databases; use `playwright.real.config.ts` only after confirming the isolated environment. See the recorded validation results above; real browser execution is a separate check.

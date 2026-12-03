@@ -1,5 +1,7 @@
 # HTTP routes and Postman coverage
 
+For business rules, permissions and DTOs, see [API contracts](API.md).
+
 HTTP route inventory with references to Postman requests. Current controllers and DTOs are authoritative; SignalR and offline utilities are not REST routes.
 
 | Service | HTTP | Route | Controller / source | Postman |

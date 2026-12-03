@@ -1,6 +1,6 @@
 # Security hardening — Tramavirel
 
-[Español](SECURITY-HARDENING.es.md) · [Security](SECURITY.md). Controls require environment-specific configuration; this is not production certification.
+[Español](SECURITY-HARDENING.es.md). Controls require environment-specific configuration; this is not production certification.
 
 ## Controls and scope
 
@@ -8,6 +8,9 @@
 - Auth validates session, user, active membership, organization context and permissions. Clientes and Cobros validate via Auth and require the tenant context even for global administrators. Do not trust caller-provided organization IDs. Role-specific DTOs restrict disclosure. EF filters are not SQL Server RLS; run tenant boundary tests.
 - All three APIs have configurable per-connection-IP, per-process fixed-window rate limiting before authentication. Defaults: 600 requests per 60 seconds for Auth, 300 for Clientes/Cobros. No queue. Existing Auth policies: login 10, refresh 60, context 30 per default 60-second window. Variables per service: `RateLimit__GeneralEnabled`, `RateLimit__GeneralPermitLimit`, `RateLimit__GeneralWindowSeconds`, `RateLimit__AuthPermitLimit`, `RateLimit__AuthWindowSeconds`, `RateLimit__RefreshPermitLimit`, `RateLimit__ContextPermitLimit`. 429 ProblemDetails and Retry-After when available. Remote Auth temporary failure (including 429) is a fail-closed 503 challenge, not proof of revocation. Explicit 401/403 remains rejection. Configure trusted proxies before deployment; do not trust arbitrary forwarded addresses. Tune against real load/NAT; distributed limits remain future work.
 - Dedicated Identity password recovery/initial activation provider: 30 minutes. Email confirmation provider: 24 hours. Previously issued password-reset tokens from the old provider must be reissued. TOTP and session lifetimes are unchanged.
+
+
+Public registration is disabled. Branch assignment grants no business permissions; pausing new module admissions does not revoke existing authorized operations. Personal accounts and space are independent of memberships; approval decisions do not execute payments. Payments require idempotency and transactional persistence. See [tenant authorization](SECURITY-MULTITENANCY.md) and [API](API.md).
 
 ## MFA data upgrade and keys
 
@@ -44,7 +47,7 @@ A full restore drill and recovery-code workflows require separate verification.
 
 `POST /api/auth/mfa/recovery-codes` requires an authenticated session, password and current TOTP (`password`, `codigo`); browser transport also validates the refresh credential. It returns ten 128-bit codes represented by 32 hexadecimal characters in `codigos`. Only hashes are stored; generating a set replaces the previous one. Never log or commit codes. Each recovery code can be used only once in `codigoMfa` at login; it does not replace the password. Generation, consumption and lockout use a transaction and account lock. Consumed TOTPs are tracked using HMAC with 180-second retention; reuse is rejected. Global MFA must remain enabled. Configure and verify recovery only with isolated test accounts.
 
-The `MFA_RECOVERY_CODE_USED` event is saved with consumption in the existing transaction; it includes actor, UTC time and correlation, not credentials. Audit failure rolls back consumption and no session is issued. The audit records consumption even if later access is denied; it is not a successful-login event. It is displayed in administrative audit and does not require email. PF-04 passed consumption, normal TOTP, invalid input, replay, concurrency and SQL rollback checks; see [testing](TESTING.md).
+The `MFA_RECOVERY_CODE_USED` event is saved with consumption in the existing transaction; it includes actor, UTC time and correlation, not credentials. Audit failure rolls back consumption and no session is issued. The audit records consumption even if later access is denied; it is not a successful-login event. It is displayed in administrative audit and does not require email. The targeted regression passed consumption, normal TOTP, invalid input, replay, concurrency and SQL rollback checks; see [testing](TESTING.md).
 
 ## Angular CSP
 
@@ -84,7 +87,7 @@ Verification: follow the [testing guide](TESTING.md) in an isolated copy with .N
 
 Recovery persists requests in Auth-owned `PasswordRecoveryRequest` through additive migration `20261201100000_DurablePasswordRecovery`. HTTP 202 is returned after committing an encrypted request, before account lookup or SMTP; an unavailable queue or its 64-entry capacity returns 503 without distinguishing existing accounts. The worker processes only active, confirmed accounts. Reset tokens are never stored in the queue. Addresses use the persistent Auth key directory (`Security:MfaKeyDirectory`) with a purpose distinct from MFA. Preserve the directory, ACLs, Windows account and encrypted backup; the Identity key ring is unchanged.
 
-A conditional update claims a five-minute lease. SMTP failures retry up to five attempts with bounded exponential backoff; requests expire after 30 minutes and are purged even when sending is disabled. SMTP is not part of the SQL transaction: a crash after sending but before acknowledgement can produce a second message; exactly-once delivery is not guaranteed. Users can request recovery again after expiry or exhaustion. Identity reset tokens retain their 30-minute lifetime. Mail remains disabled by default. PF-03 verified local SMTP without STARTTLS and recovery; an external provider and STARTTLS are deferred.
+A conditional update claims a five-minute lease. SMTP failures retry up to five attempts with bounded exponential backoff; requests expire after 30 minutes and are purged even when sending is disabled. SMTP is not part of the SQL transaction: a crash after sending but before acknowledgement can produce a second message; exactly-once delivery is not guaranteed. Users can request recovery again after expiry or exhaustion. Identity reset tokens retain their 30-minute lifetime. Mail remains disabled by default. The isolated test verified local SMTP without STARTTLS and recovery; an external provider and STARTTLS are deferred.
 
 ## JWT transition and key rotation
 
@@ -114,3 +117,7 @@ Check refresh and RS256 issuance without a new login for active sessions, HTTP/S
 Verify rejection of HS256, unapproved algorithms and unknown `kid`, plus normal refresh of still-valid sessions. Final mode overrides the effective symmetric key only in validation processes; removing stored shared secrets from other copies requires separate review. Use isolated secret profiles before production. Never include private material, tokens or configuration dumps in evidence.
 
 Subsequent RSA rotation: generate a new `kid` with the preparation script (preserves the refresh secret), start Final with the previous signing key and both public keys accepted, check readiness, then restart with the new signing key and both accepted. At least 16 minutes after the last token issued with the old key, restart with only the new public key. Do not delete historical keys without authorization. Rollback: preserve private configuration and keys; before HS256 retirement, a temporary coexistence mode can be restored; afterward prefer rolling forward with a still-trusted prior RSA key. Never reactivate a compromised key. HS256/Dual/Final transition was verified on isolated Windows hosts and databases; RS256 was not activated in Validation and execution of every production rotation script is not established.
+
+## Email and administrative activation
+
+SMTP and Mailpit are not installation prerequisites. The `SmtpEmailDelivery` adapter exists, but `Mail:SecurityFlowsEnabled` defaults to false; local SMTP delivery and password recovery were verified in an isolated environment. An external provider and STARTTLS have not been verified and are deferred. Do not enable this flag in the working installation to repeat tests. First Global is created offline; enterprise/personal accounts use administrative activation (`enviarInvitacion=false`), initial password and mandatory password change. Confirmation delivery, invitation resend and reset reject calls while mail is disabled. Confirmation endpoint validates Identity tokens; invalid token returns 401. Never invent tokens or modify SQL. Future mail enablement requires a provider, private config, TLS, verified sender and end-to-end tests; out of scope. `--dev-confirm-email` is a Development-only offline utility, not a public API or prerequisite for the new flow.

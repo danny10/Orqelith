@@ -41,16 +41,16 @@ The implementation applies SOLID and separation of responsibilities, REST APIs, 
 
 ## Software quality and APIs
 
-December 2 local validation: 972 passed executions in phase 3 (536 non-SQL xUnit, 42 SQL Server, 384 Vitest and 10 Playwright). Subsequently, 29 xUnit/SQL and 7 Vitest targeted regression executions passed for PF-04/AF-01, plus Angular production build. Do not add as unique tests. Postman: 112 manually passed of 115 (3 not applicable); 38 migrations verified; npm and NuGet audits reported no vulnerabilities. See [results and scope](docs/TESTING.md#local-validation-results). GitHub Actions defines the checks; remote execution for this revision and independent review remain pending.
+The project includes automated xUnit, SQL Server, Vitest and Playwright tests, manual Postman validation and CI checks. The workflows for the technical revision published after PR #27 passed in the executed jobs; CodeQL remained skipped. See [results, scope and independent review](docs/TESTING.md#local-validation-results).
 
-The [Postman collection](docs/POSTMAN.md) contains 115 requests in 22 folders, a 105-variable sample environment and scenario instructions. Use fictional data and isolated databases. See the [request reference](postman/TESTING-GUIDE.md) and [testing guide](docs/TESTING.md).
+[Postman collection guide and request index](postman/TESTING-GUIDE.md): use fictional data and isolated databases only.
 
 ## Documentation
 
 - Installation and local operation: [Windows](docs/SETUP.md) (includes troubleshooting), [optional Docker](docs/DOCKER.md), [backup and recovery](docs/BACKUP-RECOVERY.md).
 - Technical reference: [Architecture and structure](docs/ARCHITECTURE.md), [data model](docs/DATA-MODEL.md), [frontend](docs/FRONTEND.md), [API](docs/API.md), [HTTP route inventory](docs/API-ROUTES.md).
-- Security: [authorization and sessions](docs/SECURITY.md), [hardening](docs/SECURITY-HARDENING.md), [tenant isolation](docs/SECURITY-MULTITENANCY.md).
-- Development and quality: [development](docs/DEVELOPMENT.md), [testing](docs/TESTING.md), [Postman](docs/POSTMAN.md), [roadmap](docs/ROADMAP.md), [changelog](CHANGELOG.md).
+- Security: [authentication, sessions and hardening](docs/SECURITY-HARDENING.md), [tenant isolation](docs/SECURITY-MULTITENANCY.md).
+- Development and quality: [development](docs/DEVELOPMENT.md), [testing](docs/TESTING.md), [Postman](postman/TESTING-GUIDE.md), [roadmap](docs/ROADMAP.md), [changelog](CHANGELOG.md).
 
 ## Scope
 

@@ -39,9 +39,9 @@ flowchart TD
 
 | Servicio | Orden registrado |
 | --- | --- |
-| Auth | 18; `InitialCreate` … `ConcurrenciaMembresias` |
-| Clientes | 8; `InitialCreate` … `CanonicalDocumentIdentity` |
-| Cobros | 9; `InitialCreate` … `ConcurrenciaCobros` |
+| Auth | 20; `InitialCreate` … `20261201100000_DurablePasswordRecovery` |
+| Clientes | 8; `InitialCreate` … `20261201110000_CanonicalDocumentIdentity` |
+| Cobros | 10; `InitialCreate` … `20261130230000_FinancialIntegrityConstraints` |
 
 Se ejecutan **manualmente**. `Program.cs` no aplica migraciones por sí mismo. Tras comprobar servidor, base y configuración privada:
 
@@ -53,6 +53,8 @@ dotnet ef database update --project ./OrqelithCobros --startup-project ./Orqelit
 ```
 
 **Precaución:** nunca ejecutar contra una instancia desconocida ni modificar conexiones guardadas de otros proyectos. No editar snapshots de EF a mano. El script `scripts/01_PrepararBases.ps1` **sí** puede modificar configuración local y aplicar migraciones; no es una verificación inocua.
+
+Para inspeccionar el modelo sin aplicar cambios, ejecuta `dotnet ef migrations has-pending-model-changes` con el proyecto, startup project y contexto correspondientes. Tras una actualización autorizada verifica `__EFMigrationsHistory` y `/health/ready`. Las reversiones requieren código, claves y respaldo compatibles; no uses una reversión destructiva para resolver diferencias de esquema. Consulta [respaldo y recuperación](BACKUP-RECOVERY.es.md).
 
 ## Entidades administrativas y eventos
 
