@@ -307,6 +307,21 @@ namespace OrqelithAuth.Migrations
                     b.HasIndex("Pais", "TipoIdentificacion", "NumeroIdentificacion").IsUnique().HasDatabaseName("UX_Organizacion_IDENTIFICACION").HasFilter("[PAIS] IS NOT NULL AND [TIPO_IDENTIFICACION] IS NOT NULL AND [NUMERO_IDENTIFICACION] IS NOT NULL");
                     b.ToTable("Organizacion");
                 });
+            modelBuilder.Entity("OrqelithAuth.Modules.EmailSecurity.Entities.PasswordRecoveryRequest", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uniqueidentifier");
+                    b.Property<int>("AttemptCount").HasColumnType("int");
+                    b.Property<DateTimeOffset>("AvailableUtc").HasColumnType("datetimeoffset");
+                    b.Property<DateTimeOffset>("CreatedUtc").HasColumnType("datetimeoffset");
+                    b.Property<DateTimeOffset>("ExpiresUtc").HasColumnType("datetimeoffset");
+                    b.Property<Guid?>("LeaseId").HasColumnType("uniqueidentifier");
+                    b.Property<string>("ProtectedEmail").IsRequired().HasMaxLength(2048).HasColumnType("nvarchar(2048)");
+                    b.HasKey("Id");
+                    b.HasIndex("ExpiresUtc");
+                    b.HasIndex("AvailableUtc", "CreatedUtc", "Id");
+                    b.ToTable("PasswordRecoveryRequest", (string)null);
+                });
+
             modelBuilder.Entity("OrqelithAuth.Modules.Flujos.Entities.ReglaFlujo", b =>
                 {
                     b.Property<Guid>("OrganizacionId").HasColumnType("uniqueidentifier").HasColumnName("ORGANIZACION_ID");
@@ -485,6 +500,16 @@ namespace OrqelithAuth.Migrations
                     b.Property<bool>("Activo")
                         .HasColumnType("bit")
                         .HasColumnName("ACTIVO");
+
+                    b.Property<string>("MfaReplayState")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)")
+                        .HasColumnName("MFA_REPLAY_STATE");
+
+                    b.Property<string>("MfaRecoveryHashes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)")
+                        .HasColumnName("MFA_RECOVERY_HASHES");
 
                     b.Property<bool>("CuentaPersonal")
                         .HasColumnType("bit")

@@ -1,3 +1,4 @@
+import { Draft, structureReviewPlan } from './structure-draft';
 import { IconComponent } from '../../shared/ui/icon.component';
 import { CatalogSelectComponent } from '../../shared/ui/catalog-select.component';
 import { PaginationComponent } from '../../shared/ui/pagination.component';
@@ -23,7 +24,6 @@ import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { EMPTY, finalize, map, Observable, switchMap } from 'rxjs';
 import { ConflictNoticeComponent } from '../../shared/ui/conflict-notice.component';
-import { planMerge } from '../../shared/ui/concurrency-merge';
 import { SessionStore } from '../../core/auth/session.store';
 import { AuthTokens } from '../../core/api/contracts';
 import { StructureApi } from '../../core/api/structure.api';
@@ -31,20 +31,6 @@ import { matchesUnitContext, Unit, UnitsPage, UnitType } from '../../core/api/st
 import { problemMessage } from '../../core/api/problem-message';
 import { WriteConflict } from '../../shared/ui/write-conflict';
 
-type Draft = {
-  ownerKey: string;
-  originalName: string;
-  originalActive: boolean;
-  org: string;
-  ctx: string;
-  tipo: UnitType;
-  id: string | null;
-  version: string | null;
-  codigo: string;
-  nombre: string;
-  activa: boolean;
-  motivo: string;
-};
 type State = { kind: 'ready'; data: UnitsPage } | { kind: 'error'; error: string };
 @Component({
   providers: [WriteConflict],
@@ -300,23 +286,7 @@ export class StructureComponent {
             this.reviewError.set('No se pudo recuperar la misma unidad. El borrador se conserva.');
             return EMPTY;
           }
-          const plan = planMerge<string>([
-            {
-              key: 'name',
-              label: 'Nombre',
-              original: [d.originalName.trim()],
-              draft: [d.nombre.trim()],
-              current: [unit.nombre.trim()],
-            },
-            {
-              key: 'active',
-              label: 'Estado de la unidad',
-              original: [d.originalActive ? 'Activa' : 'Inactiva'],
-              draft: [d.activa ? 'Activa' : 'Inactiva'],
-              current: [unit.activa ? 'Activa' : 'Inactiva'],
-              requireChoice: d.activa !== d.originalActive,
-            },
-          ]);
+          const plan = structureReviewPlan(d, unit);
           return this.writeConflict.review(plan).pipe(map((values) => ({ data, unit, values })));
         }),
         takeUntilDestroyed(this.destroyRef),

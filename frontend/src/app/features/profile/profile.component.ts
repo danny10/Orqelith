@@ -1,3 +1,4 @@
+import { Roles } from '../../core/auth/roles';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -25,6 +26,7 @@ import { ProfileService, UserProfile } from './profile.service';
   styleUrl: './profile.component.css',
 })
 export class ProfileComponent {
+  readonly roleIds = Roles;
   readonly session = inject(SessionStore);
   private readonly service = inject(ProfileService);
   private readonly destroyRef = inject(DestroyRef);
@@ -33,7 +35,7 @@ export class ProfileComponent {
   readonly error = signal('');
   readonly accountRoles = computed(() => formatSessionRoles(this.profile()?.roles ?? []));
   readonly effectiveRoles = computed(() =>
-    !this.session.organizationId() && !this.session.roles().includes('AdministradorGlobal')
+    !this.session.organizationId() && !this.session.roles().includes(Roles.globalAdmin)
       ? 'Pendiente de seleccionar organización'
       : formatSessionRoles(this.session.roles()),
   );

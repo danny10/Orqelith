@@ -42,8 +42,16 @@ public sealed class TenantChangesHub : Hub
             return;
         }
         _registry.Add(new ActiveTenantConnection(Context.ConnectionId, orgId, token, principal, Context));
-        await Groups.AddToGroupAsync(Context.ConnectionId, "org:" + orgId.ToString("N"));
-        await base.OnConnectedAsync();
+        try
+        {
+            await Groups.AddToGroupAsync(Context.ConnectionId, "org:" + orgId.ToString("N"));
+            await base.OnConnectedAsync();
+        }
+        catch
+        {
+            _registry.Remove(Context.ConnectionId);
+            throw;
+        }
     }
 
     public override async Task OnDisconnectedAsync(Exception? exception)

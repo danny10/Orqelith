@@ -1,27 +1,34 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+
 namespace OrqelithCommon.Operations;
 
-/// <summary>Readiness checks database connectivity, unlike the lightweight liveness /health.</summary>
-public sealed class SqlReadinessCheck<TContext> : IHealthCheck where TContext : DbContext
+/// <summary>Shared health result; the service itself owns the database connectivity operation.</summary>
+public sealed class SqlReadinessCheck(Func<CancellationToken, Task<bool>> canConnect) : IHealthCheck
 {
-    private readonly TContext _db;
-    public SqlReadinessCheck(TContext db) => _db = db;
     public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context,
         CancellationToken cancellationToken = default)
     {
         try
         {
-            return await _db.Database.CanConnectAsync(cancellationToken)
+            return await canConnect(cancellationToken)
                 ? HealthCheckResult.Healthy("SQL Server disponible")
                 : HealthCheckResult.Unhealthy("SQL Server no disponible");
         }
-        catch (System.Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             return HealthCheckResult.Unhealthy("SQL Server no disponible");
         }
     }
+}
+
+public static class SqlReadinessExtensions
+{
+    public static IHealthChecksBuilder AddOrqelithSqlReadiness(this IHealthChecksBuilder builder,
+        Func<IServiceProvider, CancellationToken, Task<bool>> canConnect) =>
+        builder.Add(new HealthCheckRegistration("sql_server",
+            services => new SqlReadinessCheck(ct => canConnect(services, ct)), null, null));
 }

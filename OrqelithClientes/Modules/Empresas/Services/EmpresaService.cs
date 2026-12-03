@@ -1,3 +1,4 @@
+using OrqelithCommon.Helpers;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -9,7 +10,10 @@ using OrqelithClientes.Modules.Empresas.Dto;
 using OrqelithClientes.Modules.Empresas.Entities;
 using OrqelithClientes.Modules.Empresas.Mapper;
 using OrqelithClientes.Modules.Empresas.Repository;
+using OrqelithClientes.Modules.Personas.Entities;
+using OrqelithClientes.Modules.Personas.Mapper;
 using OrqelithCommon.Exceptions;
+using OrqelithCommon.Dto;
 using OrqelithCommon.Contracts;
 using OrqelithCommon.Security;
 
@@ -20,10 +24,12 @@ public sealed class EmpresaService : IEmpresaService
     private readonly IEmpresaRepository _repository;
 
     private readonly IModuleAdmission _admission;
-    public EmpresaService(IEmpresaRepository repository, IModuleAdmission admission)
+    private readonly TimeProvider _clock;
+    public EmpresaService(IEmpresaRepository repository, IModuleAdmission admission, TimeProvider? clock = null)
     {
         _repository = repository;
         _admission = admission;
+        _clock = clock ?? TimeProvider.System;
     }
 
     public async Task<EmpresaResponseDto> CreateAsync(CrearEmpresaDto dto, Guid propietarioUsuarioId)
@@ -33,6 +39,8 @@ public sealed class EmpresaService : IEmpresaService
             throw new UnauthorizedAppException("Usuario inválido.");
         await _admission.RequireNewOperationAsync(BusinessModules.Clientes);
         var (persona, empresa) = EmpresaMapper.ToEntities(dto);
+        persona.FechaCreacionUtc = empresa.FechaCreacionUtc = _clock.GetUtcNow();
+        _ = DocumentIdentity.ComparisonKey(persona.TipoDocumento, persona.NumeroDocumento);
         persona.PropietarioUsuarioId = propietarioUsuarioId;
         if (await _repository.ExistsDocumentoAsync(persona.TipoDocumento, persona.NumeroDocumento, propietarioUsuarioId))
             throw new ConflictException("Ya existe una persona con este tipo y número de documento.");
@@ -41,7 +49,8 @@ public sealed class EmpresaService : IEmpresaService
         try
         {
             // Dos entidades, un mismo DbContext y un solo SaveChanges: transacción de EF Core.
-            await _repository.SaveChangesAsync();
+            if (await _repository.SaveChangesAsync() == 0)
+                throw new InvalidOperationException("No se confirmaron cambios en la persistencia.");
         }
         catch (DbUpdateException ex) when (EsDuplicado(ex))
         {
@@ -50,101 +59,51 @@ public sealed class EmpresaService : IEmpresaService
         return EmpresaMapper.ToResponse(persona, empresa);
     }
 
-    public Task<EmpresaResponseDto> GetByIdAsync(Guid id, Guid propietarioUsuarioId, CancellationToken cancellationToken = default) =>
-        GetByIdAsync(id, propietarioUsuarioId, false, cancellationToken);
-
-    public async Task<EmpresaResponseDto> GetByIdAsync(Guid id, Guid propietarioUsuarioId, bool esAdministrador, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<EmpresaResponseDto>> GetAsync(EmpresasListRequestDto request,
+        Guid propietarioUsuarioId, bool esAdministrador, CancellationToken cancellationToken = default)
     {
-        var persona = (esAdministrador
-            ? await _repository.GetPersonaJuridicaAsync(id, propietarioUsuarioId, true, cancellationToken)
-            : await _repository.GetPersonaJuridicaAsync(id, propietarioUsuarioId, cancellationToken))
-            ?? throw new NotFoundException("Empresa no encontrada.");
-        var detalle = esAdministrador
-            ? await _repository.GetDetalleAsync(id, propietarioUsuarioId, true, cancellationToken)
-            : await _repository.GetDetalleAsync(id, propietarioUsuarioId, cancellationToken);
-        return EmpresaMapper.ToResponse(persona, detalle);
+        var persons = await _repository.GetAsync(request, propietarioUsuarioId, esAdministrador,
+            cancellationToken: cancellationToken);
+        if (request.Id.HasValue && persons.Count == 0)
+            throw new NotFoundException("Empresa no encontrada.");
+        return await MapCompaniesAsync(persons, propietarioUsuarioId, esAdministrador, cancellationToken);
     }
 
-    public Task<IReadOnlyList<EmpresaResponseDto>> ListAsync(Guid propietarioUsuarioId, CancellationToken cancellationToken = default) =>
-        ListAsync(propietarioUsuarioId, false, cancellationToken);
-
-    public async Task<IReadOnlyList<EmpresaResponseDto>> ListAsync(Guid propietarioUsuarioId, bool esAdministrador, CancellationToken cancellationToken = default)
+    public async Task<PagedResponseDto<EmpresaResponseDto>> PageAsync(EmpresasListRequestDto request,
+        Guid propietarioUsuarioId, bool esAdministrador, CancellationToken cancellationToken = default)
     {
-        // Incluye personas jurídicas previas aunque no tengan aún fila en Empresa.
-        var personas = esAdministrador
-            ? await _repository.ListPersonasJuridicasAsync(propietarioUsuarioId, true, cancellationToken)
-            : await _repository.ListPersonasJuridicasAsync(propietarioUsuarioId, cancellationToken);
-        if (personas.Count == 0)
-            return Array.Empty<EmpresaResponseDto>();
-        var ids = personas.Select(p => p.Id).ToArray();
-        var detalles = (esAdministrador
-            ? await _repository.ListDetallesAsync(ids, propietarioUsuarioId, true, cancellationToken)
-            : await _repository.ListDetallesAsync(ids, propietarioUsuarioId, cancellationToken)).ToDictionary(e => e.PersonaId);
-        return personas.Select(p => EmpresaMapper.ToResponse(
-            p, detalles.TryGetValue(p.Id, out var d) ? d : null)).ToList();
+        var (total, persons) = await _repository.PageAsync(request, propietarioUsuarioId, esAdministrador, cancellationToken);
+        var responses = await MapCompaniesAsync(persons, propietarioUsuarioId, esAdministrador, cancellationToken);
+        return PagedResponseDto<EmpresaResponseDto>.Create(request.Pagina, request.TamanoPagina, total, responses);
     }
 
-    public async Task<OrqelithCommon.Dto.PagedResponseDto<EmpresaResponseDto>> PageAsync(
-        EmpresasListRequestDto request, Guid propietarioUsuarioId, bool esAdministrador, CancellationToken cancellationToken = default)
+    public async Task<EmpresaResponseDto> UpdateAsync(Guid id, ActualizarEmpresaDto dto,
+        Guid propietarioUsuarioId, bool esAdministrador)
     {
-        OrqelithCommon.Dto.PageBounds.Validate(request.Pagina, request.TamanoPagina);
-        var (total, personas) = await _repository.PagePersonasJuridicasAsync(
-            request, propietarioUsuarioId, esAdministrador, cancellationToken);
-        if (personas.Count == 0)
-            return OrqelithCommon.Dto.PagedResponseDto<EmpresaResponseDto>.Create(request.Pagina, request.TamanoPagina,
-                total, Array.Empty<EmpresaResponseDto>());
-        var ids = personas.Select(p => p.Id).ToArray();
-        var details = (await _repository.ListDetallesAsync(ids, propietarioUsuarioId, esAdministrador, cancellationToken))
-            .ToDictionary(e => e.PersonaId);
-        return OrqelithCommon.Dto.PagedResponseDto<EmpresaResponseDto>.Create(request.Pagina, request.TamanoPagina,
-            total, personas.Select(p => EmpresaMapper.ToResponse(p,
-                details.TryGetValue(p.Id, out var detail) ? detail : null)).ToList());
-    }
-
-    public Task<EmpresaResponseDto> UpdateAsync(Guid id, ActualizarEmpresaDto dto, Guid propietarioUsuarioId) =>
-        UpdateAsync(id, dto, propietarioUsuarioId, false);
-
-    public async Task<EmpresaResponseDto> UpdateAsync(Guid id, ActualizarEmpresaDto dto, Guid propietarioUsuarioId, bool esAdministrador)
-    {
-        if (string.IsNullOrWhiteSpace(dto.RazonSocial) || string.IsNullOrWhiteSpace(dto.Email) || string.IsNullOrWhiteSpace(dto.Pais))
-            throw new BusinessException("Razón social, email y país son obligatorios.");
-
-        var persona = (esAdministrador
-            ? await _repository.GetPersonaJuridicaAsync(id, propietarioUsuarioId, true)
-            : await _repository.GetPersonaJuridicaAsync(id, propietarioUsuarioId))
-            ?? throw new NotFoundException("Empresa no encontrada.");
-        var detalle = esAdministrador
-            ? await _repository.GetDetalleAsync(id, propietarioUsuarioId, true)
-            : await _repository.GetDetalleAsync(id, propietarioUsuarioId);
+        var persons = await _repository.GetAsync(new EmpresasListRequestDto { Id = id },
+            propietarioUsuarioId, esAdministrador, tracked: true);
+        var persona = persons.SingleOrDefault() ?? throw new NotFoundException("Empresa no encontrada.");
+        var details = await _repository.GetDetailsAsync(new[] { persona.Id }, propietarioUsuarioId,
+            esAdministrador, tracked: true);
+        var detalle = details.SingleOrDefault();
         ConcurrencyVersion.RequireMatch(dto.RowVersion, persona.RowVersion);
         ConcurrencyVersion.RequireOptionalMatch(dto.EmpresaRowVersion, detalle?.RowVersion);
         var crearDetalle = detalle is null;
-        if (detalle is null)
-        {
-            // Compatibilidad con registros jurídicos que existían antes de agregar la tabla Empresa.
-            detalle = new Empresa { PersonaId = persona.Id };
+        detalle ??= new Empresa { PersonaId = persona.Id };
+        EmpresaMapper.ApplyPatch(persona, detalle, dto);
+        if (crearDetalle)
             _repository.AddDetalle(detalle);
-        }
-
-        persona.RazonSocial = dto.RazonSocial.Trim();
-        persona.Email = dto.Email.Trim();
-        persona.Telefono = dto.Telefono?.Trim();
-        persona.Direccion = dto.Direccion?.Trim();
-        persona.Ciudad = dto.Ciudad?.Trim();
-        persona.Departamento = dto.Departamento?.Trim();
-        persona.Pais = dto.Pais.Trim();
-        persona.Activo = dto.Activo;
-        persona.FechaActualizacionUtc = DateTimeOffset.UtcNow;
-
-        detalle.NombreComercial = dto.NombreComercial?.Trim();
-        detalle.RepresentanteLegal = dto.RepresentanteLegal?.Trim();
-        detalle.ActividadEconomicaCiiu = dto.ActividadEconomicaCiiu?.Trim();
-        detalle.MatriculaMercantil = dto.MatriculaMercantil?.Trim();
-        detalle.DigitoVerificacion = dto.DigitoVerificacion?.Trim();
-        detalle.FechaActualizacionUtc = DateTimeOffset.UtcNow;
+        // Touch both rows so that the database checks both original row versions even when
+        // a partial update changes only one side of the company aggregate.
+        var now = _clock.GetUtcNow();
+        persona.FechaActualizacionUtc = now;
+        detalle.FechaActualizacionUtc = now;
+        if (crearDetalle)
+            detalle.FechaCreacionUtc = now;
         try
         {
-            await _repository.SaveChangesAsync();
+            if (await _repository.SaveChangesAsync() == 0)
+                throw new InvalidOperationException("No se confirmaron cambios en la persistencia.");
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -157,6 +116,18 @@ public sealed class EmpresaService : IEmpresaService
         return EmpresaMapper.ToResponse(persona, detalle);
     }
 
+    private async Task<IReadOnlyList<EmpresaResponseDto>> MapCompaniesAsync(IReadOnlyList<Persona> persons,
+        Guid propietarioUsuarioId, bool esAdministrador, CancellationToken cancellationToken)
+    {
+        if (persons.Count == 0)
+            return Array.Empty<EmpresaResponseDto>();
+        var details = await _repository.GetDetailsAsync(persons.Select(p => p.Id).ToArray(),
+            propietarioUsuarioId, esAdministrador, cancellationToken: cancellationToken);
+        var byPerson = details.ToDictionary(e => e.PersonaId);
+        return persons.Select(p => EmpresaMapper.ToResponse(p,
+            byPerson.TryGetValue(p.Id, out var detail) ? detail : null)).ToList();
+    }
+
     private static void ValidarRequeridos(params string?[] valores)
     {
         if (valores.Any(string.IsNullOrWhiteSpace))
@@ -164,5 +135,5 @@ public sealed class EmpresaService : IEmpresaService
     }
 
     private static bool EsDuplicado(DbUpdateException error) =>
-        error.InnerException is SqlException sql && (sql.Number is 2601 or 2627);
+        error.InnerException is SqlException sql && SqlServerErrorCodes.IsUniqueViolation(sql.Number);
 }

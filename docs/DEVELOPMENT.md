@@ -4,7 +4,7 @@
 
 - .NET SDK 10 and the repository-pinned local `dotnet-ef` tool (`dotnet tool restore`).
 - SQL Server 2022 or another compatible SQL Server instance **owned for Tramavirel development**.
-- Visual Studio / VS Code / CLI; Git; optional Postman. Docker is optional; its containerized environment requires independent runtime verification.
+- Visual Studio / VS Code / CLI (optional); Git; optional Postman. Docker is optional; its containerized environment requires independent runtime verification.
 
 ## Private configuration (do not commit)
 
@@ -37,16 +37,24 @@ Configure `Services:ClientesBaseUrl` for Cobros to `http://localhost:5102/` **on
 
 ## CI and containers
 
-`.github/workflows/ci.yml` restores dependencies, builds Release and runs non-SQL xUnit tests. [Docker Compose](DOCKER.md) provides an optional, independent SQL Server container. The Cobros-to-Clientes internal HTTP exception is limited to an explicitly enabled development-only Docker environment; production still requires HTTPS. Container execution has not been validated here. Migrations remain manual.
-
+`.github/workflows/ci.yml` restores dependencies, builds Release and runs non-SQL xUnit tests and, in a separate job, isolated SQL integration automatically on push and pull request. See [Testing](TESTING.md). [Docker Compose](DOCKER.md) provides an optional, independent SQL Server container. The Cobros-to-Clientes internal HTTP exception is limited to an explicitly enabled development-only Docker environment; production still requires HTTPS. Container execution has not been validated here. Working database migrations remain manual and require authorization. TRAMAVIREL remains a local development project; production deployment and CD are deferred until an approved environment and operational requirements are defined.
 
 ## Approved formatting
 
 C#: four spaces, recommended 120 characters; `.editorconfig` and `dotnet format whitespace` excluding migrations, snapshots and generated source. Do not apply `dotnet format style` indiscriminately. Angular: [Frontend](FRONTEND.md) configuration and `npm.cmd run format:check`. Preserve `package-lock.json` and dependencies during formatting. Review differences and use separate format commits; do not rely solely on `git diff -w`. Hooks and CI format gates present; configure the local editor. Do not regenerate keys, migrations or MFA to start an existing installation.
 
-
 ## Current references
 
-[Setup](SETUP.md) · [Project structure](PROJECT-STRUCTURE.md) · [Postman](POSTMAN.md) · [HTTP route inventory](API-ROUTES.md) · [Backup and recovery](BACKUP-RECOVERY.md).
+[Setup](SETUP.md) · [Project structure](ARCHITECTURE.md#repository-structure) · [Postman](POSTMAN.md) · [HTTP route inventory](API-ROUTES.md) · [Backup and recovery](BACKUP-RECOVERY.md).
 
-Real mail delivery pending; SMTP is not required. The setup and administrative activation guide supersede older instructions. PR #10 merged; new Postman review pending execution.
+## Version management
+
+GitHub stores source, migrations, tests, scripts and documentation; it does not host SQL databases or APIs. Download from `main` using the [setup guide](SETUP.md). To maintain the project:
+
+1. Work on a focused branch based on the approved revision.
+2. Review the diff, licenses, dependencies, configuration and applicable migrations.
+3. Run applicable tests and CI checks.
+4. Open a PR with scope, impact, rollback and verified results; merge only after review and approval.
+5. Identify the release by commit and maintain the CHANGELOG.
+
+Exclude private settings, credentials, logs, backups and real data. Review the tree and history for secrets before sharing. Documentation-only updates require no migrations.

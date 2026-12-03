@@ -1,0 +1,40 @@
+p {
+  margin: 0 0 16px;
+  overflow-wrap: anywhere;
+}
+p:last-child {
+  margin-bottom: 0;
+}
+fieldset {
+  min-width: 0;
+  margin: 0 0 20px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+legend {
+  font-weight: 600;
+  padding: 0 6px;
+}
+.original {
+  color: var(--muted);
+  white-space: pre-line;
+}
+.review-choices {
+  display: grid;
+  gap: 12px;
+}
+.review-choices label {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  cursor: pointer;
+}
+.review-choices strong,
+.review-choices span {
+  display: block;
+  min-width: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}

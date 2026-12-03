@@ -98,7 +98,8 @@ SegundoApellido
             yield return new("Número de documento inválido.", [nameof(NumeroDocumento)]);
         if (Sexo is not null and not ("M" or "F" or "OTRO" or "NO_INDICA"))
             yield return new("Sexo inválido.", [nameof(Sexo)]);
-        if (FechaNacimiento is DateOnly date && (date > DateOnly.FromDateTime(DateTime.UtcNow) || date.Year < 1900))
+        var clock = context.GetService(typeof(TimeProvider)) as TimeProvider ?? TimeProvider.System;
+        if (FechaNacimiento is DateOnly date && (date > DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime) || date.Year < 1900))
             yield return new("Fecha de nacimiento inválida.", [nameof(FechaNacimiento)]);
         if (Telefono is not null && !Regex.IsMatch(Telefono, @"^[+0-9 ()\-]{3,30}$"))
             yield return new("Teléfono inválido.", [nameof(Telefono)]);

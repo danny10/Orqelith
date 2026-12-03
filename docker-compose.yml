@@ -1,62 +1,98 @@
 name: orqelith
 services:
   sqlserver:
-    image: mcr.microsoft.com/mssql/server:2022-latest
+    image: "${SQL_SERVER_IMAGE:-mcr.microsoft.com/mssql/server:2022-latest}"
+    mem_limit: "${SQL_MEMORY_LIMIT:-3g}"
     environment:
       ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
       MSSQL_SA_PASSWORD: "${SQL_SA_PASSWORD:?Debe configurar SQL_SA_PASSWORD}"
     ports:
-      - "14333:1433"
+      - "127.0.0.1:14333:1433"
     volumes:
       - sql_data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "SQLCMDPASSWORD=\"$$MSSQL_SA_PASSWORD\" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b -Q 'SELECT 1' >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 5s
+      start_period: 40s
+      retries: 12
 
   auth:
     build:
       context: .
       dockerfile: OrqelithAuth/Dockerfile
+      args:
+        DOTNET_SDK_IMAGE: "${DOTNET_SDK_IMAGE:-mcr.microsoft.com/dotnet/sdk:10.0}"
+        DOTNET_RUNTIME_IMAGE: "${DOTNET_RUNTIME_IMAGE:-mcr.microsoft.com/dotnet/aspnet:10.0}"
+    mem_limit: "${API_MEMORY_LIMIT:-768m}"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       AUTH_DB_CONNECTION_STRING: "Server=sqlserver,1433;Database=OrqelithAuthDb;User Id=sa;Password=${SQL_SA_PASSWORD};TrustServerCertificate=True;"
-      Jwt__Issuer: "${JWT_ISSUER}"
-      Jwt__Audience: "${JWT_AUDIENCE}"
+      Jwt__Issuer: "${JWT_ISSUER:?Debe configurar JWT_ISSUER}"
+      Jwt__Audience: "${JWT_AUDIENCE:?Debe configurar JWT_AUDIENCE}"
       Jwt__Key: "${JWT_KEY:?Debe configurar JWT_KEY}"
       Jwt__AccessTokenMinutes: "15"
     ports:
-      - "5101:8080"
+      - "127.0.0.1:5101:8080"
+    volumes:
+      - auth_keys:/home/app
     depends_on:
-      - sqlserver
+      sqlserver: {condition: service_healthy}
 
   clientes:
     build:
       context: .
       dockerfile: OrqelithClientes/Dockerfile
+      args:
+        DOTNET_SDK_IMAGE: "${DOTNET_SDK_IMAGE:-mcr.microsoft.com/dotnet/sdk:10.0}"
+        DOTNET_RUNTIME_IMAGE: "${DOTNET_RUNTIME_IMAGE:-mcr.microsoft.com/dotnet/aspnet:10.0}"
+    mem_limit: "${API_MEMORY_LIMIT:-768m}"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       CLIENTES_DB_CONNECTION_STRING: "Server=sqlserver,1433;Database=OrqelithClientesDb;User Id=sa;Password=${SQL_SA_PASSWORD};TrustServerCertificate=True;"
-      Jwt__Issuer: "${JWT_ISSUER}"
-      Jwt__Audience: "${JWT_AUDIENCE}"
+      Jwt__Issuer: "${JWT_ISSUER:?Debe configurar JWT_ISSUER}"
+      Jwt__Audience: "${JWT_AUDIENCE:?Debe configurar JWT_AUDIENCE}"
       Jwt__Key: "${JWT_KEY:?Debe configurar JWT_KEY}"
+      Auth__BaseUrl: http://auth:8080/
+      Auth__AllowDockerHttpInDevelopment: "true"
     ports:
-      - "5102:8080"
+      - "127.0.0.1:5102:8080"
     depends_on:
-      - sqlserver
+      sqlserver: {condition: service_healthy}
+      auth: {condition: service_healthy}
 
   cobros:
     build:
       context: .
       dockerfile: OrqelithCobros/Dockerfile
+      args:
+        DOTNET_SDK_IMAGE: "${DOTNET_SDK_IMAGE:-mcr.microsoft.com/dotnet/sdk:10.0}"
+        DOTNET_RUNTIME_IMAGE: "${DOTNET_RUNTIME_IMAGE:-mcr.microsoft.com/dotnet/aspnet:10.0}"
+    mem_limit: "${API_MEMORY_LIMIT:-768m}"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       COBROS_DB_CONNECTION_STRING: "Server=sqlserver,1433;Database=OrqelithCobrosDb;User Id=sa;Password=${SQL_SA_PASSWORD};TrustServerCertificate=True;"
-      Jwt__Issuer: "${JWT_ISSUER}"
-      Jwt__Audience: "${JWT_AUDIENCE}"
+      Jwt__Issuer: "${JWT_ISSUER:?Debe configurar JWT_ISSUER}"
+      Jwt__Audience: "${JWT_AUDIENCE:?Debe configurar JWT_AUDIENCE}"
       Jwt__Key: "${JWT_KEY:?Debe configurar JWT_KEY}"
+      Auth__BaseUrl: http://auth:8080/
+      Auth__AllowDockerHttpInDevelopment: "true"
       Services__ClientesBaseUrl: http://clientes:8080/
+      Services__AllowDockerHttpInDevelopment: "true"
     ports:
-      - "5103:8080"
+      - "127.0.0.1:5103:8080"
     depends_on:
-      - sqlserver
-      - clientes
+      sqlserver: {condition: service_healthy}
+      auth: {condition: service_healthy}
+      clientes: {condition: service_healthy}
 
 volumes:
   sql_data:
+  auth_keys:

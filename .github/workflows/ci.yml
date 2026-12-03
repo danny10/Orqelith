@@ -79,7 +79,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
   sql-integration:
-    if: github.event_name == 'workflow_dispatch' && inputs.sql_tests == true
+    if: github.event_name == 'push' || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.sql_tests == true)
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -99,19 +99,31 @@ jobs:
           export ORQELITH_TEST_SQL_CONNECTION="Server=localhost;Database=master;User ID=sa;Password=$password;Encrypt=True;TrustServerCertificate=True;Connect Timeout=30"
           echo "::add-mask::$ORQELITH_TEST_SQL_CONNECTION"
           export ORQELITH_ENABLE_SQL_TESTS=1
-          trap 'docker rm -f orq-sql-ci >/dev/null 2>&1 || true' EXIT
-          docker run -d --name orq-sql-ci -e ACCEPT_EULA=Y -e MSSQL_PID=Developer -e MSSQL_SA_PASSWORD -p 127.0.0.1:1433:1433 mcr.microsoft.com/mssql/server:2022-latest
+          container_id=""
+          cleanup() {
+            if [[ -n "$container_id" ]]; then docker rm -fv "$container_id" >/dev/null; fi
+          }
+          trap cleanup EXIT
+          container_id="$(docker run -d --name "orq-sql-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" -e ACCEPT_EULA=Y -e MSSQL_PID=Developer -e MSSQL_SA_PASSWORD -p 127.0.0.1:1433:1433 mcr.microsoft.com/mssql/server:2022-latest)"
           ready=0
           for i in $(seq 1 60); do
-            if docker exec -e SQLCMDPASSWORD="$password" orq-sql-ci /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -Q 'SELECT 1' >/dev/null 2>&1; then ready=1; break; fi
+            if docker exec -e SQLCMDPASSWORD="$password" "$container_id" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b -Q 'SELECT 1' >/dev/null 2>&1; then ready=1; break; fi
             sleep 3
           done
           test "$ready" = 1
           dotnet build Orqelith.sln -c Release
+          status=0
           for project in tests/*/*.csproj; do
+            test -f "$project"
             name=$(basename "$project" .csproj)
-            dotnet test "$project" -c Release --no-build --filter 'Category=SqlServer' --logger trx --results-directory "$GITHUB_WORKSPACE/TestResults/$name"
+            results="$GITHUB_WORKSPACE/TestResults/$name"
+            if ! dotnet test "$project" -c Release --no-build --filter 'Category=SqlServer' --logger trx --results-directory "$results"; then status=1; fi
+            if ! python scripts/summarize-trx.py "$results" --require-sql >/dev/null; then
+              echo "Missing or unsuccessful SQL evidence: $name" >&2
+              status=1
+            fi
           done
+          exit "$status"
       - name: Evidence summary
         if: always()
         run: python scripts/summarize-trx.py TestResults --require-sql >> "$GITHUB_STEP_SUMMARY"

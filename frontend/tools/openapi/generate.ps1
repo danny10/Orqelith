@@ -1,8 +1,7 @@
+[CmdletBinding()]
+param([Parameter(Mandatory=$true)][string]$InputDirectory, [Parameter(Mandatory=$true)][string]$OutputDirectory, [string]$BaselineDirectory)
 $ErrorActionPreference = 'Stop'
-New-Item -ItemType Directory -Force .\openapi | Out-Null
-Invoke-WebRequest 'http://localhost:5101/swagger/v1/swagger.json' -OutFile .\openapi\auth.json
-Invoke-WebRequest 'http://localhost:5102/swagger/v1/swagger.json' -OutFile .\openapi\clientes.json
-Invoke-WebRequest 'http://localhost:5103/swagger/v1/swagger.json' -OutFile .\openapi\cobros.json
-npx ng-openapi-gen --config tools/openapi/auth.config.json
-npx ng-openapi-gen --config tools/openapi/clientes.config.json
-npx ng-openapi-gen --config tools/openapi/cobros.config.json
+$reviewArgs = @($InputDirectory, $OutputDirectory)
+if ($BaselineDirectory) { $reviewArgs += $BaselineDirectory }
+& node.exe (Join-Path $PSScriptRoot 'review.mjs') @reviewArgs
+if ($LASTEXITCODE -ne 0) { throw 'OpenAPI contract review failed.' }

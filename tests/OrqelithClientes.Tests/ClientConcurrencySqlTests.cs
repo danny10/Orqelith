@@ -1,3 +1,4 @@
+using Orqelith.Tests.Shared;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -21,12 +22,8 @@ public sealed class ClientConcurrencySqlTests
 {
     private static DbContextOptions<ClientesDbContext> Options()
     {
-        var cs = new SqlConnectionStringBuilder(Environment.GetEnvironmentVariable("ORQELITH_TEST_SQL_CONNECTION")
-            ?? throw new InvalidOperationException("Falta ORQELITH_TEST_SQL_CONNECTION."));
-        var host = cs.DataSource.Trim().ToLowerInvariant();
-        if (!(host is "localhost" or "." or "(local)" or "127.0.0.1" || host.StartsWith("localhost\\") || host.StartsWith(".\\")))
-            throw new InvalidOperationException("Solo SQL local aislado para pruebas.");
-        cs.InitialCatalog = "OrqelithClientesTests_" + Guid.NewGuid().ToString("N");
+        var cs = SqlTestDatabase.Create(Environment.GetEnvironmentVariable("ORQELITH_TEST_SQL_CONNECTION")
+            ?? throw new InvalidOperationException("Falta ORQELITH_TEST_SQL_CONNECTION."), "OrqelithClientesTests_", SqlTestHost.LocalInstance);
         cs.ApplicationName = "Orqelith_Clientes_Concurrencia_xUnit";
         return new DbContextOptionsBuilder<ClientesDbContext>().UseSqlServer(cs.ConnectionString).Options;
     }
@@ -80,17 +77,17 @@ public sealed class ClientConcurrencySqlTests
             Assert.Equal(8, created.RowVersion.Length);
             await using var first = new ClientesDbContext(options, TenantTestScope.Default);
             await using var second = new ClientesDbContext(options, TenantTestScope.Default);
-            var versionA = (await Persons(first).GetByIdAsync(created.Id, owner)).RowVersion;
-            var versionB = (await Persons(second).GetByIdAsync(created.Id, owner)).RowVersion;
+            var versionA = (await new PersonaRepository(first).GetAsync(new PersonasListRequestDto { Id = created.Id }, owner, false, tracked: true)).Single().RowVersion;
+            var versionB = (await new PersonaRepository(second).GetAsync(new PersonasListRequestDto { Id = created.Id }, owner, false, tracked: true)).Single().RowVersion;
             Assert.Equal(versionA, versionB);
-            var winner = await Persons(first).UpdateAsync(created.Id, NaturalUpdate(versionA, "3002222222"), owner);
+            var winner = await Persons(first).UpdateAsync(created.Id, NaturalUpdate(versionA, "3002222222"), owner, false);
             Assert.False(versionA.SequenceEqual(winner.RowVersion));
             // second still tracks the original row, so SaveChanges must reject the write in SQL.
-            await Assert.ThrowsAsync<ConflictException>(() => Persons(second).UpdateAsync(created.Id, NaturalUpdate(versionB, "3003333333"), owner));
+            await Assert.ThrowsAsync<ConflictException>(() => Persons(second).UpdateAsync(created.Id, NaturalUpdate(versionB, "3003333333"), owner, false));
             await using var verify = new ClientesDbContext(options, TenantTestScope.Default);
-            Assert.Equal("3002222222", (await Persons(verify).GetByIdAsync(created.Id, owner)).Telefono);
+            Assert.Equal("3002222222", ((await Persons(verify).GetAsync(new PersonasListRequestDto { Id = created.Id }, owner, false)).Single()).Telefono);
             Assert.Equal(1, await verify.AuditoriaOperaciones.CountAsync(a => a.RegistroId == created.Id && a.Operacion == "ACTUALIZAR"));
-            var fresh = await Persons(verify).UpdateAsync(created.Id, NaturalUpdate(winner.RowVersion, "3004444444"), owner);
+            var fresh = await Persons(verify).UpdateAsync(created.Id, NaturalUpdate(winner.RowVersion, "3004444444"), owner, false);
             Assert.Equal("3004444444", fresh.Telefono);
         }
         finally
@@ -118,16 +115,18 @@ public sealed class ClientConcurrencySqlTests
             Assert.Equal(8, created.RowVersion.Length);
             Assert.Equal(8, created.EmpresaRowVersion!.Length);
             await using var stale = new ClientesDbContext(options, TenantTestScope.Default);
-            var old = await Companies(stale).GetByIdAsync(created.Id, owner);
+            var old = (await Companies(stale).GetAsync(new EmpresasListRequestDto { Id = created.Id }, owner, false)).Single();
+            await new EmpresaRepository(stale).GetAsync(new EmpresasListRequestDto { Id = created.Id }, owner, false, tracked: true);
+            await new EmpresaRepository(stale).GetDetailsAsync(new[] { created.Id }, owner, false, tracked: true);
             await using (var competitor = new ClientesDbContext(options, TenantTestScope.Default))
             {
                 var detail = await competitor.Empresas.SingleAsync(e => e.PersonaId == created.Id);
                 detail.NombreComercial = "Ganador";
                 await competitor.SaveChangesAsync();
             }
-            await Assert.ThrowsAsync<ConflictException>(() => Companies(stale).UpdateAsync(created.Id, CompanyUpdate(old.RowVersion, old.EmpresaRowVersion, "No guardar"), owner));
+            await Assert.ThrowsAsync<ConflictException>(() => Companies(stale).UpdateAsync(created.Id, CompanyUpdate(old.RowVersion, old.EmpresaRowVersion, "No guardar"), owner, false));
             await using var verify = new ClientesDbContext(options, TenantTestScope.Default);
-            var current = await Companies(verify).GetByIdAsync(created.Id, owner);
+            var current = (await Companies(verify).GetAsync(new EmpresasListRequestDto { Id = created.Id }, owner, false)).Single();
             Assert.Equal("Original", current.RazonSocial);
             Assert.Equal("Ganador", current.NombreComercial);
             Assert.Equal(old.RowVersion, current.RowVersion);
@@ -140,11 +139,11 @@ public sealed class ClientConcurrencySqlTests
                     RowVersion = current.RowVersion,
                     RazonSocial = "Cambio desde Personas",
                     Email = "empresa@example.test"
-                }, owner);
+                }, owner, false);
             }
             await using var companyEditor = new ClientesDbContext(options, TenantTestScope.Default);
-            await Assert.ThrowsAsync<ConflictException>(() => Companies(companyEditor).UpdateAsync(created.Id, CompanyUpdate(current.RowVersion, current.EmpresaRowVersion, "No guardar"), owner));
-            var after = await Companies(companyEditor).GetByIdAsync(created.Id, owner);
+            await Assert.ThrowsAsync<ConflictException>(() => Companies(companyEditor).UpdateAsync(created.Id, CompanyUpdate(current.RowVersion, current.EmpresaRowVersion, "No guardar"), owner, false));
+            var after = (await Companies(companyEditor).GetAsync(new EmpresasListRequestDto { Id = created.Id }, owner, false)).Single();
             Assert.Equal("Cambio desde Personas", after.RazonSocial);
             Assert.Equal("Ganador", after.NombreComercial);
         }
@@ -177,17 +176,17 @@ public sealed class ClientConcurrencySqlTests
             await migrator.MigrateAsync();
             await using var first = new ClientesDbContext(options, TenantTestScope.Default);
             await using var second = new ClientesDbContext(options, TenantTestScope.Default);
-            var a = await Companies(first).GetByIdAsync(person.Id, owner);
-            var b = await Companies(second).GetByIdAsync(person.Id, owner);
+            var a = (await Companies(first).GetAsync(new EmpresasListRequestDto { Id = person.Id }, owner, false)).Single();
+            var b = (await Companies(second).GetAsync(new EmpresasListRequestDto { Id = person.Id }, owner, false)).Single();
             Assert.Equal("Anterior", a.RazonSocial);
             Assert.Equal(8, a.RowVersion.Length);
             Assert.Null(a.EmpresaRowVersion);
             Assert.Null(b.EmpresaRowVersion);
-            var winner = await Companies(first).UpdateAsync(person.Id, CompanyUpdate(a.RowVersion, null, "Ganador"), owner);
+            var winner = await Companies(first).UpdateAsync(person.Id, CompanyUpdate(a.RowVersion, null, "Ganador"), owner, false);
             Assert.Equal(8, winner.EmpresaRowVersion!.Length);
-            await Assert.ThrowsAsync<ConflictException>(() => Companies(second).UpdateAsync(person.Id, CompanyUpdate(b.RowVersion, null, "Perdedor"), owner));
+            await Assert.ThrowsAsync<ConflictException>(() => Companies(second).UpdateAsync(person.Id, CompanyUpdate(b.RowVersion, null, "Perdedor"), owner, false));
             await using var verify = new ClientesDbContext(options, TenantTestScope.Default);
-            Assert.Equal("Ganador", (await Companies(verify).GetByIdAsync(person.Id, owner)).RazonSocial);
+            Assert.Equal("Ganador", ((await Companies(verify).GetAsync(new EmpresasListRequestDto { Id = person.Id }, owner, false)).Single()).RazonSocial);
             Assert.Single(await verify.Empresas.Where(e => e.PersonaId == person.Id).ToListAsync());
             Assert.Equal(1, await verify.AuditoriaOperaciones.CountAsync(audit => audit.RegistroId == person.Id && audit.TipoRegistro == "EMPRESA_CLIENTE" && audit.Operacion == "CREAR"));
         }

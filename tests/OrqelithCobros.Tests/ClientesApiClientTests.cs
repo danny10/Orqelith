@@ -48,7 +48,9 @@ public class ClientesApiClientTests
         {
             Assert.Equal("Bearer", request.Headers.Authorization?.Scheme);
             Assert.Equal("token-ficticio-solo-test", request.Headers.Authorization?.Parameter);
-            Assert.Equal($"api/personas/{id:D}", request.RequestUri?.PathAndQuery.TrimStart('/'));
+            Assert.Equal(HttpMethod.Get, request.Method);
+            Assert.Equal($"api/personas/{id:D}/cobro", request.RequestUri?.PathAndQuery.TrimStart('/'));
+            Assert.Null(request.Content);
             var payload = JsonSerializer.Serialize(ApiResponseDto<PersonaSummaryDto>.Ok(new PersonaSummaryDto
             {
                 Id = id,

@@ -114,11 +114,11 @@ export interface MemberChange {
 }
 export interface AuditEntry {
   entidadNombre?: string | null;
-  actorNombre?: string;
-  organizacionNombre?: string;
+  actorNombre?: string | null;
+  organizacionNombre?: string | null;
   id: string;
   actorId: string | null;
-  organizacionId: string;
+  organizacionId: string | null;
   accion: string;
   referencia: string | null;
   creadaUtc: string;
@@ -212,7 +212,6 @@ export function organizationData(source?: OrganizationDetail): OrganizationData 
   return result;
 }
 export const OPERATOR_PERMISSIONS = [
-  'clientes.read',
   'cobros.read',
   'cobros.write',
   'pagos.read',

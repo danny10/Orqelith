@@ -1,11 +1,12 @@
-import { foregroundRefreshEvents } from '../../shared/ui/foreground-refresh';
+import { sameRows } from '../../shared/ui/list-snapshot';
+import { Roles } from '../../core/auth/roles';
+import { foregroundRefreshEvents, SilentRefreshGate } from '../../shared/ui/foreground-refresh';
 import { formatSessionRoles } from '../../layout/session-role-label';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { MatTableModule } from '@angular/material/table';
 import { PaginationComponent } from '../../shared/ui/pagination.component';
 import { readPageSize, writePageSize, validPageSize } from '../../shared/ui/page-preferences';
 import { EMPTY, Subject, catchError, finalize, map, switchMap } from 'rxjs';
@@ -18,23 +19,9 @@ import { SessionStore } from '../../core/auth/session.store';
 @Component({
   selector: 'app-organizations',
   standalone: true,
-  imports: [
-    RouterLink,
-    MatButtonModule,
-    MatProgressSpinnerModule,
-    MatTableModule,
-    PaginationComponent,
-  ],
+  imports: [RouterLink, MatButtonModule, MatProgressSpinnerModule, PaginationComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  styles: [
-    `
-    .organizations-table { min-width: 580px; }
-    .org-name { font-weight: 650; }
-    .organizations-table button { white-space: nowrap; }
-    .org-total { color: var(--muted); margin-top: 14px; }
-    .mfa-help { font-size: 13px; color: var(--muted); margin-top: -9px; }
-  `,
-  ],
+  styleUrl: './organization-picker.component.css',
   template: `
 <section class="content organizations-page">
   <div class="page-heading">
@@ -51,22 +38,18 @@ import { SessionStore } from '../../core/auth/session.store';
     @if (page.registros.length === 0 && !loadFailed()) {
       <div class="empty-panel">{{ isGlobal() ? 'No existen organizaciones activas.' : 'No hay membresías activas. Consulta con tu administrador.' }}</div>
     } @else if (page.registros.length > 0) {
-      <div class="table-wrap">
-        <table mat-table [dataSource]="page.registros" class="organizations-table orq-data-table" aria-label="Organizaciones disponibles">
-          <ng-container matColumnDef="nombre">
-            <th mat-header-cell *matHeaderCellDef>Organización</th>
-            <td mat-cell *matCellDef="let org"><span class="org-name">{{org.nombre}}</span></td>
-          </ng-container>
-          <ng-container matColumnDef="rol">
-            <th mat-header-cell *matHeaderCellDef>Rol</th>
-            <td mat-cell *matCellDef="let org"><span class="role-pill">{{roleLabel(org.rol)}}</span></td>
-          </ng-container>
-          <ng-container matColumnDef="accion">
-            <th mat-header-cell *matHeaderCellDef>Acción</th>
-            <td mat-cell *matCellDef="let org"><button mat-flat-button type="button" [disabled]="pending()" (click)="select(org)" [attr.aria-label]="'Ingresar a ' + org.nombre">Ingresar</button></td>
-          </ng-container>
-          <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
-          <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Desplazamiento de organizaciones disponibles">
+        <table class="organizations-table orq-data-table" aria-label="Organizaciones disponibles">
+          <thead><tr><th scope="col">Organización</th><th scope="col">Rol</th><th scope="col">Acción</th></tr></thead>
+          <tbody>
+            @for (org of page.registros; track org.organizacionId) {
+              <tr>
+                <td><span class="org-name">{{org.nombre}}</span></td>
+                <td><span class="role-pill">{{roleLabel(org.rol)}}</span></td>
+                <td><button mat-flat-button type="button" [disabled]="pending()" (click)="select(org)" [attr.aria-label]="'Ingresar a ' + org.nombre">Ingresar</button></td>
+              </tr>
+            }
+          </tbody>
         </table>
       </div>
       <p class="org-total">{{page.totalRegistros}} organización(es) disponible(s).</p>
@@ -99,7 +82,7 @@ export class OrganizationPickerComponent {
   readonly pending = signal(false);
   readonly error = signal<string | null>(null);
   readonly loadFailed = signal(false);
-  readonly isGlobal = signal(this.session.roles().includes('AdministradorGlobal'));
+  readonly isGlobal = signal(this.session.roles().includes(Roles.globalAdmin));
   readonly pageNumber = signal(1);
   readonly pageSize = signal(readPageSize('organization-picker'));
   readonly totalPages = signal(1);
@@ -108,7 +91,7 @@ export class OrganizationPickerComponent {
 
   private readonly listRequests = new Subject<{ page: number; silent: boolean }>();
   private listInFlight = false;
-  private lastSilentRequestAt = 0;
+  private readonly silentRefresh = new SilentRefreshGate();
 
   constructor() {
     this.listRequests
@@ -126,7 +109,7 @@ export class OrganizationPickerComponent {
                   registros: result.registros.map((org) => ({
                     organizacionId: org.id,
                     nombre: org.nombre,
-                    rol: 'AdministradorGlobal',
+                    rol: Roles.globalAdmin,
                     permisos: '',
                   })),
                 })),
@@ -160,17 +143,15 @@ export class OrganizationPickerComponent {
           current.tamanoPagina === result.tamanoPagina &&
           current.totalRegistros === result.totalRegistros &&
           current.totalPaginas === result.totalPaginas &&
-          current.registros.length === result.registros.length &&
-          current.registros.every((org, index) => {
-            const other = result.registros[index];
-            return (
-              other !== undefined &&
+          sameRows(
+            current.registros,
+            result.registros,
+            (org, other) =>
               org.organizacionId === other.organizacionId &&
               org.nombre === other.nombre &&
               org.rol === other.rol &&
-              JSON.stringify(org.permisos) === JSON.stringify(other.permisos)
-            );
-          });
+              JSON.stringify(org.permisos) === JSON.stringify(other.permisos),
+          );
         if (!unchanged) this.organizations.set(result);
         this.pageNumber.set(result.pagina);
         this.totalPages.set(Math.max(1, result.totalPaginas));
@@ -188,10 +169,12 @@ export class OrganizationPickerComponent {
   private load(silent = false): void {
     if (!this.session.loggedIn()) return;
     if (silent) {
-      if (document.visibilityState !== 'visible' || this.pending() || this.listInFlight) return;
-      const now = Date.now();
-      if (now - this.lastSilentRequestAt < 10_000) return;
-      this.lastSilentRequestAt = now;
+      if (
+        !this.silentRefresh.tryStart(
+          document.visibilityState === 'visible' && !this.pending() && !this.listInFlight,
+        )
+      )
+        return;
     }
     // switchMap da prioridad a la navegación manual sobre respuestas antiguas.
     this.listRequests.next({ page: this.pageNumber(), silent });
@@ -218,27 +201,33 @@ export class OrganizationPickerComponent {
   }
 
   requestConfirmation(): void {
-    this.auth.sendEmailConfirmation().subscribe({
-      next: () => this.error.set('Si el correo está pendiente, revisa la bandeja de entrada.'),
-      error: () => this.error.set('No fue posible enviar la confirmación.'),
-    });
+    this.auth
+      .sendEmailConfirmation()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => this.error.set('Si el correo está pendiente, revisa la bandeja de entrada.'),
+        error: () => this.error.set('No fue posible enviar la confirmación.'),
+      });
   }
 
   select(org: Organization): void {
     if (this.pending()) return;
     this.pending.set(true);
     this.error.set(null);
-    this.context.change(org.organizacionId).subscribe({
-      next: () => {
-        this.pending.set(false);
-        void this.router.navigateByUrl('/dashboard');
-      },
-      error: () => {
-        this.pending.set(false);
-        this.error.set(
-          'No fue posible ingresar a la organización. Comprueba que tu sesión esté activa y tengas permiso.',
-        );
-      },
-    });
+    this.context
+      .change(org.organizacionId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.pending.set(false);
+          void this.router.navigateByUrl('/dashboard');
+        },
+        error: () => {
+          this.pending.set(false);
+          this.error.set(
+            'No fue posible ingresar a la organización. Comprueba que tu sesión esté activa y tengas permiso.',
+          );
+        },
+      });
   }
 }

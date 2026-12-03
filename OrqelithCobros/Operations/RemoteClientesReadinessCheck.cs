@@ -3,6 +3,7 @@ using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using OrqelithCommon.Operations;
 namespace OrqelithCobros.Operations;
 
 public sealed class RemoteClientesReadinessCheck : IHealthCheck
@@ -16,12 +17,11 @@ public sealed class RemoteClientesReadinessCheck : IHealthCheck
         {
             using var response = await _clients.CreateClient("orqelith-clientes-readiness")
                 .GetAsync("health/ready", cancellationToken);
-            return response.IsSuccessStatusCode ? HealthCheckResult.Healthy("Clientes listo")
-                : HealthCheckResult.Unhealthy("Clientes no está listo");
+            return ReadinessResult.FromHttpStatus(response.IsSuccessStatusCode, "Clientes");
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException)
         {
-            return HealthCheckResult.Unhealthy("Clientes no disponible");
+            return ReadinessResult.Unavailable("Clientes");
         }
     }
 }

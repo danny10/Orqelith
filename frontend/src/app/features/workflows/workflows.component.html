@@ -27,8 +27,9 @@
             placeholder="Título o regla"
             maxlength="180"
         /></label>
-        <label
+        <label for="workflow-status"
           >Estado<app-catalog-select
+            inputId="workflow-status"
             label="Estado"
             emptyLabel="Todos"
             placeholder="Todos"
@@ -87,12 +88,13 @@
           }
 
           <h2 class="orq-table-heading" id="workflow-rules-title">Reglas disponibles</h2>
-          <div class="table-wrap" tabindex="0"
+          <div class="table-wrap" role="region" aria-labelledby="workflow-rules-title" tabindex="0"
             ><table class="orq-data-table" aria-labelledby="workflow-rules-title"
               ><thead
                 ><tr
-                  ><th>Código</th><th>Nombre</th><th>Responsable</th><th>Estado</th
-                  ><th>Acciones</th></tr
+                  ><th scope="col">Código</th><th scope="col">Nombre</th
+                  ><th scope="col">Responsable</th><th scope="col">Estado</th
+                  ><th scope="col">Acciones</th></tr
                 ></thead
               ><tbody>
                 @for (rule of data.rules.items; track rule.codigo) {
@@ -146,12 +148,17 @@
             id="workflow-requests-title"
             >{{access().admin ? 'Solicitudes de la organización' : 'Mis solicitudes y asignaciones'}}</h2
           >
-          <div class="table-wrap" tabindex="0"
+          <div
+            class="table-wrap"
+            tabindex="0"
+            role="region"
+            aria-labelledby="workflow-requests-title"
             ><table class="orq-data-table" aria-labelledby="workflow-requests-title"
               ><thead
                 ><tr
-                  ><th>Solicitud</th><th>Solicitante</th><th>Responsable</th><th>Estado</th
-                  ><th>Acciones</th></tr
+                  ><th scope="col">Solicitud</th><th scope="col">Solicitante</th
+                  ><th scope="col">Responsable</th><th scope="col">Estado</th
+                  ><th scope="col">Acciones</th></tr
                 ></thead
               ><tbody>
                 @for (row of data.requests.items; track row.id) {
@@ -324,8 +331,9 @@
                 >Reintentar consulta</button
               >
             }
-            <label class="orq-field"
+            <label class="orq-field" for="workflow-reviewer"
               >Responsable *<app-catalog-select
+                inputId="workflow-reviewer"
                 label="Responsable"
                 placeholder="Seleccionar responsable"
                 [allowEmpty]="false"
@@ -335,8 +343,9 @@
                 (valueChange)="selectReviewer('responsableId',$event)"
             /></label>
             @if (d.kind === 'rule') {
-              <label class="orq-field"
+              <label class="orq-field" for="workflow-second-reviewer"
                 >Segundo responsable (opcional)<app-catalog-select
+                  inputId="workflow-second-reviewer"
                   label="Segundo responsable"
                   placeholder="Una sola aprobación"
                   emptyLabel="Una sola aprobación"

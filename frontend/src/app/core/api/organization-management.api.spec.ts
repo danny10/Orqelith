@@ -41,6 +41,7 @@ describe('Administrative concurrency contracts', () => {
     const changes = { rol: 'Consulta', permisos: [], activa: true };
     api.editAccess(member, changes).subscribe();
     const request = http.expectOne(`${base}/org/user/membresia`);
+    expect(request.request.method).toBe('PATCH');
     expect(request.request.body).toEqual({
       cambios: { ...changes, membresiaVersion: member.membresiaVersion },
       rolAnterior: member.rol,

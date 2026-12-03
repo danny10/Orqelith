@@ -2,9 +2,9 @@
 # Shared helpers for isolated TRAMAVIREL fresh installations on Windows.
 function Get-TramavirelServices {
     @(
-        @{ Project='OrqelithAuth'; Database='TramavirelAuthDb'; Context='AuthDbContext'; Env='AUTH_DB_CONNECTION_STRING'; Port=5101; Count=18 },
-        @{ Project='OrqelithClientes'; Database='TramavirelClientesDb'; Context='ClientesDbContext'; Env='CLIENTES_DB_CONNECTION_STRING'; Port=5102; Count=7 },
-        @{ Project='OrqelithCobros'; Database='TramavirelCobrosDb'; Context='CobrosDbContext'; Env='COBROS_DB_CONNECTION_STRING'; Port=5103; Count=9 }
+        @{ Project='OrqelithAuth'; Database='TramavirelAuthDb'; Context='AuthDbContext'; Env='AUTH_DB_CONNECTION_STRING'; Port=5101; Count=20 },
+        @{ Project='OrqelithClientes'; Database='TramavirelClientesDb'; Context='ClientesDbContext'; Env='CLIENTES_DB_CONNECTION_STRING'; Port=5102; Count=8 },
+        @{ Project='OrqelithCobros'; Database='TramavirelCobrosDb'; Context='CobrosDbContext'; Env='COBROS_DB_CONNECTION_STRING'; Port=5103; Count=10 }
     )
 }
 # Compile all applications before starting any process that may load shared assemblies.
@@ -19,6 +19,42 @@ function Build-TramavirelServices([string]$Root, [object[]]$Services, [string]$C
             throw "No se pudo compilar $($service.Project). No se iniciaron las aplicaciones. Revisa el primer error de compilacion."
         }
     }
+}
+# Compare source and database migration identities, not just the number of rows.
+function Get-TramavirelMigrationIds([string]$Root, $Service) {
+    $directory = Join-Path $Root "$($Service.Project)\Migrations"
+    $ids = @(Get-ChildItem -LiteralPath $directory -File -Filter '*.cs' -ErrorAction Stop |
+        Where-Object { $_.Name -match '^\d{14}_[A-Za-z0-9_]+\.cs$' } |
+        ForEach-Object { $_.BaseName } | Sort-Object)
+    if ($ids.Count -ne $Service.Count) {
+        throw "Unexpected source migration inventory for $($Service.Project): $($ids.Count)/$($Service.Count). No migrations were started by this check."
+    }
+    return $ids
+}
+function Test-TramavirelMigrationHistory([string[]]$Expected, [string[]]$Actual) {
+    if ($Expected.Count -ne $Actual.Count) { return $false }
+    for ($i = 0; $i -lt $Expected.Count; $i++) {
+        if ($Expected[$i] -cne $Actual[$i]) { return $false }
+    }
+    return $true
+}
+function Assert-TramavirelAppliedMigrations([string]$Root, $Service) {
+    $expected = @(Get-TramavirelMigrationIds $Root $Service)
+    $connection = [System.Data.SqlClient.SqlConnection]::new((Get-TramavirelLocalConnection $Root $Service))
+    try {
+        $connection.Open()
+        $command = $connection.CreateCommand()
+        try {
+            $command.CommandText = 'SELECT MigrationId FROM dbo.__EFMigrationsHistory ORDER BY MigrationId'
+            $actual = New-Object 'System.Collections.Generic.List[string]'
+            $reader = $command.ExecuteReader()
+            try { while ($reader.Read()) { $actual.Add($reader.GetString(0)) } }
+            finally { $reader.Dispose() }
+            if (-not (Test-TramavirelMigrationHistory $expected ($actual.ToArray()))) {
+                throw "Migration history mismatch for $($Service.Project). Review the database and authorize any necessary migration separately."
+            }
+        } finally { $command.Dispose() }
+    } finally { $connection.Dispose() }
 }
 function New-TramavirelConnection([string]$Server, [string]$Database) {
     if ($Server -notmatch '^(localhost|127\.0\.0\.1|\.|\(local\))(\\[A-Za-z0-9_-]+)?$') {

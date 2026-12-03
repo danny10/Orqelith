@@ -92,3 +92,16 @@ export function canSubmitAdmission(
     reason.length <= 500
   );
 }
+
+/** Display dependency names from the current catalog; preserve known fallback labels. */
+export function moduleDependencyLabels(
+  module: ModuleEntry,
+  catalog: readonly ModuleEntry[],
+): string {
+  return module.dependencias
+    .map((code) => {
+      const name = catalog.find((entry) => entry.codigo === code)?.nombre;
+      return name || (code === 'clientes' ? 'Clientes' : code === 'cobros' ? 'Cobros' : code);
+    })
+    .join(', ');
+}

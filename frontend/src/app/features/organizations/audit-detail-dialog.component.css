@@ -1,0 +1,11 @@
+dt {
+  font-weight: 600;
+  color: var(--muted);
+}
+dd {
+  margin: 0 0 12px;
+  overflow-wrap: anywhere;
+}
+td {
+  overflow-wrap: anywhere;
+}

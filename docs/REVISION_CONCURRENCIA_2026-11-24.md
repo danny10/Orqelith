@@ -1,9 +1,0 @@
-# Browser concurrency fix — November 24, 2026
-
-Baseline: previous installed delivery, 125 backend and 16 Angular tests passed in the user's environment; all 41 previous package hashes match the reconstructed source. No production backend, database migration or HTTP contract changes; Postman remains compatible.
-
-Duplicated tabs can copy the browser handle and share an HttpOnly cookie. BrowserSessionLockService serializes cookie mutations per handle using the native Web Locks API, keeping the lock through the HTTP response. RefreshService still coalesces same-tab requests. AuthService shares the lock for restore, refresh, login, context changes, MFA and current-session logout. The existing revocation monitor remains authoritative for detection; credentials are not stored or broadcast. Session storage contains only a handle and a logical session marker; refresh rejects adoption of a different session. The backend's single-use atomic rotation and expiry checks remain unchanged. Web Locks support in a secure context is required; without it, cookie-mutating requests are not sent.
-
-Coordination covers same-origin documents running this version. Tab termination or a network failure after server rotation can still lose a response. Changing organization can invalidate another tab's old context; no cross-context operation replay or business data synchronization is introduced.
-
-Shared native/Material table styles and disabled-field contrast were refined, with no duplicate table components. Added focused browser-lock, restoration, session-marker and expired-cookie tests. Verify these tests and the Angular build on Windows. Browser acceptance: duplicate tabs, rapid F5, successful refresh, no unexpected logout, table headers and disabled fields. Continue remaining business/MFA/isolation tests; do not promote to original/GitHub before acceptance. Prior automated and manual results remain baseline evidence, not evidence of this new patch.

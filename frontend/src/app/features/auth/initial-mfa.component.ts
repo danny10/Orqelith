@@ -48,11 +48,7 @@ import { NotificationService } from '../../shared/ui/notification.service';
     </mat-card-content>
   </mat-card>
 </main>`,
-  styles: [
-    `
-.mfa-card{max-width:540px;background:var(--surface);color:var(--text)}.mfa-heading{text-align:center;padding:4px 12px 20px;border-bottom:1px solid var(--border);margin-bottom:20px}.security-icon{display:inline-flex;color:var(--brand);font-size:32px}.mfa-heading h1{font-size:26px;margin:12px 0 6px}.mfa-heading p{color:var(--muted);margin:0}.mfa-card mat-card-content>p{line-height:1.55}.password-input{display:flex;align-items:center;min-width:0;border:1px solid var(--border);border-radius:8px}.password-input:focus-within{outline:2px solid var(--brand)}.password-input input{flex:1;min-width:0;border:0;outline:none;padding:12px;background:transparent;color:var(--text);font:inherit}.password-input button{flex:none;min-width:44px;color:var(--muted)}.mfa-secret{display:block;overflow-wrap:anywhere;user-select:all;padding:12px;background:var(--background);border:1px solid var(--border);border-radius:8px}.logout{display:block;margin:12px auto 0;color:var(--muted)}
-`,
-  ],
+  styleUrls: ['../../shared/ui/password-input.css', './initial-mfa.component.css'],
 })
 export class InitialMfaComponent {
   private readonly fb = inject(FormBuilder).nonNullable;
@@ -127,7 +123,10 @@ export class InitialMfaComponent {
       .subscribe({
         next: () => {
           this.clear();
-          this.notifications.success('MFA habilitado', 'Inicia sesión nuevamente.');
+          this.notifications.success(
+            'MFA habilitado',
+            'Espera un nuevo código del autenticador e inicia sesión. Genera tus códigos de recuperación en Seguridad de mi cuenta.',
+          );
           void this.router.navigateByUrl('/auth/login', { replaceUrl: true });
         },
         error: (err: unknown) => this.error.set(problemMessage(err)),

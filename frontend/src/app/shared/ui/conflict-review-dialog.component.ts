@@ -13,7 +13,7 @@ export type ConflictReviewData = MergePlan<string> & { readonly applySelection?:
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h2 mat-dialog-title><app-icon name="alert" /> Resolver cambios simultáneos</h2>
-    <mat-dialog-content class="review-content">
+    <mat-dialog-content class="orq-conflict-content">
       <p>{{ applySelection ? 'Selecciona el nombre que deseas conservar.' : 'Revisa las diferencias. Los cambios compatibles se conservan en el formulario, sin guardar automáticamente.' }}</p>
       @for (group of conflicts; track group.key) {
         <fieldset>
@@ -34,19 +34,7 @@ export type ConflictReviewData = MergePlan<string> & { readonly applySelection?:
       <button mat-flat-button type="button" [disabled]="!ready()" (click)="confirm()">{{ applySelection ? 'Aplicar selección' : 'Continuar editando' }}</button>
     </mat-dialog-actions>
   `,
-  styles: [
-    `
-    .review-content { padding: 24px !important; font-size: 16px !important; line-height: 1.6 !important; }
-    p { margin: 0 0 16px; overflow-wrap: anywhere; }
-    p:last-child { margin-bottom: 0; }
-    fieldset { min-width: 0; margin: 0 0 20px; padding: 16px; border: 1px solid var(--border); border-radius: 12px; }
-    legend { font-weight: 600; padding: 0 6px; }
-    .original { color: var(--muted); white-space: pre-line; }
-    .review-choices { display: grid; gap: 12px; }
-    .review-choices label { display: flex; align-items: flex-start; gap: 8px; min-width: 0; cursor: pointer; }
-    .review-choices strong, .review-choices span { display: block; min-width: 0; white-space: pre-line; overflow-wrap: anywhere; }
-  `,
-  ],
+  styleUrl: './conflict-review-dialog.component.css',
 })
 export class ConflictReviewDialogComponent {
   private readonly plan = inject<ConflictReviewData>(MAT_DIALOG_DATA);

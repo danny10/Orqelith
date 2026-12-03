@@ -12,6 +12,6 @@ import { IconComponent } from './icon.component';
 <h2 mat-dialog-title><app-icon name="info"/> Cambios sin guardar</h2>
 <mat-dialog-content><p>Tienes cambios pendientes de guardar. Si sales de este formulario, perderás la información ingresada.</p></mat-dialog-content>
 <mat-dialog-actions align="end"><button mat-stroked-button type="button" [mat-dialog-close]="false">Continuar editando</button><button mat-flat-button type="button" [mat-dialog-close]="true">Salir sin guardar</button></mat-dialog-actions>`,
-  styles: [`h2 app-icon{color:var(--brand-hover);vertical-align:middle}p{margin:0}`],
+  styleUrl: './confirm-discard.component.css',
 })
 export class ConfirmDiscardComponent {}

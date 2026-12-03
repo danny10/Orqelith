@@ -1,5 +1,0 @@
-# Correo — estado y límites
-
-No se requiere SMTP ni Mailpit para instalar Tramavirel. El adaptador `SmtpEmailDelivery` existe, pero la configuración `Mail:SecurityFlowsEnabled` es false por defecto; el envío real no está operativo/verificado. No activar esta opción para ejecutar las pruebas. La creación inicial Global se realiza offline; las altas empresariales y personales utilizan activación administrativa (`enviarInvitacion=false`), contraseña inicial y cambio obligatorio. Envío de confirmación, reenvío y recuperación devuelven rechazo con correo deshabilitado. El endpoint de confirmación valida tokens Identity existentes; un token inválido devuelve 401. No inventar tokens ni modificar SQL. La futura habilitación de correo necesita proveedor, configuración privada, TLS, verificación de remitente y pruebas end-to-end; no forma parte de esta instalación. `--dev-confirm-email` es una utilidad offline exclusiva de Development, no un endpoint público, ni un requisito del flujo nuevo.
-
-[Setup](SETUP.es.md) · [Postman](POSTMAN.es.md)

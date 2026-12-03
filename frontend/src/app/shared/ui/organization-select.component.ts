@@ -12,7 +12,7 @@ import {
 import { FormsModule } from '@angular/forms';
 import { MatAutocompleteModule, MatAutocompleteTrigger } from '@angular/material/autocomplete';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Subject, debounceTime, switchMap, catchError, EMPTY, finalize } from 'rxjs';
+import { Subject, timer, switchMap, catchError, EMPTY, finalize } from 'rxjs';
 import { OrganizationManagementApi } from '../../core/api/organization-management.api';
 import { Destination } from '../../core/api/organization-management.contracts';
 import { Paged } from '../../core/api/contracts';
@@ -30,9 +30,7 @@ import { IconComponent } from './icon.component';
 @for(org of rows();track org.id){<mat-option (click)="cancelLabelActivation($event)" [value]="org.id">{{org.nombre}}</mat-option>}
 @if(loading()){<mat-option (click)="cancelLabelActivation($event)" disabled>Consultando…</mat-option>}@else if(error()){<mat-option (click)="cancelLabelActivation($event)" disabled>{{error()}}</mat-option>}@else if(!rows().length){<mat-option (click)="cancelLabelActivation($event)" disabled>Sin coincidencias</mat-option>}@else if((data()?.totalRegistros??0)>rows().length){<mat-option (click)="cancelLabelActivation($event)" disabled>Escribe más caracteres para encontrar otras empresas.</mat-option>}
 </mat-autocomplete>`,
-  styles: [
-    `:host{display:block;min-width:0}.orq-selector-label{display:grid;gap:6px;font-size:13px;color:var(--muted);margin:0}`,
-  ],
+  styleUrl: './organization-select.component.css',
 })
 export class OrganizationSelectComponent implements OnInit {
   readonly label = input('Organización');
@@ -57,19 +55,23 @@ export class OrganizationSelectComponent implements OnInit {
   constructor() {
     this.searches
       .pipe(
-        debounceTime(200),
-        switchMap((q) => {
-          this.loading.set(true);
-          this.error.set('');
-          return this.api.destinations(q.trim(), 1, 100, this.onlyActive()).pipe(
-            catchError((err) => {
-              this.data.set(null);
-              this.error.set(problemMessage(err));
-              return EMPTY;
+        // Cancel immediately on a new query, including during the debounce interval.
+        switchMap((q) =>
+          timer(200).pipe(
+            switchMap(() => {
+              this.loading.set(true);
+              this.error.set('');
+              return this.api.destinations(q.trim(), 1, 100, this.onlyActive()).pipe(
+                catchError((err) => {
+                  this.data.set(null);
+                  this.error.set(problemMessage(err));
+                  return EMPTY;
+                }),
+                finalize(() => this.loading.set(false)),
+              );
             }),
-            finalize(() => this.loading.set(false)),
-          );
-        }),
+          ),
+        ),
         takeUntilDestroyed(this.destroy),
       )
       .subscribe((r) => this.data.set(r));

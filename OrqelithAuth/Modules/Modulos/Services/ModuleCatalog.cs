@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using OrqelithCommon.Security;
 
 namespace OrqelithAuth.Modules.Modulos.Services;
@@ -54,10 +55,17 @@ internal sealed record ModuleDefinition(string Code, string Domain, string Name,
         _ => Array.Empty<ModuleAction>()
     };
     public bool BackendAvailable => Actions.Count != 0;
+    public bool SupportsAdmission => Actions.Any(action => action.RequiresAdmission);
 }
 
 internal static class ModuleCatalog
 {
+    public static string? AdmissionPolicy(string code) => All.FirstOrDefault(module =>
+        string.Equals(module.Code, code, StringComparison.Ordinal))?.Actions
+        .FirstOrDefault(action => action.RequiresAdmission)?.Policy;
+
+    public static bool SupportsAdmission(string code) => AdmissionPolicy(code) is not null;
+
     public static IReadOnlyList<ModuleDefinition> All
     {
         get;

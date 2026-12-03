@@ -1,3 +1,14 @@
+import { executeWorkflowDraft } from './workflow-write';
+import { prepareWorkflowReview } from './workflow-review';
+import { WorkflowReadStore } from './workflow-read.store';
+import {
+  DraftBase,
+  RequestDraft,
+  Draft,
+  validWorkflowDraft,
+  buildReviewerOptions,
+  updateDraftReviewer,
+} from './workflow-draft';
 import { IconComponent } from '../../shared/ui/icon.component';
 import { CatalogSelectComponent } from '../../shared/ui/catalog-select.component';
 import { PaginationComponent } from '../../shared/ui/pagination.component';
@@ -19,62 +30,25 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { EMPTY, finalize, forkJoin, map, Observable, switchMap } from 'rxjs';
-import { collectReviewers } from '../../core/api/workflow-reviewers';
+import { EMPTY, finalize, map, switchMap } from 'rxjs';
 import { SessionStore } from '../../core/auth/session.store';
-import { AuthTokens } from '../../core/api/contracts';
 import { WorkflowApi } from '../../core/api/workflow.api';
 import {
   admitsWorkflowRequests,
   canReissue,
   allowedDecisions,
   canRequestRule,
-  canReassignReviewer,
-  validReviewers,
   ApprovalRequest,
   Decision,
   matchesWorkflowPage,
-  Reviewer,
   Rule,
   sameId,
-  WorkflowPage,
   workflowAccess,
 } from '../../core/api/workflow.contracts';
 import { problemMessage } from '../../core/api/problem-message';
 import { isWriteConflict, WriteConflict } from '../../shared/ui/write-conflict';
 import { ConflictNoticeComponent } from '../../shared/ui/conflict-notice.component';
-import { MergePlan, planMerge } from '../../shared/ui/concurrency-merge';
-import { ruleDescription, ruleReviewPlan, sameApprovalStage } from './workflow-conflict';
 
-type DraftBase = { org: string; ctx: string; motivo: string; key: string };
-type RuleDraft = DraftBase & {
-  kind: 'rule';
-  codigo: string;
-  nombre: string;
-  responsableId: string;
-  responsableNombre: string;
-  segundoResponsableId: string;
-  segundoResponsableNombre: string;
-  activa: boolean;
-  version: string | null;
-  original?: Rule;
-};
-type RequestDraft = DraftBase & {
-  kind: 'request';
-  id: string;
-  rule: Rule;
-  titulo: string;
-  origin?: ApprovalRequest;
-  sent?: boolean;
-};
-type DecisionDraft = DraftBase & {
-  kind: 'decision';
-  row: ApprovalRequest;
-  accion: Decision;
-  responsableId: string;
-};
-type Draft = RuleDraft | RequestDraft | DecisionDraft;
-type State = { rules: WorkflowPage<Rule>; requests: WorkflowPage<ApprovalRequest> };
 @Component({
   providers: [WriteConflict],
   selector: 'app-workflows',
@@ -160,17 +134,8 @@ export class WorkflowsComponent {
     if (d?.kind === 'request' && d.sent && !conflict) this.retryDraft.set(d);
     this.writeConflict.reset();
     this.draft.set(null);
-    this.refresh.update((n) => n + 1);
+    this.reads.reload();
   }
-  private readonly refresh = signal(0);
-  private readonly loaded = signal<{
-    org: string;
-    ctx: string;
-    tokens: AuthTokens;
-    pages: string;
-    data: State | null;
-    error: string;
-  } | null>(null);
   private readonly draft = signal<Draft | null>(null);
   private readonly feedback = signal<{
     org: string;
@@ -179,17 +144,6 @@ export class WorkflowsComponent {
     error: boolean;
   } | null>(null);
   readonly saving = signal(false);
-  readonly view = computed(() => {
-    const x = this.loaded();
-    return x &&
-      !this.session.contextChanging() &&
-      sameId(x.org, this.session.organizationId()) &&
-      sameId(x.ctx, this.session.contextId()) &&
-      x.tokens === this.session.tokens() &&
-      x.pages === this.pages()
-      ? x
-      : null;
-  });
   readonly activeDraft = computed(() => {
     const d = this.draft();
     return d &&
@@ -201,31 +155,23 @@ export class WorkflowsComponent {
       ? d
       : null;
   });
-  private readonly reviewerLoad = signal<{
-    org: string;
-    ctx: string;
-    tokens: AuthTokens;
-    items: readonly Reviewer[];
-    error: string;
-  } | null>(null);
-  private readonly reviewerRevision = signal(0);
   readonly needsReviewers = computed(() => {
     const d = this.activeDraft();
     return !!d && (d.kind === 'rule' || (d.kind === 'decision' && d.accion === 'reasignar'));
   });
-  readonly reviewerResult = computed(() => {
-    const r = this.reviewerLoad();
-    return r &&
-      this.needsReviewers() &&
-      sameId(r.org, this.session.organizationId()) &&
-      sameId(r.ctx, this.session.contextId()) &&
-      r.tokens === this.session.tokens()
-      ? r
-      : null;
+  private readonly reads = new WorkflowReadStore(this.session, this.api, {
+    rulePage: this.rulePage,
+    requestPage: this.requestPage,
+    ruleSize: this.ruleSize,
+    requestSize: this.requestSize,
+    filters: this.filters,
+    access: this.access,
+    needsReviewers: this.needsReviewers,
   });
-  retryReviewers() {
-    this.reviewerLoad.set(null);
-    this.reviewerRevision.update((n) => n + 1);
+  readonly view = this.reads.view;
+  readonly reviewerResult = this.reads.reviewerResult;
+  retryReviewers(): void {
+    this.reads.retryReviewers();
   }
   readonly message = computed(() => {
     const m = this.feedback();
@@ -236,14 +182,8 @@ export class WorkflowsComponent {
       ? m
       : null;
   });
-  private pages() {
-    return JSON.stringify([
-      this.rulePage(),
-      this.requestPage(),
-      this.ruleSize(),
-      this.requestSize(),
-      this.filters(),
-    ]);
+  private pages(): string {
+    return this.reads.pages();
   }
   applyFilters() {
     if (this.saving() || this.activeDraft()) return;
@@ -262,69 +202,14 @@ export class WorkflowsComponent {
       const retry = this.retryDraft();
       if (retry && !this.resumable()) this.retryDraft.set(null);
     });
-    effect((onCleanup) => {
-      this.reviewerRevision();
-      const needed = this.needsReviewers(),
-        org = this.session.organizationId(),
-        ctx = this.session.contextId(),
-        tokens = this.session.tokens();
-      this.reviewerLoad.set(null);
-      if (
-        !needed ||
-        !org ||
-        !ctx ||
-        !tokens ||
-        !this.access().admin ||
-        this.session.contextChanging()
-      )
-        return;
-      const sub = collectReviewers((page) => this.api.reviewers(page, 100), org, ctx).subscribe({
-        next: (items) => this.reviewerLoad.set({ org, ctx, tokens, items, error: '' }),
-        error: (e: unknown) =>
-          this.reviewerLoad.set({ org, ctx, tokens, items: [], error: problemMessage(e) }),
-      });
-      onCleanup(() => sub.unsubscribe());
-    });
     foregroundRefreshEvents()
       .pipe(takeUntilDestroyed(this.destroy))
       .subscribe(() => {
-        if (!this.saving() && !this.activeDraft()) this.refresh.update((n) => n + 1);
+        if (!this.saving() && !this.activeDraft()) this.reads.reload();
       });
-    effect((onCleanup) => {
-      this.refresh();
-      const org = this.session.organizationId(),
-        ctx = this.session.contextId(),
-        tokens = this.session.tokens(),
-        pages = this.pages();
-      const rp = this.rulePage(),
-        sp = this.requestPage(),
-        access = this.access(),
-        filters = this.filters();
-      if (!org || !ctx || !tokens || this.session.contextChanging() || !access.access) return;
-      const set = (data: State | null, error: string) =>
-        this.loaded.set({ org, ctx, tokens, pages, data, error });
-      const sub = forkJoin({
-        rules: this.api.rules(rp, filters.rules, this.ruleSize()),
-        requests: this.api.requests(sp, filters.requests, filters.status, this.requestSize()),
-      }).subscribe({
-        next: (data) =>
-          set(
-            matchesWorkflowPage(data.rules, org, ctx, rp) &&
-              matchesWorkflowPage(data.requests, org, ctx, sp)
-              ? data
-              : null,
-            matchesWorkflowPage(data.rules, org, ctx, rp) &&
-              matchesWorkflowPage(data.requests, org, ctx, sp)
-              ? ''
-              : 'Respuesta de otro contexto.',
-          ),
-        error: (e: unknown) => set(null, problemMessage(e)),
-      });
-      onCleanup(() => sub.unsubscribe());
-    });
   }
   reload() {
-    this.refresh.update((x) => x + 1);
+    this.reads.reload();
   }
   private base(): DraftBase | null {
     const org = this.session.organizationId(),
@@ -435,44 +320,12 @@ export class WorkflowsComponent {
     if (this.writeConflict.blocked() || this.reviewing()) return false;
     if (this.needsReviewers() && (!this.reviewerResult() || this.reviewerResult()?.error))
       return false;
-    if (d.motivo.trim().length < 5 || d.motivo.length > 500) return false;
-    if (d.kind === 'rule')
-      return (
-        !!this.view()?.data &&
-        (!d.version ||
-          !!this.view()?.data?.rules.items.some(
-            (r) => r.codigo === d.codigo && r.version === d.version,
-          )) &&
-        this.access().admin &&
-        /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/.test(d.codigo.trim()) &&
-        d.nombre.trim().length > 0 &&
-        d.nombre.length <= 180 &&
-        validReviewers(d.responsableId, d.segundoResponsableId)
-      );
-    if (d.kind === 'request' && d.sent)
-      return this.access().request && d.titulo.trim().length > 0 && d.titulo.length <= 180;
-    if (d.kind === 'request')
-      return (
-        !!this.view()?.data?.rules.items.some(
-          (r) => r.codigo === d.rule.codigo && r.version === d.rule.version,
-        ) &&
-        this.canSubmit(d.rule) &&
-        (!d.origin ||
-          !!this.view()?.data?.requests.items.some(
-            (row) =>
-              sameId(row.id, d.origin?.id) &&
-              row.version === d.origin?.version &&
-              canReissue(row, this.session.tokens()?.userId),
-          )) &&
-        d.titulo.trim().length > 0 &&
-        d.titulo.length <= 180
-      );
-    return (
-      !!this.view()?.data?.requests.items.find(
-        (row) => sameId(row.id, d.row.id) && row.version === d.row.version,
-      ) &&
-      this.decisions(d.row).includes(d.accion) &&
-      (d.accion !== 'reasignar' || canReassignReviewer(d.row, d.responsableId))
+    return validWorkflowDraft(
+      d,
+      this.view()?.data,
+      this.access(),
+      this.session.tokens()?.userId,
+      (rule) => this.canSubmit(rule),
     );
   }
   reviewerOptions(
@@ -480,33 +333,13 @@ export class WorkflowsComponent {
     label: string | null | undefined,
     excluded = '',
   ): { value: string; label: string }[] {
-    const options = (this.reviewerResult()?.items ?? [])
-      .filter((p) => !sameId(p.usuarioId, excluded))
-      .map((p) => ({
-        value: p.usuarioId,
-        label: `${p.nombre} · ${p.rol === 'AdministradorEmpresa' ? 'Administrador Empresa' : p.rol}`,
-      }));
-    if (selected && !options.some((o) => sameId(o.value, selected)) && !sameId(selected, excluded))
-      options.unshift({ value: selected, label: label || 'Selección actual' });
-    return options;
+    return buildReviewerOptions(this.reviewerResult()?.items ?? [], selected, label, excluded);
   }
   selectReviewer(field: 'responsableId' | 'segundoResponsableId', id: string) {
     if (this.saving() || this.reviewing()) return;
-    const label = this.reviewerResult()?.items.find((p) => sameId(p.usuarioId, id))?.nombre ?? '';
-    this.draft.update((d) => {
-      if (!d || d.kind === 'request') return d;
-      if (d.kind === 'decision') return field === 'responsableId' ? { ...d, responsableId: id } : d;
-      return field === 'responsableId'
-        ? {
-            ...d,
-            responsableId: id,
-            responsableNombre: label,
-            ...(sameId(id, d.segundoResponsableId)
-              ? { segundoResponsableId: '', segundoResponsableNombre: '' }
-              : {}),
-          }
-        : { ...d, segundoResponsableId: id, segundoResponsableNombre: label };
-    });
+    this.draft.update((draft) =>
+      updateDraftReviewer(draft, this.reviewerResult()?.items ?? [], field, id),
+    );
   }
   reviewDifferences(): void {
     const d = this.activeDraft();
@@ -529,10 +362,8 @@ export class WorkflowsComponent {
     };
     this.reviewing.set(true);
     this.reviewError.set('');
-    forkJoin({
-      rules: this.api.rules(rp, filters.rules, this.ruleSize()),
-      requests: this.api.requests(sp, filters.requests, filters.status, this.requestSize()),
-    })
+    this.reads
+      .query(rp, sp, filters)
       .pipe(
         switchMap((data) => {
           if (!stillCurrent()) return EMPTY;
@@ -541,80 +372,15 @@ export class WorkflowsComponent {
             !matchesWorkflowPage(data.requests, d.org, d.ctx, sp)
           )
             return fail('No se pudo verificar el contexto de la consulta.');
-          let latest: Draft;
-          let plan: MergePlan<string>;
-          if (d.kind === 'rule') {
-            const current = data.rules.items.find((rule) => rule.codigo === d.original?.codigo);
-            if (!d.original || !d.version || !current?.version || !this.access().admin)
-              return fail(
-                'No se recuperó la misma regla autorizada. El borrador permanece bloqueado. Una alta no se convierte en una edición.',
-              );
-            latest = { ...d, version: current.version, original: current };
-            plan = ruleReviewPlan(d.original, d, current);
-          } else if (d.kind === 'decision') {
-            const current = data.requests.items.find((row) => sameId(row.id, d.row.id));
-            if (
-              !current?.version ||
-              !sameApprovalStage(d.row, current) ||
-              !this.decisions(current).includes(d.accion) ||
-              (d.accion === 'reasignar' && !canReassignReviewer(current, d.responsableId))
-            )
-              return fail(
-                'La solicitud cambió de etapa, estado o responsable, o la acción dejó de estar autorizada. No se reenviará la decisión.',
-              );
-            latest = { ...d, row: current };
-            plan = planMerge<string>([
-              {
-                key: 'intent',
-                label: 'Decisión sobre la solicitud',
-                original: ['Pendiente'],
-                draft: [d.accion],
-                current: ['Pendiente'],
-                requireChoice: true,
-              },
-            ]);
-          } else {
-            // Do not change an idempotency payload after an ambiguous failure or a conflicting identifier.
-            if (this.rejectedDetail() !== 'La regla cambió o está inactiva.')
-              return fail(
-                'No es seguro modificar el envío rechazado. Conserva el título y el motivo para revisarlos; no se generará otra solicitud automáticamente.',
-              );
-            const current = data.rules.items.find((rule) => rule.codigo === d.rule.codigo);
-            if (
-              !current?.version ||
-              !admitsWorkflowRequests(data.rules) ||
-              !this.access().request ||
-              !canRequestRule(current, this.session.tokens()?.userId) ||
-              data.requests.items.some((row) => sameId(row.id, d.id))
-            )
-              return fail(
-                'No se pudo verificar que la misma regla admita la solicitud. El borrador se conserva.',
-              );
-            if (
-              d.origin &&
-              !data.requests.items.some(
-                (row) =>
-                  sameId(row.id, d.origin?.id) &&
-                  row.version === d.origin?.version &&
-                  canReissue(row, this.session.tokens()?.userId),
-              )
-            )
-              return fail('La solicitud de origen cambió o no admite una nueva emisión.');
-            latest = { ...d, rule: current, sent: false };
-            plan = planMerge<string>([
-              {
-                key: 'intent',
-                label: 'Regla y responsables de la solicitud',
-                original: ['previous'],
-                draft: ['confirm'],
-                current: ['current'],
-                originalDisplay: `${d.rule.nombre}: ${ruleDescription(d.rule)}`,
-                draftDisplay: `Radicar con la regla actual: ${current.nombre}: ${ruleDescription(current)}`,
-                currentDisplay: 'No radicar la solicitud',
-                requireChoice: true,
-              },
-            ]);
-          }
+          const review = prepareWorkflowReview(
+            d,
+            data,
+            this.access(),
+            this.session.tokens()?.userId,
+            this.rejectedDetail(),
+          );
+          if (review.kind === 'blocked') return fail(review.message);
+          const { latest, plan } = review;
           return this.writeConflict.review(plan).pipe(map((values) => ({ data, latest, values })));
         }),
         takeUntilDestroyed(this.destroy),
@@ -670,7 +436,7 @@ export class WorkflowsComponent {
           }
           const tokens = this.session.tokens();
           if (!tokens) return;
-          this.loaded.set({ org: d.org, ctx: d.ctx, tokens, pages, data, error: '' });
+          this.reads.acceptReviewedPage(d.org, d.ctx, tokens, pages, data);
           this.draft.set(latest);
           if (
             latest.kind === 'rule' ||
@@ -697,34 +463,7 @@ export class WorkflowsComponent {
   save() {
     const d = this.activeDraft();
     if (!d || !this.valid(d) || this.saving()) return;
-    const common = { organizacionId: d.org, contextoId: d.ctx, motivo: d.motivo.trim() };
-    let op: Observable<Rule | ApprovalRequest>;
-    if (d.kind === 'rule')
-      op = this.api.saveRule({
-        ...common,
-        codigo: d.codigo.trim(),
-        nombre: d.nombre.trim(),
-        responsableId: d.responsableId,
-        segundoResponsableId: d.segundoResponsableId || null,
-        activa: d.activa,
-        version: d.version,
-      });
-    else if (d.kind === 'request')
-      op = this.api.submit({
-        ...common,
-        id: d.id,
-        reglaCodigo: d.rule.codigo,
-        reglaVersion: d.rule.version,
-        titulo: d.titulo.trim(),
-        ...(d.origin ? { origenSolicitudId: d.origin.id, origenVersion: d.origin.version } : {}),
-      });
-    else
-      op = this.api.decide(d.row.id, {
-        ...common,
-        version: d.row.version,
-        accion: d.accion,
-        responsableId: d.accion === 'reasignar' ? d.responsableId : null,
-      });
+    const op = executeWorkflowDraft(this.api, d);
     if (d.kind === 'request') this.draft.set({ ...d, sent: true });
     this.saving.set(true);
     this.feedback.set(null);

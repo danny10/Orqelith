@@ -1,3 +1,4 @@
+import { Roles } from '../../core/auth/roles';
 import { IconComponent } from '../../shared/ui/icon.component';
 import { PaginationComponent } from '../../shared/ui/pagination.component';
 import { readPageSize, validPageSize, writePageSize } from '../../shared/ui/page-preferences';
@@ -27,11 +28,8 @@ import {
 } from '../../core/api/organization-management.contracts';
 import { problemMessage } from '../../core/api/problem-message';
 import { isWriteConflict, WriteConflict } from '../../shared/ui/write-conflict';
-import {
-  newProvision,
-  ProvisionFieldsComponent,
-  validProvision,
-} from '../organizations/provision-fields.component';
+import { ProvisionFieldsComponent } from '../organizations/provision-fields.component';
+import { newProvision, validProvision } from '../organizations/provision-draft';
 import { EMPTY, finalize, map, switchMap } from 'rxjs';
 import { ConflictNoticeComponent } from '../../shared/ui/conflict-notice.component';
 import { stateIntentPlan } from '../../shared/ui/state-intent-review';
@@ -78,7 +76,7 @@ export class PersonalAccountsComponent {
       !this.session.organizationId() &&
       !this.session.contextChanging() &&
       !this.session.passwordChangeRequired() &&
-      this.session.roles().includes('AdministradorGlobal')
+      this.session.roles().includes(Roles.globalAdmin)
       ? `${t.userId}:${this.session.sessionId}:${this.session.contextId()}`
       : '';
   });

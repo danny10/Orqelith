@@ -1,49 +1,62 @@
 # Docker Compose — optional local environment
 
-[Español](DOCKER.es.md) · [Reviewer quick start](DEMO-ALIGNERR.md) · [Documentation index](README.md)
+[Español](DOCKER.es.md) · [Usage scenarios](../README.md#capabilities) · [Documentation index](../README.md#documentation)
 
 Docker is **not required to publish to GitHub or continue using Visual Studio and a local SQL Server instance**. This Compose setup creates a completely **separate SQL Server 2022 container** and its own persistent data volume. It does not read or modify the databases already configured in SSMS on the developer's computer.
 
 ## Requirements
 
 - Docker Desktop (Linux containers) or Docker Engine with Compose.
-- Enough memory for SQL Server (at least about 2 GB available for SQL plus application memory).
+- Enough memory for SQL Server (default SQL limit 3 GiB plus 768 MiB per API; allow host overhead).
 - Free local ports **5101, 5102, 5103 and 14333**. These are bound exclusively to `127.0.0.1`, not publicly exposed.
 - Do not run the same local Visual Studio APIs simultaneously on these ports.
 
-## Private configuration
+## Private configuration and first start
 
-From the repository root, copy `.env.example` to `.env`:
+Docker is optional. Use a new PowerShell terminal at the repository root; environment variables are process-scoped. Never commit secrets. If Auth containers already exist, back up the SQL volume and both Data Protection rings (Identity and MFA) using the previous account **before** moving to the non-root image. Do not recreate an existing Auth container until key recovery is verified. Do not regenerate MFA or change SQL credentials by assumption.
 
 ```powershell
-Copy-Item .env.example .env
+$env:SQL_SA_PASSWORD = [System.Net.NetworkCredential]::new('', (Read-Host 'Docker-only SQL password' -AsSecureString)).Password
+$env:JWT_KEY = [System.Net.NetworkCredential]::new('', (Read-Host 'Docker-only JWT key (at least 32 bytes)' -AsSecureString)).Password
+$env:JWT_ISSUER = 'Tramavirel.Docker'
+$env:JWT_AUDIENCE = 'Tramavirel.Docker'
+docker compose up -d --wait sqlserver
+if ($LASTEXITCODE -ne 0) { throw 'Docker SQL startup failed' }
 ```
 
-Fill in strong, Docker-only `SQL_SA_PASSWORD` and `JWT_KEY` values. The SQL password must meet SQL Server complexity requirements. Avoid `;`, quotation marks and newlines because it is interpolated into connection strings. The JWT signing key must be at least 32 UTF-8 bytes and be the same in all three Docker APIs. Do not reuse SQL credentials or JWT signing keys from existing local services. **Never commit `.env`**. Changing `.env` does not automatically reset the `sa` password in an already initialized persisted SQL volume.
-
-## Easy reviewer start (recommended)
-
-From PowerShell at the repository root:
+SQL passwords must meet complexity requirements and contain no semicolons, quotes or newlines. Do not reuse Windows credentials. SQL Server 2022 Developer listens on `127.0.0.1:14333`. Verify the mapping (`docker compose port sqlserver 1433`) before applying any migrations. **Explicit approval for all three Docker databases is required before the following commands.** Never target working databases. Use the existing EF tool from the .NET 10 host:
 
 ```powershell
-.\scripts\INICIAR_DEMO_DOCKER.ps1
-.\scripts\VERIFICAR_DEMO_DOCKER.ps1
-```
-
-The first command is an **explicit user action** that runs the steps below: generates a private Docker-only `.env` if needed, brings up an isolated SQL Server, applies existing EF migrations, and starts the APIs. The second checks actual database-backed operations using fictional records. On Linux/macOS run `bash ./scripts/INICIAR_DEMO_DOCKER.sh`. See the [reviewer demo guide](DEMO-ALIGNERR.md). No host databases or existing `.env` are changed.
-
-## First start and explicitly requested migrations
-
-Run from the folder containing `Orqelith.sln`:
-
-```powershell
-docker compose up -d sqlserver
-docker compose --profile tools run --build --rm migrate
-docker compose up -d --build auth clientes cobros
+$mapping = docker compose port sqlserver 1433
+if ($LASTEXITCODE -ne 0 -or $mapping -ne '127.0.0.1:14333') { throw 'Unexpected Docker SQL endpoint' }
+dotnet tool restore
+if ($LASTEXITCODE -ne 0) { throw 'EF tool restore failed' }
+$targets = @(
+    @{ Project='OrqelithAuth'; Variable='AUTH_DB_CONNECTION_STRING'; Context='AuthDbContext'; Database='OrqelithAuthDb' },
+    @{ Project='OrqelithClientes'; Variable='CLIENTES_DB_CONNECTION_STRING'; Context='ClientesDbContext'; Database='OrqelithClientesDb' },
+    @{ Project='OrqelithCobros'; Variable='COBROS_DB_CONNECTION_STRING'; Context='CobrosDbContext'; Database='OrqelithCobrosDb' }
+)
+foreach ($target in $targets) {
+    $previous = [Environment]::GetEnvironmentVariable($target.Variable, 'Process')
+    $cs = New-Object System.Data.SqlClient.SqlConnectionStringBuilder
+    $cs['Data Source'] = '127.0.0.1,14333'
+    $cs['Initial Catalog'] = $target.Database
+    $cs['User ID'] = 'sa'
+    $cs['Password'] = $env:SQL_SA_PASSWORD
+    $cs['Encrypt'] = $true
+    $cs['TrustServerCertificate'] = $true
+    try {
+        [Environment]::SetEnvironmentVariable($target.Variable, $cs.ConnectionString, 'Process')
+        dotnet ef database update --project $target.Project --startup-project $target.Project --context $target.Context
+        if ($LASTEXITCODE -ne 0) { throw ('EF failed: ' + $target.Project) }
+    } finally { [Environment]::SetEnvironmentVariable($target.Variable, $previous, 'Process') }
+}
+docker compose up -d --build --wait auth clientes cobros
+if ($LASTEXITCODE -ne 0) { throw 'Docker API startup failed' }
 docker compose ps
 ```
 
-`migrate` applies the checked-in EF Core migrations to **three Docker-only databases** (`OrqelithAuthDb`, `OrqelithClientesDb`, `OrqelithCobrosDb`) via the Compose service hostname `sqlserver,1433`. It never generates new migrations, and APIs do not apply them automatically. This command is intentionally manual; review its destination before running it. Failures may occur due to Docker resources, invalid credentials or blocked image/NuGet downloads.
+No new migrations are generated. All APIs use non-root users, HTTP liveness checks, configurable memory limits and Auth has a dedicated `orqelith_auth_keys` home volume. The original SQL volume is unchanged. Local Linux key storage is private; production requires encrypted storage and certificate protection per [security](SECURITY-HARDENING.md). Verified digest references can be supplied through `DOTNET_SDK_IMAGE`, `DOTNET_RUNTIME_IMAGE` and `SQL_SERVER_IMAGE`; defaults follow the 10.0/2022 maintenance lines, not immutable digests. Close the terminal afterward. Do not print `docker compose config` while credentials are active.
 
 ## Check the services
 

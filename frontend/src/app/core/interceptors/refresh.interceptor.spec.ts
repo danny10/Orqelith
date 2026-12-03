@@ -95,6 +95,22 @@ describe('Refresh interceptor context isolation', () => {
     }
   });
 
+  it.each([
+    '//external.test/api',
+    '/\\external.test/api',
+    '/\t/external.test/api',
+    'https://external.test/api',
+  ])('never attaches or renews a token for %s', (externalUrl) => {
+    const result = observer();
+    http.get(externalUrl).subscribe(result);
+    const request = requests.expectOne(externalUrl);
+    expect(request.request.headers.has('Authorization')).toBe(false);
+    request.flush({}, { status: 401, statusText: 'Unauthorized' });
+    expect(renew).not.toHaveBeenCalled();
+    requests.expectNone(externalUrl);
+    expect(result.error).toHaveBeenCalledWith(expect.any(HttpErrorResponse));
+  });
+
   it.each([401, 403, 500])('discards a stale HTTP %i without renewing or notifying', (status) => {
     const result = observer();
     http.get(url).subscribe(result);

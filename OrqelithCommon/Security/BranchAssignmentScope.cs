@@ -1,11 +1,13 @@
 using System;
 using System.Net;
 using System.Net.Http;
-using System.Net.Http.Headers;
+using OrqelithCommon.Helpers;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
 using OrqelithCommon.Exceptions;
 using OrqelithCommon.Realtime;
+
+using CompanyRoles = OrqelithCommon.Constants.Roles;
 
 namespace OrqelithCommon.Security;
 
@@ -25,13 +27,12 @@ public sealed class RemoteBranchAssignmentScope(IHttpContextAccessor accessor, I
             throw new UnauthorizedAppException("Falta autenticación.");
         if (branchId == Guid.Empty || !Guid.TryParse(http.User.FindFirst("org_id")?.Value, out var org) || org == Guid.Empty ||
             !Guid.TryParse(http.User.FindFirst("ctx")?.Value, out var ctx) || ctx == Guid.Empty ||
-            !(http.User.IsInRole(global::OrqelithCommon.Constants.Roles.Operador) || http.User.IsInRole(global::OrqelithCommon.Constants.Roles.Consulta)))
+            !(http.User.IsInRole(CompanyRoles.Operador) || http.User.IsInRole(CompanyRoles.Consulta)))
             throw new ForbiddenAppException("Falta un ámbito de sucursal autorizado.");
         var token = RealtimeTokenReader.Read(http.Request);
         if (string.IsNullOrWhiteSpace(token))
             throw new UnauthorizedAppException("Falta token Bearer.");
-        using var request = new HttpRequestMessage(HttpMethod.Get, $"api/estructura/sucursales/{branchId:D}/asignaciones/propia");
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using var request = BearerRequest.Create(HttpMethod.Get, $"api/estructura/sucursales/{branchId:D}/asignaciones/propia", token);
         try
         {
             using var response = await clients.CreateClient("orqelith-auth-sessions").SendAsync(request,

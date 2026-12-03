@@ -1,52 +1,43 @@
 using System;
 using System.Security.Claims;
-using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.IdentityModel.Tokens;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 
 namespace OrqelithCommon.Security;
 
 public static class JwtConfigurationExtensions
 {
-    private static bool HasSessionMfa(System.Security.Claims.ClaimsPrincipal user) =>
-        user.HasClaim("amr", "mfa") &&
-        long.TryParse(user.FindFirst("mfa_ts")?.Value, out var unix) &&
-        unix <= DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 60 &&
-        unix >= DateTimeOffset.UtcNow.AddHours(-8).ToUnixTimeSeconds();
+    private static bool HasSessionMfa(ClaimsPrincipal user, TimeProvider clock)
+    {
+        var now = clock.GetUtcNow();
+        return user.HasClaim("amr", "mfa") &&
+            long.TryParse(user.FindFirst("mfa_ts")?.Value, out var unix) &&
+            unix <= now.ToUnixTimeSeconds() + 60 &&
+            unix >= now.AddHours(-SessionPolicy.AbsoluteHours).ToUnixTimeSeconds();
+    }
 
-    public static IServiceCollection AddOrqelithJwt(this IServiceCollection services, IConfiguration configuration)
+    public static IServiceCollection AddOrqelithJwt(this IServiceCollection services, IConfiguration configuration, bool isIssuer = false)
     {
         var options = configuration.GetSection("Jwt").Get<JwtOptions>()
             ?? throw new InvalidOperationException("Falta la configuración JWT.");
-        if (string.IsNullOrWhiteSpace(options.Issuer) || string.IsNullOrWhiteSpace(options.Audience) ||
-            Encoding.UTF8.GetByteCount(options.Key) < 32)
-            throw new InvalidOperationException("Jwt:Issuer, Jwt:Audience y Jwt:Key (mínimo 32 bytes) son obligatorios.");
-        services.Configure<JwtOptions>(configuration.GetSection("Jwt"));
+        JwtSigningConfiguration.Validate(options, isIssuer);
+        services.AddSingleton(Options.Create(options));
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             .AddJwtBearer(jwt =>
             {
                 jwt.MapInboundClaims = false;
-                jwt.TokenValidationParameters = new TokenValidationParameters
-                {
-                    ValidateIssuer = true,
-                    ValidIssuer = options.Issuer,
-                    ValidateAudience = true,
-                    ValidAudience = options.Audience,
-                    ValidAlgorithms = new[] { SecurityAlgorithms.HmacSha256 },
-                    ValidateIssuerSigningKey = true,
-                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(options.Key)),
-                    ValidateLifetime = true,
-                    ClockSkew = TimeSpan.FromMinutes(1),
-                    NameClaimType = ClaimTypes.NameIdentifier,
-                    RoleClaimType = ClaimTypes.Role
-                };
             });
         // Un endpoint nuevo sin [Authorize] no queda público por accidente.
         // Las excepciones explícitas [AllowAnonymous] (register/login/refresh/health) se respetan.
-        services.AddAuthorization(policy =>
+        services.TryAddSingleton<TimeProvider>(TimeProvider.System);
+        services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+            .Configure<TimeProvider>((jwt, clock) => jwt.TokenValidationParameters = JwtSigningConfiguration.ValidationParameters(options, clock));
+        services.AddAuthorization();
+        services.AddOptions<AuthorizationOptions>().Configure<TimeProvider>((policy, clock) =>
         {
             policy.FallbackPolicy = new AuthorizationPolicyBuilder(JwtBearerDefaults.AuthenticationScheme)
                 .RequireAuthenticatedUser().Build();
@@ -57,10 +48,10 @@ public static class JwtConfigurationExtensions
                         (!(permission.StartsWith("clientes.", StringComparison.Ordinal) || permission.StartsWith("cobros.", StringComparison.Ordinal) || permission.StartsWith("pagos.", StringComparison.Ordinal) || permission.StartsWith("flujos.", StringComparison.Ordinal)) ||
                          (Guid.TryParse(context.User.FindFirst("org_id")?.Value, out var tenantId) && tenantId != Guid.Empty)) &&
                         (!context.User.IsInRole(OrqelithCommon.Constants.Roles.AdministradorGlobal) ||
-                          HasSessionMfa(context.User))));
+                          HasSessionMfa(context.User, clock))));
             // La MFA de la cuenta privilegiada se valida al emitir el JWT y al revisar sesión en Auth.
             policy.AddPolicy("admin-mfa", builder => builder.RequireAuthenticatedUser()
-                .RequireAssertion(ctx => HasSessionMfa(ctx.User)));
+                .RequireAssertion(ctx => HasSessionMfa(ctx.User, clock)));
         });
         return services;
     }

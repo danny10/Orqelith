@@ -36,6 +36,16 @@
                   "type": "initial",
                   "maximumWarning": "750kB",
                   "maximumError": "1.5MB"
+                },
+                {
+                  "type": "anyComponentStyle",
+                  "maximumWarning": "6kB",
+                  "maximumError": "12kB"
+                },
+                {
+                  "type": "anyScript",
+                  "maximumWarning": "750kB",
+                  "maximumError": "1.5MB"
                 }
               ],
               "outputHashing": "all",
@@ -81,6 +91,7 @@
           "builder": "@angular/build:unit-test",
           "options": {
             "tsConfig": "tsconfig.spec.json",
+            "setupFiles": ["src/test-storage.setup.ts"],
             "buildTarget": "orqelith-admin:build:development"
           }
         }

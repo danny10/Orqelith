@@ -1,3 +1,4 @@
+using Orqelith.Tests.Shared;
 using System;
 using System.Threading.Tasks;
 using Microsoft.Data.SqlClient;
@@ -15,11 +16,7 @@ public sealed class SqlServerOrganizationModelTests
     [Trait("Category", "SqlServer")]
     public async Task Membresia_DosContextos_RechazaEscrituraObsoleta()
     {
-        var cs = new SqlConnectionStringBuilder(Environment.GetEnvironmentVariable("ORQELITH_TEST_SQL_CONNECTION") ?? throw new InvalidOperationException("Falta conexión de prueba"));
-        var host = cs.DataSource.Trim().ToLowerInvariant();
-        if (!(host is "localhost" or "." or "(local)" or "127.0.0.1" || host.StartsWith("localhost\\") || host.StartsWith(".\\")))
-            throw new InvalidOperationException("Solo SQL Server local");
-        cs.InitialCatalog = "OrqelithAuthTests_" + Guid.NewGuid().ToString("N");
+        var cs = SqlTestDatabase.Create(Environment.GetEnvironmentVariable("ORQELITH_TEST_SQL_CONNECTION") ?? throw new InvalidOperationException("Falta conexión de prueba"), "OrqelithAuthTests_", SqlTestHost.LocalInstance);
         var opts = new DbContextOptionsBuilder<AuthDbContext>().UseSqlServer(cs.ConnectionString).Options;
         await using var setup = new AuthDbContext(opts);
         try
@@ -39,7 +36,7 @@ public sealed class SqlServerOrganizationModelTests
             {
                 OrganizacionId = org.Id,
                 UsuarioId = user.Id,
-                Permisos = "clientes.read"
+                Permisos = "pagos.read"
             };
             setup.Membresias.Add(member);
             await setup.SaveChangesAsync();
@@ -49,17 +46,17 @@ public sealed class SqlServerOrganizationModelTests
             var first = await a.Membresias.SingleAsync(m => m.OrganizacionId == org.Id && m.UsuarioId == user.Id);
             var second = await b.Membresias.SingleAsync(m => m.OrganizacionId == org.Id && m.UsuarioId == user.Id);
             var initialVersion = first.RowVersion.ToArray();
-            first.Permisos = "clientes.read,cobros.read";
+            first.Permisos = "pagos.read,cobros.read";
             await a.SaveChangesAsync();
             // Restore the original visible values: the token must still change (ABA).
-            first.Permisos = "clientes.read";
+            first.Permisos = "pagos.read";
             await a.SaveChangesAsync();
             Assert.False(initialVersion.SequenceEqual(first.RowVersion));
             second.Activa = false;
             await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => b.SaveChangesAsync());
             var final = await setup.Membresias.AsNoTracking().SingleAsync(m => m.OrganizacionId == org.Id && m.UsuarioId == user.Id);
             Assert.True(final.Activa);
-            Assert.Equal("clientes.read", final.Permisos);
+            Assert.Equal("pagos.read", final.Permisos);
             Assert.Equal(first.RowVersion, final.RowVersion);
         }
         finally
@@ -72,11 +69,7 @@ public sealed class SqlServerOrganizationModelTests
     [Trait("Category", "SqlServer")]
     public async Task MigracionesYConcurrencia_UsanSqlRealAislado()
     {
-        var cs = new SqlConnectionStringBuilder(Environment.GetEnvironmentVariable("ORQELITH_TEST_SQL_CONNECTION") ?? throw new InvalidOperationException("Falta conexión de prueba"));
-        var host = cs.DataSource.Trim().ToLowerInvariant();
-        if (!(host is "localhost" or "." or "(local)" or "127.0.0.1" || host.StartsWith("localhost\\") || host.StartsWith(".\\")))
-            throw new InvalidOperationException("Solo SQL Server local");
-        cs.InitialCatalog = "OrqelithAuthTests_" + Guid.NewGuid().ToString("N");
+        var cs = SqlTestDatabase.Create(Environment.GetEnvironmentVariable("ORQELITH_TEST_SQL_CONNECTION") ?? throw new InvalidOperationException("Falta conexión de prueba"), "OrqelithAuthTests_", SqlTestHost.LocalInstance);
         var opts = new DbContextOptionsBuilder<AuthDbContext>().UseSqlServer(cs.ConnectionString).Options;
         await using var setup = new AuthDbContext(opts);
         try

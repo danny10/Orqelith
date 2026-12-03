@@ -1,3 +1,8 @@
+import { displayOrganizationField } from './organization-field-presentation';
+import { createFieldIdPrefix } from '../../shared/ui/field-id';
+import { resetOrganizationForm, organizationFormData } from './organization-form';
+import type { CanLeave } from '../../core/guards/can-leave.guard';
+import { Roles } from '../../core/auth/roles';
 import { HttpErrorResponse } from '@angular/common/http';
 import { NotificationService } from '../../shared/ui/notification.service';
 import {
@@ -12,13 +17,7 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import {
-  FormsModule,
-  ReactiveFormsModule,
-  FormControl,
-  FormRecord,
-  Validators,
-} from '@angular/forms';
+import { FormsModule, ReactiveFormsModule, FormControl, FormRecord } from '@angular/forms';
 import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 import { IconComponent } from '../../shared/ui/icon.component';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -31,19 +30,15 @@ import {
   ORGANIZATION_SECTIONS,
   OrganizationData,
   organizationData,
-  normalizeOrganizationData,
 } from '../../core/api/organization-management.contracts';
 import { problemMessage } from '../../core/api/problem-message';
 import { ConflictNoticeComponent } from '../../shared/ui/conflict-notice.component';
 import { applyOrganizationMerge, organizationMerge } from './organization-merge';
 import { WriteConflict } from '../../shared/ui/write-conflict';
 import { SessionStore } from '../../core/auth/session.store';
-import {
-  ProvisionFieldsComponent,
-  newProvision,
-  validProvision,
-} from './provision-fields.component';
-import { fullName, documentNumber } from '../../core/api/personal-data';
+import { ProvisionFieldsComponent } from './provision-fields.component';
+import { newProvision, validProvision, validAdminProvision } from './provision-draft';
+import { fullName } from '../../core/api/personal-data';
 import { FormStepperComponent } from '../../shared/ui/form-stepper.component';
 import {
   COUNTRIES,
@@ -75,9 +70,10 @@ import { CatalogSelectComponent } from '../../shared/ui/catalog-select.component
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './organization-detail.component.html',
-  styleUrl: './organization-detail.component.css',
+  styleUrls: ['../../shared/ui/management-form.css', './organization-detail.component.css'],
 })
-export class OrganizationDetailComponent {
+export class OrganizationDetailComponent implements CanLeave {
+  readonly fieldIdPrefix = createFieldIdPrefix('organization');
   readonly writeConflict = inject(WriteConflict);
   private readonly provisionCdr = inject(ChangeDetectorRef);
   provisionChanged(): void {
@@ -86,7 +82,7 @@ export class OrganizationDetailComponent {
   }
 
   readonly session = inject(SessionStore);
-  readonly isGlobal = computed(() => this.session.roles().includes('AdministradorGlobal'));
+  readonly isGlobal = computed(() => this.session.roles().includes(Roles.globalAdmin));
   private readonly notifications = inject(NotificationService);
   private readonly api = inject(OrganizationManagementApi);
   private readonly route = inject(ActivatedRoute);
@@ -229,66 +225,15 @@ export class OrganizationDetailComponent {
   summary() {
     return this.draftData();
   }
-  displayField(key: keyof OrganizationData, value: string | null | undefined): string {
-    if (!value) return 'No registrado';
-    if (key === 'idioma') {
-      try {
-        return new Intl.DisplayNames(['es'], { type: 'language' }).of(value) ?? value;
-      } catch {
-        return value;
-      }
-    }
-    if (key === 'moneda') {
-      try {
-        const name = new Intl.DisplayNames(['es'], { type: 'currency' }).of(value);
-        return name ? `${name} (${value})` : value;
-      } catch {
-        return value;
-      }
-    }
-    const catalog =
-      key === 'pais' ? COUNTRIES : key === 'tipoIdentificacion' ? COMPANY_DOCUMENTS : null;
-    return catalog?.find((o) => o.value === value)?.label ?? value;
-  }
+  readonly displayField = displayOrganizationField;
 
   private resetForm(source?: OrganizationData): void {
     const model = source ?? organizationData();
     this.geo.load(model.pais);
-    for (const section of this.sections)
-      for (const field of section.fields) {
-        const value = model[field.key] ?? '';
-        const control = this.companyForm.controls[field.key];
-        if (control) {
-          control.reset(value);
-          continue;
-        }
-        const checks = [Validators.maxLength(field.max)];
-        if (this.required(field.key)) checks.push(Validators.required, Validators.pattern(/\S/));
-        if (field.type === 'email') checks.push(Validators.email);
-        if (field.type === 'url') checks.push(Validators.pattern(/^https:\/\/[^\s]+$/i));
-        if (field.key === 'pais') checks.push(Validators.pattern(/^[a-z]{2}$/i));
-        if (field.key === 'moneda') checks.push(Validators.pattern(/^[a-z]{3}$/i));
-        if (field.key === 'numeroIdentificacion')
-          checks.push(Validators.pattern(/^[A-Za-z0-9. -]+$/), (control) =>
-            control.value && !/[A-Za-z0-9]/.test(String(control.value))
-              ? { identificacion: true }
-              : null,
-          );
-        this.companyForm.addControl(
-          field.key,
-          new FormControl(value, { nonNullable: true, validators: checks }),
-        );
-      }
+    resetOrganizationForm(this.companyForm, (key) => this.required(key), model);
   }
   private draftData(): OrganizationData {
-    const result = organizationData();
-    for (const section of this.sections)
-      for (const field of section.fields) {
-        const value = this.companyForm.controls[field.key]?.value ?? '';
-        if (field.key === 'nombre') result.nombre = value;
-        else result[field.key] = value || null;
-      }
-    return normalizeOrganizationData(result);
+    return organizationFormData(this.companyForm);
   }
   private saveError(err: unknown): void {
     if (
@@ -465,20 +410,7 @@ export class OrganizationDetailComponent {
     this.requests.next(this.id());
   }
   validAdmin(): boolean {
-    return (
-      this.admins.length > 0 &&
-      this.admins.every((a) => !a.vincularExistente && validProvision(a)) &&
-      new Set(this.admins.map((a) => a.email.trim().toLowerCase())).size === this.admins.length &&
-      new Set(
-        this.admins.map((a) =>
-          [
-            a.datosPersonales.paisDocumento,
-            a.datosPersonales.tipoDocumento,
-            documentNumber(a.datosPersonales.numeroDocumento),
-          ].join(':'),
-        ),
-      ).size === this.admins.length
-    );
+    return validAdminProvision(this.admins);
   }
   startEdit(): void {
     if (!this.info()?.puedeEditar) return;

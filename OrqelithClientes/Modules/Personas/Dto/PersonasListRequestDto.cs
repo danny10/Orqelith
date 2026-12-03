@@ -1,3 +1,4 @@
+using System;
 using OrqelithCommon.Contracts.Clientes;
 using OrqelithCommon.Dto;
 
@@ -5,6 +6,10 @@ namespace OrqelithClientes.Modules.Personas.Dto;
 
 public sealed class PersonasListRequestDto : ListRequestDto
 {
+    public Guid? Id
+    {
+        get; set;
+    }
     public string? Texto
     {
         get; set;

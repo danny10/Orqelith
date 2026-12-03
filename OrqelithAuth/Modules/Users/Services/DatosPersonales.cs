@@ -10,15 +10,19 @@ namespace OrqelithAuth.Modules.Users.Services;
 public static class DatosPersonales
 {
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-    public static void Validate(DatosPersonalesDto dto)
+    public static void Validate(DatosPersonalesDto dto) => Validate(dto, TimeProvider.System);
+    public static void Validate(DatosPersonalesDto dto, TimeProvider? clock)
     {
         var errors = new List<ValidationResult>();
-        if (!Validator.TryValidateObject(dto, new ValidationContext(dto), errors, true))
+        var context = new ValidationContext(dto);
+        context.InitializeServiceProvider(type => type == typeof(TimeProvider) ? clock ?? TimeProvider.System : null);
+        if (!Validator.TryValidateObject(dto, context, errors, true))
             throw new BusinessException(string.Join(" | ", errors.Select(e => e.ErrorMessage)));
     }
-    public static void Apply(Usuario user, DatosPersonalesDto dto)
+    public static void Apply(Usuario user, DatosPersonalesDto dto) => Apply(user, dto, TimeProvider.System);
+    public static void Apply(Usuario user, DatosPersonalesDto dto, TimeProvider? clock)
     {
-        Validate(dto);
+        Validate(dto, clock);
         if (user.PaisResidencia != Clean(dto.PaisResidencia) || user.Departamento != Clean(dto.Departamento) || user.Ciudad != Clean(dto.Ciudad))
             OrqelithAuth.Core.RegistrationGeography.Validate(Clean(dto.PaisResidencia), Clean(dto.Departamento), Clean(dto.Ciudad));
         user.PrimerNombre = Clean(dto.PrimerNombre);

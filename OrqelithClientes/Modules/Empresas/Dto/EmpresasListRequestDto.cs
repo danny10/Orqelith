@@ -1,9 +1,14 @@
+using System;
 using OrqelithCommon.Dto;
 
 namespace OrqelithClientes.Modules.Empresas.Dto;
 
 public sealed class EmpresasListRequestDto : ListRequestDto
 {
+    public Guid? Id
+    {
+        get; set;
+    }
     public string? Texto
     {
         get; set;

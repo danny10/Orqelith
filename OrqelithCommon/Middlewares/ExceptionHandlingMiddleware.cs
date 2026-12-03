@@ -36,7 +36,8 @@ public sealed class ExceptionHandlingMiddleware
                 throw;
             int status = exception is AppException app ? app.StatusCode : StatusCodes.Status500InternalServerError;
             if (status >= 500)
-                _logger.LogError(exception, "Fallo no controlado {TraceId}", context.TraceIdentifier);
+                _logger.LogError("Fallo no controlado {TraceId} {ExceptionType}",
+                    context.TraceIdentifier, exception.GetType().Name);
             else
                 _logger.LogWarning("Solicitud rechazada {TraceId} {StatusCode} {ExceptionType}",
                 context.TraceIdentifier, status, exception.GetType().Name);

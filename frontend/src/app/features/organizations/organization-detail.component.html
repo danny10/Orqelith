@@ -63,24 +63,29 @@
               @for (field of section.fields; track field.key) {
                 @if (!field.restricted || creating || info()?.puedeEditar) {
                   @if (editing()) {
-                    <label
+                    <label [attr.for]="fieldIdPrefix + '-control-' + field.key"
                       >{{field.label}}{{required(field.key)?' *':''}}
                       @if (options(field.key); as choices) {
                         <app-catalog-select
+                          [inputId]="fieldIdPrefix + '-control-' + field.key"
                           [label]="field.label"
                           [options]="choices"
                           [value]="companyForm.controls[field.key].value"
-                          [invalid]="companyForm.controls[field.key].invalid&&companyForm.controls[field.key].touched"
+                          [invalid]="companyForm.controls[field.key].invalid && companyForm.controls[field.key].touched"
+                          [describedBy]="(companyForm.controls[field.key].invalid && companyForm.controls[field.key].touched) ? fieldIdPrefix + '-' + field.key : null"
                           [disabled]="(field.key==='departamento'&&!companyForm.controls['pais'].value)||(field.key==='ciudad'&&(!companyForm.controls['pais'].value||!companyForm.controls['departamento'].value))"
                           (valueChange)="selectField(field.key,$event)"
                           (blurred)="companyForm.controls[field.key].markAsTouched()"
                         />
                       } @else {
                         <input
+                          [id]="fieldIdPrefix + '-control-' + field.key"
                           [formControlName]="field.key"
                           [type]="field.type || 'text'"
                           [maxlength]="field.max"
                           [required]="required(field.key)"
+                          [attr.aria-invalid]="companyForm.controls[field.key].invalid && companyForm.controls[field.key].touched"
+                          [attr.aria-describedby]="(companyForm.controls[field.key].invalid && companyForm.controls[field.key].touched) ? fieldIdPrefix + '-' + field.key : null"
                           (change)="fieldChanged(field.key)"
                         />
                       }
@@ -88,6 +93,7 @@
                         companyForm.controls[field.key]?.invalid && companyForm.controls[field.key]?.touched
                       ) {
                         <small
+                          [id]="fieldIdPrefix + '-' + field.key"
                           class="field-error"
                           role="alert"
                           >{{companyForm.controls[field.key].hasError('required')?'Campo obligatorio.':'Revisa el formato de este campo.'}}</small

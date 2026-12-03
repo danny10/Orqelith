@@ -7,6 +7,6 @@ namespace OrqelithAuth.Modules.Roles.Services;
 
 public interface IRolService
 {
-    Task<IReadOnlyList<RolDto>> ListarAsync();
-    Task<PagedResponseDto<RolDto>> PageAsync(RolesListRequestDto request);
+    Task<IReadOnlyList<RolDto>> GetAsync(RolesListRequestDto request, System.Threading.CancellationToken ct);
+    Task<PagedResponseDto<RolDto>> PageAsync(RolesListRequestDto request, System.Threading.CancellationToken ct = default);
 }

@@ -9,8 +9,9 @@
   >
   <div class="orq-filter-panel orq-list-filters"
     ><div class="orq-filter-fields structure-filters"
-      ><label
+      ><label for="structure-filter-unit"
         >Tipo de unidad<app-catalog-select
+          inputId="structure-filter-unit"
           label="Tipo de unidad"
           [options]="types"
           [allowEmpty]="false"
@@ -40,10 +41,13 @@
       <div class="empty-panel">No hay unidades registradas en esta página.</div>
     } @else {
       <h2 class="orq-table-heading" id="structure-table-title">Unidades de la organización</h2>
-      <div class="table-wrap" tabindex="0"
+      <div class="table-wrap" tabindex="0" role="region" aria-labelledby="structure-table-title"
         ><table class="orq-data-table" aria-labelledby="structure-table-title"
           ><thead
-            ><tr><th>Código</th><th>Nombre</th><th>Estado</th><th>Acciones</th></tr></thead
+            ><tr
+              ><th scope="col">Código</th><th scope="col">Nombre</th><th scope="col">Estado</th
+              ><th scope="col">Acciones</th></tr
+            ></thead
           ><tbody>
             @for (unit of current.data.unidades; track unit.id) {
               <tr

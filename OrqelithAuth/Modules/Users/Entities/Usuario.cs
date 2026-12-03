@@ -114,6 +114,18 @@ public sealed class Usuario : IdentityUser<Guid>
     }
     [Column("ACTIVO")]
     public bool Activo { get; set; } = true;
+    [System.Text.Json.Serialization.JsonIgnore]
+    [Column("MFA_REPLAY_STATE"), MaxLength(4000)]
+    public string? MfaReplayState
+    {
+        get; set;
+    }
+    [System.Text.Json.Serialization.JsonIgnore]
+    [Column("MFA_RECOVERY_HASHES"), MaxLength(1000)]
+    public string? MfaRecoveryHashes
+    {
+        get; set;
+    }
     [Column("FECHA_CREACION_UTC")]
     public DateTimeOffset FechaCreacionUtc { get; set; } = DateTimeOffset.UtcNow;
 }

@@ -1,3 +1,6 @@
+import { reviewOrganizationBatch } from './organization-batch-selection';
+import { allRowsSelected, toggleRow } from '../../shared/ui/row-selection';
+import { Roles } from '../../core/auth/roles';
 import { RowSelectionDirective } from '../../shared/directives/row-selection.directive';
 import { HttpErrorResponse } from '@angular/common/http';
 import { foregroundRefreshEvents } from '../../shared/ui/foreground-refresh';
@@ -80,7 +83,11 @@ import { SessionStore } from '../../core/auth/session.store';
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './global-organizations.component.html',
-  styleUrl: './global-organizations.component.css',
+  styleUrls: [
+    '../../shared/ui/management-form.css',
+    '../../shared/ui/management-list.css',
+    './global-organizations.component.css',
+  ],
 })
 export class GlobalOrganizationsComponent {
   readonly writeConflict = inject(WriteConflict);
@@ -257,13 +264,11 @@ export class GlobalOrganizationsComponent {
   }
   allSelected(): boolean {
     const rows = this.data()?.registros ?? [];
-    return rows.length > 0 && rows.every((o) => this.checked(o));
+    return allRowsSelected<AdminOrganization>(rows, (o) => this.checked(o));
   }
   toggle(org: AdminOrganization): void {
     if (this.operationBusy() || this.loading()) return;
-    this.selected.update((old) =>
-      this.checked(org) ? old.filter((x) => x.id !== org.id) : [...old, org],
-    );
+    this.selected.update((old) => toggleRow<AdminOrganization>(old, org, (x) => x.id));
   }
   toggleAll(): void {
     if (this.operationBusy() || this.loading()) return;
@@ -318,7 +323,7 @@ export class GlobalOrganizationsComponent {
   }
 
   private isGlobal(): boolean {
-    return this.session.roles().includes('AdministradorGlobal');
+    return this.session.roles().includes(Roles.globalAdmin);
   }
 
   private isCurrent(key: string): boolean {
@@ -399,13 +404,8 @@ export class GlobalOrganizationsComponent {
         ).pipe(
           switchMap((page) => {
             if (!this.isCurrent(key)) return EMPTY;
-            const current = new Map(page.registros.map((row) => [row.id, row]));
-            const complete =
-              page.pagina === 1 &&
-              page.totalRegistros === rows.length &&
-              page.registros.length === rows.length &&
-              rows.every((row) => !!current.get(row.id)?.rowVersion);
-            if (!complete) {
+            const review = reviewOrganizationBatch(rows, page, activa);
+            if (review.kind === 'incomplete') {
               this.inform(
                 'No se puede continuar',
                 'No se recuperó la selección completa. No se realizará ningún cambio adicional.',
@@ -413,14 +413,8 @@ export class GlobalOrganizationsComponent {
               );
               return EMPTY;
             }
-            const versions = new Map(rows.map((row) => [row.id, row.rowVersion]));
-            const remaining = rows
-              .map((row) => current.get(row.id))
-              .filter((row): row is AdminOrganization => !!row && row.activa !== activa);
+            const { remaining, changed } = review;
             if (!remaining.length) return of(null);
-            const changed =
-              remaining.length !== rows.length ||
-              remaining.some((row) => versions.get(row.id) !== row.rowVersion);
             if (!changed || (!writing && !recoverPreview)) return throwError(() => err);
             // At most one automatic preview recovery per attempt. Any new write
             // follows a new confirmation; no new target can enter the operation.

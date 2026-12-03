@@ -1,3 +1,4 @@
+using OrqelithCommon.Helpers;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -11,6 +12,7 @@ using OrqelithClientes.Modules.Personas.Mapper;
 using OrqelithClientes.Modules.Personas.Repository;
 using OrqelithCommon.Contracts.Clientes;
 using OrqelithCommon.Exceptions;
+using OrqelithCommon.Dto;
 using OrqelithCommon.Contracts;
 using OrqelithCommon.Security;
 
@@ -20,10 +22,12 @@ public sealed class PersonaService : IPersonaService
 {
     private readonly IPersonaRepository _repository;
     private readonly IModuleAdmission _admission;
-    public PersonaService(IPersonaRepository repository, IModuleAdmission admission)
+    private readonly TimeProvider _clock;
+    public PersonaService(IPersonaRepository repository, IModuleAdmission admission, TimeProvider? clock = null)
     {
         _repository = repository;
         _admission = admission;
+        _clock = clock ?? TimeProvider.System;
     }
 
     public async Task<PersonaResponseDto> CreateAsync(CreatePersonaDto dto, Guid propietarioUsuarioId)
@@ -33,73 +37,71 @@ public sealed class PersonaService : IPersonaService
             throw new UnauthorizedAppException("Usuario inválido.");
         await _admission.RequireNewOperationAsync(BusinessModules.Clientes);
         var entity = PersonaMapper.ToEntity(dto);
+        entity.FechaCreacionUtc = _clock.GetUtcNow();
+        _ = DocumentIdentity.ComparisonKey(entity.TipoDocumento, entity.NumeroDocumento);
         entity.PropietarioUsuarioId = propietarioUsuarioId;
-        if (await _repository.GetByDocumentoAsync(entity.TipoDocumento, entity.NumeroDocumento, propietarioUsuarioId) is not null)
+        if (await _repository.ExistsDocumentoAsync(entity.TipoDocumento, entity.NumeroDocumento, propietarioUsuarioId))
             throw new ConflictException("Ya existe una persona con este tipo y número de documento.");
         await _repository.AddAsync(entity);
         try
         {
-            await _repository.SaveChangesAsync();
+            if (await _repository.SaveChangesAsync() == 0)
+                throw new InvalidOperationException("No se confirmaron cambios en la persistencia.");
         }
-        catch (DbUpdateException error) when (error.InnerException is SqlException sql && (sql.Number == 2601 || sql.Number == 2627))
+        catch (DbUpdateException error) when (error.InnerException is SqlException sql && SqlServerErrorCodes.IsUniqueViolation(sql.Number))
         {
             throw new ConflictException("No fue posible guardar la persona. Verifique si el documento ya existe.");
         }
         return PersonaMapper.ToResponse(entity);
     }
 
-    public Task<PersonaResponseDto> GetByIdAsync(Guid id, Guid propietarioUsuarioId, CancellationToken cancellationToken = default) =>
-        GetByIdAsync(id, propietarioUsuarioId, false, cancellationToken);
-
-    public async Task<PersonaResponseDto> GetByIdAsync(Guid id, Guid propietarioUsuarioId, bool esAdministrador, CancellationToken cancellationToken = default) =>
-        PersonaMapper.ToResponse((esAdministrador
-            ? await _repository.GetByIdAsync(id, propietarioUsuarioId, true, cancellationToken)
-            : await _repository.GetByIdAsync(id, propietarioUsuarioId, cancellationToken))
-            ?? throw new NotFoundException("Persona no encontrada."));
-
-    public Task<IReadOnlyList<PersonaResponseDto>> ListAsync(TipoPersona? tipo, Guid propietarioUsuarioId, CancellationToken cancellationToken = default) =>
-        ListAsync(tipo, propietarioUsuarioId, false, cancellationToken);
-
-    public async Task<IReadOnlyList<PersonaResponseDto>> ListAsync(TipoPersona? tipo, Guid propietarioUsuarioId, bool esAdministrador, CancellationToken cancellationToken = default) =>
-        (esAdministrador
-            ? await _repository.ListAsync(tipo, propietarioUsuarioId, true, cancellationToken)
-            : await _repository.ListAsync(tipo, propietarioUsuarioId, cancellationToken))
-        .Select(PersonaMapper.ToResponse).ToList();
-
-    public async Task<OrqelithCommon.Dto.PagedResponseDto<PersonaResponseDto>> PageAsync(
-        PersonasListRequestDto request, Guid propietarioUsuarioId, bool esAdministrador, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<PersonaResponseDto>> GetAsync(PersonasListRequestDto request,
+        Guid propietarioUsuarioId, bool esAdministrador, CancellationToken cancellationToken = default)
     {
-        OrqelithCommon.Dto.PageBounds.Validate(request.Pagina, request.TamanoPagina);
+        var items = await _repository.GetAsync(request, propietarioUsuarioId, esAdministrador,
+            cancellationToken: cancellationToken);
+        if (request.Id.HasValue && items.Count == 0)
+            throw new NotFoundException("Persona no encontrada.");
+        return items.Select(PersonaMapper.ToResponse).ToList();
+    }
+
+    public async Task<PagedResponseDto<PersonaResponseDto>> PageAsync(PersonasListRequestDto request,
+        Guid propietarioUsuarioId, bool esAdministrador, CancellationToken cancellationToken = default)
+    {
         var (total, items) = await _repository.PageAsync(request, propietarioUsuarioId, esAdministrador, cancellationToken);
-        return OrqelithCommon.Dto.PagedResponseDto<PersonaResponseDto>.Create(request.Pagina, request.TamanoPagina,
+        return PagedResponseDto<PersonaResponseDto>.Create(request.Pagina, request.TamanoPagina,
             total, items.Select(PersonaMapper.ToResponse).ToList());
     }
 
-    public Task<PersonaResponseDto> UpdateAsync(Guid id, UpdatePersonaDto dto, Guid propietarioUsuarioId) =>
-        UpdateAsync(id, dto, propietarioUsuarioId, false);
-
-    public async Task<PersonaResponseDto> UpdateAsync(Guid id, UpdatePersonaDto dto, Guid propietarioUsuarioId, bool esAdministrador)
+    // Scoped operational reference for creating a charge; never an unrestricted client search.
+    // The controller authorizes CobrosCreate, and the existing DbContext filter enforces the tenant.
+    public async Task<PersonaSummaryDto> GetChargeReferenceAsync(Guid id, Guid actorId, CancellationToken cancellationToken = default)
     {
-        Persona persona = (esAdministrador
-            ? await _repository.GetByIdAsync(id, propietarioUsuarioId, true)
-            : await _repository.GetByIdAsync(id, propietarioUsuarioId))
-            ?? throw new NotFoundException("Persona no encontrada.");
+        if (id == Guid.Empty || actorId == Guid.Empty)
+            throw new BusinessException("Identificador de cliente inválido.");
+        var items = await _repository.GetAsync(new PersonasListRequestDto { Id = id }, actorId,
+            esAdministrador: true, cancellationToken: cancellationToken);
+        var person = items.SingleOrDefault() ?? throw new NotFoundException("Persona no encontrada.");
+        return PersonaMapper.ToSummary(person);
+    }
+
+    public async Task<PersonaResponseDto> UpdateAsync(Guid id, UpdatePersonaDto dto,
+        Guid propietarioUsuarioId, bool esAdministrador)
+    {
+        var items = await _repository.GetAsync(new PersonasListRequestDto { Id = id },
+            propietarioUsuarioId, esAdministrador, tracked: true);
+        var persona = items.SingleOrDefault() ?? throw new NotFoundException("Persona no encontrada.");
         ConcurrencyVersion.RequireMatch(dto.RowVersion, persona.RowVersion);
-        ValidateName(persona.TipoPersona, dto.Nombres, dto.Apellidos, dto.RazonSocial);
-        persona.Nombres = dto.Nombres?.Trim();
-        persona.Apellidos = dto.Apellidos?.Trim();
-        persona.RazonSocial = dto.RazonSocial?.Trim();
-        persona.Email = dto.Email.Trim();
-        persona.Telefono = dto.Telefono?.Trim();
-        persona.Direccion = dto.Direccion?.Trim();
-        persona.Ciudad = dto.Ciudad?.Trim();
-        persona.Departamento = dto.Departamento?.Trim();
-        persona.Pais = dto.Pais.Trim();
-        persona.Activo = dto.Activo;
-        persona.FechaActualizacionUtc = DateTimeOffset.UtcNow;
+        ValidateName(persona.TipoPersona,
+            dto.Has(nameof(dto.Nombres)) ? dto.Nombres : persona.Nombres,
+            dto.Has(nameof(dto.Apellidos)) ? dto.Apellidos : persona.Apellidos,
+            dto.Has(nameof(dto.RazonSocial)) ? dto.RazonSocial : persona.RazonSocial);
+        PersonaMapper.ApplyPatch(persona, dto);
+        persona.FechaActualizacionUtc = _clock.GetUtcNow();
         try
         {
-            await _repository.SaveChangesAsync();
+            if (await _repository.SaveChangesAsync() == 0)
+                throw new InvalidOperationException("No se confirmaron cambios en la persistencia.");
         }
         catch (DbUpdateConcurrencyException)
         {

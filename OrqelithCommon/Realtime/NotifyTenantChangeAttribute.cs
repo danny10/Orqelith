@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using OrqelithCommon.Dto;
 
 namespace OrqelithCommon.Realtime;
 
@@ -33,25 +34,20 @@ public sealed class NotifyTenantChangeAttribute : Attribute, IAsyncActionFilter
             return;
         if (executed.Result is ObjectResult obj && (obj.StatusCode ?? 200) >= 400)
             return;
-        if (executed.Result is StatusCodeResult status && status.StatusCode >= 400)
-            return;
         if (!Guid.TryParse(context.HttpContext.User.FindFirst("org_id")?.Value, out var orgId) ||
             orgId == Guid.Empty)
             return;
         Guid resourceId;
         if (_routeId is not null)
         {
-            if (!Guid.TryParse(context.RouteData.Values[_routeId]?.ToString(), out resourceId))
+            if (!Guid.TryParse(context.RouteData.Values[_routeId]?.ToString(), out resourceId) || resourceId == Guid.Empty)
                 return;
         }
         else
         {
-            var response = (executed.Result as ObjectResult)?.Value;
-            var data = response?.GetType().GetProperty("Data")?.GetValue(response);
-            var id = data?.GetType().GetProperty("Id")?.GetValue(data);
-            if (id is not Guid guid || guid == Guid.Empty)
+            if ((executed.Result as ObjectResult)?.Value is not IResourceResponseEnvelope response ||
+                !response.TryGetResourceId(out resourceId))
                 return;
-            resourceId = guid;
         }
         try
         {
@@ -62,7 +58,7 @@ public sealed class NotifyTenantChangeAttribute : Attribute, IAsyncActionFilter
         {
             // A failed WebSocket notification must never turn a committed DB operation into HTTP 500.
             context.HttpContext.RequestServices.GetRequiredService<ILogger<NotifyTenantChangeAttribute>>()
-                .LogWarning(ex, "Fallo no fatal al publicar un evento SignalR.");
+                .LogWarning("Fallo no fatal al publicar un evento SignalR. Tipo {ExceptionType}", ex.GetType().Name);
         }
     }
 }

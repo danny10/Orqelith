@@ -1,3 +1,6 @@
+using System.Threading;
+using OrqelithAuth.Modules.Users.Services;
+using OrqelithAuth.Modules.MFA.Services;
 using System;
 using System.Linq;
 using System.Data;
@@ -15,46 +18,65 @@ using OrqelithAuth.Modules.Auth.Entities;
 using OrqelithAuth.Modules.Auth.Repository;
 using OrqelithAuth.Modules.Users.Dto;
 using OrqelithAuth.Modules.Users.Entities;
-using OrqelithAuth.Modules.Users.Repository;
 using OrqelithCommon.Constants;
 using OrqelithCommon.Exceptions;
+
+using CompanyRoles = OrqelithCommon.Constants.Roles;
 
 namespace OrqelithAuth.Modules.Auth.Services;
 
 public sealed class AuthService : IAuthService
 {
+    private static readonly PasswordHasher<Usuario> DummyHasher = new();
+    private static readonly Usuario DummyUser = new();
+    private static readonly string DummyHash = DummyHasher.HashPassword(DummyUser, Guid.NewGuid().ToString("N"));
     private readonly UserManager<Usuario> _users;
-    private readonly IUsuarioRepository _repository;
+    private readonly IUsuarioService _userService;
     private readonly IRefreshTokenRepository _refreshTokens;
     private readonly JwtFunctions _jwt;
-    private readonly AuthDbContext? _db;
+    private readonly IAuthRepository _security;
     private readonly ILogger<AuthService>? _logger;
+    private readonly TimeProvider _clock;
 
-    public AuthService(UserManager<Usuario> users, IUsuarioRepository repository,
-        IRefreshTokenRepository refreshTokens, JwtFunctions jwt, AuthDbContext? db = null, ILogger<AuthService>? logger = null)
+    public AuthService(UserManager<Usuario> users, IUsuarioService userService,
+        IRefreshTokenRepository refreshTokens, JwtFunctions jwt, IAuthRepository security, ILogger<AuthService>? logger = null, TimeProvider? clock = null)
     {
         _users = users;
-        _repository = repository;
+        _userService = userService;
         _refreshTokens = refreshTokens;
         _jwt = jwt;
-        _db = db;
+        _security = security;
         _logger = logger;
+        _clock = clock ?? TimeProvider.System;
     }
 
     public Task<UsuarioDto> RegisterAsync(RegisterDto dto) =>
         Task.FromException<UsuarioDto>(new ForbiddenAppException("El registro requiere una invitación de una organización."));
 
-    public async Task<AuthResponseDto> LoginAsync(LoginDto dto)
+    public async Task<AuthResponseDto> LoginAsync(LoginDto dto, string? trace = null)
+    {
+        var started = _clock.GetTimestamp();
+        try
+        {
+            return await LoginTransactionAsync(dto, trace ?? Guid.NewGuid().ToString("N"));
+        }
+        catch (UnauthorizedAppException exception) when (LoginFailureTiming.IsGenericRejection(exception))
+        {
+            // The transaction and account lock have already been disposed. Do not hold SQL resources during padding.
+            await LoginFailureTiming.PadAsync(_clock, started);
+            throw;
+        }
+    }
+
+    // Do not use RequestAborted here: failed-attempt updates and MFA consumption must commit or roll back together.
+    private async Task<AuthResponseDto> LoginTransactionAsync(LoginDto dto, string trace)
     {
         // SQL application lock serializes failed-count updates for the same normalized account across API instances.
         await using var transaction = await BeginSecurityTransaction();
-        if (_db is not null)
-        {
-            await AccountSecurityLock.AcquireAsync(_db, _users.NormalizeEmail(dto.Email.Trim()) ?? dto.Email.Trim().ToUpperInvariant());
-        }
+        await _security.LockAccountAsync(_users.NormalizeEmail(dto.Email.Trim()) ?? dto.Email.Trim().ToUpperInvariant());
         try
         {
-            var result = await LoginCoreAsync(dto);
+            var result = await LoginCoreAsync(dto, trace);
             if (transaction is not null)
                 await transaction.CommitAsync();
             return result;
@@ -68,29 +90,17 @@ public sealed class AuthService : IAuthService
         }
     }
 
-    private async Task<AuthResponseDto> LoginCoreAsync(LoginDto dto)
+    private async Task<AuthResponseDto> LoginCoreAsync(LoginDto dto, string trace)
     {
-        var user = await _repository.FindByEmailAsync(dto.Email.Trim());
-        if (user is null)
-            throw new UnauthorizedAppException("Credenciales inválidas.");
-        if (_users.SupportsUserLockout && await _users.IsLockedOutAsync(user))
-            throw new UnauthorizedAppException(user.Activo ? "Cuenta temporalmente bloqueada. Intente más tarde." : "Credenciales inválidas.");
+        var user = await _userService.FindByEmailAsync(dto.Email.Trim());
+        if (user is null || (_users.SupportsUserLockout && await _users.IsLockedOutAsync(user)))
+        {
+            _ = DummyHasher.VerifyHashedPassword(DummyUser, DummyHash, dto.Password);
+            throw new UnauthorizedAppException(LoginFailureTiming.GenericMessage);
+        }
 
         if (!await _users.CheckPasswordAsync(user, dto.Password))
-        {
-            if (_users.SupportsUserLockout)
-            {
-                var failed = await _users.AccessFailedAsync(user);
-                if (!failed.Succeeded)
-                    throw new BusinessException("No fue posible actualizar el bloqueo de la cuenta.");
-                if (await _users.IsLockedOutAsync(user))
-                {
-                    _logger?.LogWarning("Auth event {EventCode} {UserId}", "ACCOUNT_LOCKED", user.Id);
-                    throw new UnauthorizedAppException(user.Activo ? "Cuenta temporalmente bloqueada. Intente más tarde." : "Credenciales inválidas.");
-                }
-            }
-            throw new UnauthorizedAppException("Credenciales inválidas.");
-        }
+            await RejectLoginAsync(user);
         DateTimeOffset? mfaVerifiedUtc = null;
         if (user.TwoFactorEnabled)
         {
@@ -98,22 +108,13 @@ public sealed class AuthService : IAuthService
             if (string.IsNullOrWhiteSpace(dto.CodigoMfa))
                 throw new UnauthorizedAppException("Código MFA requerido.", "MFA_REQUIRED");
 
-            if (!await _users.VerifyTwoFactorTokenAsync(user, TokenOptions.DefaultAuthenticatorProvider, dto.CodigoMfa))
-            {
-                if (_users.SupportsUserLockout)
-                {
-                    var failed = await _users.AccessFailedAsync(user);
-                    if (!failed.Succeeded)
-                        throw new BusinessException("No fue posible actualizar el bloqueo de la cuenta.");
-                    if (await _users.IsLockedOutAsync(user))
-                    {
-                        _logger?.LogWarning("Auth event {EventCode} {UserId}", "ACCOUNT_LOCKED", user.Id);
-                        throw new UnauthorizedAppException(user.Activo ? "Cuenta temporalmente bloqueada. Intente más tarde." : "Credenciales inválidas.");
-                    }
-                }
-                throw new UnauthorizedAppException("Credenciales o segundo factor inválidos.");
-            }
-            mfaVerifiedUtc = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+            if (!await MfaCredentialService.ConsumeLoginFactorAsync(_users, user, dto.CodigoMfa, _clock))
+                await RejectLoginAsync(user);
+            // A recovery credential has already been consumed under the account lock.
+            // Expected access rejections commit that consumption, so audit it before checking admission.
+            if (MfaCredentialService.IsRecoveryCode(dto.CodigoMfa))
+                await _security.RecordRecoveryCodeUseAsync(user.Id, trace);
+            mfaVerifiedUtc = DateTimeOffset.FromUnixTimeSeconds(_clock.GetUtcNow().ToUnixTimeSeconds());
         }
         await RequireLoginAccessAsync(user);
         if (_users.SupportsUserLockout && await _users.GetAccessFailedCountAsync(user) > 0)
@@ -125,8 +126,20 @@ public sealed class AuthService : IAuthService
         return await IssueTokensAsync(user, null, mfaVerifiedUtc);
     }
 
-    private async Task<IDbContextTransaction?> BeginSecurityTransaction() => _db is null ? null :
-        await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+    private async Task RejectLoginAsync(Usuario user)
+    {
+        if (_users.SupportsUserLockout)
+        {
+            var failed = await _users.AccessFailedAsync(user);
+            if (!failed.Succeeded)
+                throw new BusinessException("No fue posible actualizar el bloqueo de la cuenta.");
+            if (await _users.IsLockedOutAsync(user))
+                _logger?.LogWarning("Auth event {EventCode}", "ACCOUNT_LOCKED");
+        }
+        throw new UnauthorizedAppException(LoginFailureTiming.GenericMessage);
+    }
+
+    private Task<IDbContextTransaction> BeginSecurityTransaction() => _security.BeginAsync();
 
     private async Task RequireLoginAccessAsync(Usuario user)
     {
@@ -137,13 +150,9 @@ public sealed class AuthService : IAuthService
         }
         if (!user.Activo && !user.SuspendidoPorOrganizacion)
             throw new UnauthorizedAppException("Tu cuenta está desactivada. Comunícate con el administrador.", "ACCOUNT_DISABLED");
-        if (_db is not null && !await _users.IsInRoleAsync(user, global::OrqelithCommon.Constants.Roles.AdministradorGlobal))
+        if (!await _users.IsInRoleAsync(user, CompanyRoles.AdministradorGlobal))
         {
-            var memberships = await _db.Membresias.AsNoTracking().Where(m => m.UsuarioId == user.Id).Select(m => new
-            {
-                m.Activa,
-                OrganizacionActiva = m.Organizacion.Activa
-            }).ToListAsync();
+            var memberships = await _security.MembershipStatesAsync(user.Id);
             if (!memberships.Any(m => m.Activa && m.OrganizacionActiva))
             {
                 if (memberships.Any(m => m.Activa && !m.OrganizacionActiva))
@@ -156,121 +165,76 @@ public sealed class AuthService : IAuthService
         await RequireMembershipAsync(user);
     }
 
-    private async Task RequireMembershipAsync(Usuario user)
+    private async Task RequireMembershipAsync(Usuario user, CancellationToken ct = default)
     {
-        if (_db is null)
-            return;
-        if (!await _db.Users.AnyAsync(u => u.Id == user.Id && u.Activo))
+        ct.ThrowIfCancellationRequested();
+        if (!await _security.UserActiveAsync(user.Id, ct))
             throw new UnauthorizedAppException("Cuenta no disponible.");
         if (user.CuentaPersonal)
         {
             // Fail closed on inconsistent imported data. Personal accounts cannot inherit any business or global role.
             if (user.SuspendidoPorOrganizacion || !user.AccesoHabilitado ||
-                await _db.Membresias.AnyAsync(m => m.UsuarioId == user.Id) ||
-                await _db.UserRoles.AnyAsync(r => r.UserId == user.Id))
+                await _security.HasMembershipAsync(user.Id, ct) ||
+                await _security.HasRoleAsync(user.Id, ct))
                 throw new UnauthorizedAppException("Cuenta personal no disponible.");
             return;
         }
-        if (await _users.IsInRoleAsync(user, global::OrqelithCommon.Constants.Roles.AdministradorGlobal))
+        if (await _users.IsInRoleAsync(user, CompanyRoles.AdministradorGlobal))
             return;
-        if (!await _db.Membresias.AnyAsync(m => m.UsuarioId == user.Id && m.Activa && m.Organizacion.Activa))
+        if (!await _security.HasActiveMembershipAsync(user.Id, ct))
             throw new UnauthorizedAppException("No tienes una organización activa asignada.");
     }
 
     private async Task<AuthResponseDto> ResponseAsync(Usuario user, string access, DateTimeOffset expires, string refresh,
         string[] roles, Guid? org, Guid? context)
     {
-        var name = _db is not null && org.HasValue ? await _db.Organizaciones.Where(o => o.Id == org.Value)
-            .Select(o => o.Nombre).SingleOrDefaultAsync() : null;
+        var name = org.HasValue ? await _security.OrganizationNameAsync(org.Value) : null;
         return new AuthResponseDto(user.Id, user.Email ?? string.Empty, access, expires, refresh, roles, org, name, context, user.CambioContrasenaPendiente, user.CuentaPersonal);
     }
 
-    private static readonly TimeSpan IdleLimit = TimeSpan.FromMinutes(30);
-    private static readonly TimeSpan SessionLimit = TimeSpan.FromHours(8);
-
     private static bool IsCurrentSession(RefreshToken session, DateTimeOffset now) =>
         session.SesionId.HasValue && session.RevocadoUtc is null &&
-        session.InicioSesionUtc.HasValue && session.UltimaActividadUtc.HasValue &&
-        session.InicioSesionUtc.Value <= now && session.InicioSesionUtc.Value > now - SessionLimit &&
-        session.UltimaActividadUtc.Value <= now && session.UltimaActividadUtc.Value > now - IdleLimit &&
-        session.ExpiraUtc > now;
+        SessionPolicy.IsWithinLifetime(session.InicioSesionUtc, session.UltimaActividadUtc, session.ExpiraUtc, now);
 
     private static readonly TimeSpan RefreshDeliveryWindow = TimeSpan.FromSeconds(15);
 
+    // Rotation and bounded delivery recovery are one security transaction, independent of browser disconnects.
     public async Task<AuthResponseDto> RefreshAsync(RefreshTokenDto dto)
     {
         if (string.IsNullOrWhiteSpace(dto.RefreshToken))
             throw new UnauthorizedAppException("Refresh token inválido o vencido.");
         var originalHash = JwtFunctions.Hash(dto.RefreshToken);
         await using var transaction = await BeginSecurityTransaction();
-        if (_db is not null)
-        {
-            // A page unload releases Web Locks before SQL necessarily finishes. Serialize
-            // requests for the same credential across API instances before reading its state.
-            var resource = "Orqelith.Refresh." + originalHash;
-            await _db.Database.ExecuteSqlInterpolatedAsync($@"
-                DECLARE @result int;
-                EXEC @result = sys.sp_getapplock @Resource={resource}, @LockMode='Exclusive', @LockOwner='Transaction', @LockTimeout=10000;
-                IF @result < 0 THROW 51002, 'Refresh security lock unavailable.', 1;");
-        }
+        // A page unload releases Web Locks before SQL necessarily finishes. Serialize
+        // requests for the same credential across API instances before reading its state.
+        await _security.LockRefreshAsync(originalHash);
         var existing = await _refreshTokens.FindByHashAsync(originalHash);
-        var now = DateTimeOffset.UtcNow;
+        var now = _clock.GetUtcNow();
         var attempt = dto.BrowserAttempt;
         var refresh = attempt is null ? JwtFunctions.NewRefreshToken() : _jwt.DeriveBrowserRefresh(originalHash, attempt);
-        var recovered = false;
+        var recovered = existing?.RevocadoUtc is not null;
         if (existing?.RevocadoUtc is DateTimeOffset revoked)
-        {
-            // Never reactivate an old token. Only recover the exact already-issued successor
-            // with the original browser proof, exact attempt id, and a bounded delivery window.
-            RefreshToken? successor = null;
-            if (attempt is not null && revoked <= now && now - revoked <= RefreshDeliveryWindow)
-                successor = await _refreshTokens.FindByHashAsync(JwtFunctions.Hash(refresh));
-            if (successor is null || !IsCurrentSession(successor, now) ||
-                successor.UsuarioId != existing.UsuarioId || successor.SesionId != existing.SesionId ||
-                successor.ContextoId != existing.ContextoId || successor.OrganizacionId != existing.OrganizacionId ||
-                successor.InicioSesionUtc != existing.InicioSesionUtc || successor.MfaVerificadaUtc != existing.MfaVerificadaUtc)
-            {
-                _logger?.LogWarning("Auth event {EventCode} {UserId} {SessionId}", "REFRESH_REUSE_REJECTED", existing.UsuarioId, existing.SesionId);
-                throw new UnauthorizedAppException("Refresh token inválido o vencido.");
-            }
-            existing = successor;
-            recovered = true;
-        }
+            (existing, refresh) = await RecoverRefreshAsync(existing, revoked, now, attempt, refresh);
         if (existing is null || !IsCurrentSession(existing, now) || !existing.Usuario.Activo ||
             (_users.SupportsUserLockout && await _users.IsLockedOutAsync(existing.Usuario)) ||
             existing.Usuario.TwoFactorEnabled != existing.MfaVerificadaUtc.HasValue)
             throw new UnauthorizedAppException("Refresh token inválido o vencido.");
 
         await RequireMembershipAsync(existing.Usuario);
-        if (_db != null && existing.ContextoId is null)
+        if (existing.ContextoId is null)
             throw new UnauthorizedAppException("Inicia sesión nuevamente por actualización de seguridad.");
         var accessContext = await GetContextAsync(existing.Usuario, existing.OrganizacionId);
         if (accessContext.Organization != existing.OrganizacionId || (existing.OrganizacionId.HasValue && accessContext.Roles.Length == 0))
             throw new UnauthorizedAppException("La membresía fue revocada o la sesión perdió autorización.");
         if (!recovered)
-        {
-            var replacement = new RefreshToken
-            {
-                UsuarioId = existing.UsuarioId,
-                SesionId = existing.SesionId,
-                OrganizacionId = existing.OrganizacionId,
-                ContextoId = existing.ContextoId,
-                MfaVerificadaUtc = existing.MfaVerificadaUtc,
-                InicioSesionUtc = existing.InicioSesionUtc,
-                UltimaActividadUtc = existing.UltimaActividadUtc, // refresh NO cuenta como actividad.
-                TokenHash = JwtFunctions.Hash(refresh),
-                ExpiraUtc = existing.InicioSesionUtc!.Value.Add(SessionLimit)
-            };
-            if (!await _refreshTokens.TryRotateAsync(existing.Id, replacement))
-                throw new UnauthorizedAppException("Refresh token inválido o vencido.");
-        }
+            await RotateRefreshAsync(existing, refresh);
         // Recheck the wall-clock bounds before issuing a JWT, including on recovery.
-        if (existing.InicioSesionUtc!.Value.Add(SessionLimit) <= DateTimeOffset.UtcNow ||
-            existing.UltimaActividadUtc!.Value.Add(IdleLimit) <= DateTimeOffset.UtcNow)
+        if (existing.InicioSesionUtc!.Value.Add(SessionPolicy.AbsoluteLimit) <= _clock.GetUtcNow() ||
+            existing.UltimaActividadUtc!.Value.Add(SessionPolicy.IdleLimit) <= _clock.GetUtcNow())
             throw new UnauthorizedAppException("Refresh token inválido o vencido.");
         var access = _jwt.CreateAccessToken(existing.Usuario, accessContext.Roles, existing.SesionId!.Value,
             accessContext.Organization, accessContext.Permissions,
-            existing.MfaVerificadaUtc, existing.InicioSesionUtc.Value.Add(SessionLimit), existing.ContextoId);
+            existing.MfaVerificadaUtc, existing.InicioSesionUtc.Value.Add(SessionPolicy.AbsoluteLimit), existing.ContextoId);
         var result = await ResponseAsync(existing.Usuario, access.Token, access.ExpiresAtUtc, refresh, accessContext.Roles, accessContext.Organization, existing.ContextoId);
         if (transaction != null)
             await transaction.CommitAsync();
@@ -279,13 +243,58 @@ public sealed class AuthService : IAuthService
         return result;
     }
 
+    private async Task RotateRefreshAsync(RefreshToken existing, string refresh)
+    {
+        var replacement = new RefreshToken
+        {
+            UsuarioId = existing.UsuarioId,
+            SesionId = existing.SesionId,
+            OrganizacionId = existing.OrganizacionId,
+            ContextoId = existing.ContextoId,
+            MfaVerificadaUtc = existing.MfaVerificadaUtc,
+            InicioSesionUtc = existing.InicioSesionUtc,
+            UltimaActividadUtc = existing.UltimaActividadUtc, // refresh NO cuenta como actividad.
+            TokenHash = JwtFunctions.Hash(refresh),
+            ExpiraUtc = existing.InicioSesionUtc!.Value.Add(SessionPolicy.AbsoluteLimit)
+        };
+        if (!await _refreshTokens.TryRotateAsync(existing.Id, replacement))
+            throw new UnauthorizedAppException("Refresh token inválido o vencido.");
+    }
+
+    private async Task<(RefreshToken Successor, string Refresh)> RecoverRefreshAsync(RefreshToken existing, DateTimeOffset revoked,
+        DateTimeOffset now, BrowserRefreshAttempt? attempt, string refresh)
+    {
+        // Never reactivate an old token. Only recover the exact already-issued successor
+        // with the original browser proof, exact attempt id, and a bounded delivery window.
+        RefreshToken? successor = null;
+        if (attempt is not null && revoked <= now && now - revoked <= RefreshDeliveryWindow)
+        {
+            successor = await _refreshTokens.FindByHashAsync(JwtFunctions.Hash(refresh));
+            if (successor is null && _jwt.DeriveLegacyBrowserRefresh(existing.TokenHash, attempt) is { } legacy)
+            {
+                successor = await _refreshTokens.FindByHashAsync(JwtFunctions.Hash(legacy));
+                if (successor is not null)
+                    refresh = legacy;
+            }
+        }
+        if (successor is null || !IsCurrentSession(successor, now) ||
+            successor.UsuarioId != existing.UsuarioId || successor.SesionId != existing.SesionId ||
+            successor.ContextoId != existing.ContextoId || successor.OrganizacionId != existing.OrganizacionId ||
+            successor.InicioSesionUtc != existing.InicioSesionUtc || successor.MfaVerificadaUtc != existing.MfaVerificadaUtc)
+        {
+            _logger?.LogWarning("Auth event {EventCode}", "REFRESH_REUSE_REJECTED");
+            throw new UnauthorizedAppException("Refresh token inválido o vencido.");
+        }
+        return (successor, refresh);
+    }
+
     // Crea una unica sesión lógica al completar el login.
     private async Task<AuthResponseDto> IssueTokensAsync(Usuario user, Guid? orgId = null,
         DateTimeOffset? mfaUtc = null)
     {
         var ctx = await GetContextAsync(user, orgId);
-        var now = DateTimeOffset.UtcNow;
-        var sessionEnd = now.Add(SessionLimit);
+        var now = _clock.GetUtcNow();
+        var sessionEnd = now.Add(SessionPolicy.AbsoluteLimit);
         var sesionId = Guid.NewGuid();
         var contextId = Guid.NewGuid();
         var access = _jwt.CreateAccessToken(user, ctx.Roles, sesionId,
@@ -309,11 +318,12 @@ public sealed class AuthService : IAuthService
     }
 
     private async Task<(string[] Roles, Guid? Organization, string[] Permissions)> GetContextAsync(
-        Usuario user, Guid? selectedOrgId)
+        Usuario user, Guid? selectedOrgId, CancellationToken ct = default)
     {
+        ct.ThrowIfCancellationRequested();
         if (user.CuentaPersonal)
         {
-            await RequireMembershipAsync(user);
+            await RequireMembershipAsync(user, ct);
             if (selectedOrgId.HasValue)
                 throw new UnauthorizedAppException("Una cuenta personal no tiene contexto empresarial.");
             return (Array.Empty<string>(), null, Array.Empty<string>());
@@ -321,28 +331,24 @@ public sealed class AuthService : IAuthService
         if (user.CambioContrasenaPendiente)
             return (Array.Empty<string>(), null, Array.Empty<string>());
         var identityRoles = await _users.GetRolesAsync(user);
-        var global = identityRoles.Contains(global::OrqelithCommon.Constants.Roles.AdministradorGlobal, StringComparer.Ordinal);
-        if (_db is null) // Solo compatibilidad con tests unitarios que no utilizan DB.
-            return (identityRoles.ToArray(), selectedOrgId, Array.Empty<string>());
+        var global = identityRoles.Contains(CompanyRoles.AdministradorGlobal, StringComparer.Ordinal);
         if (global)
         {
-            if (selectedOrgId is Guid org && !await _db.Organizaciones.AnyAsync(o => o.Id == org && o.Activa))
+            if (selectedOrgId is Guid org && !await _security.OrganizationActiveAsync(org, ct))
                 throw new UnauthorizedAppException("Organización no disponible.");
-            return (new[] { global::OrqelithCommon.Constants.Roles.AdministradorGlobal }, selectedOrgId, Permissions.GlobalPermissions);
+            return (new[] { CompanyRoles.AdministradorGlobal }, selectedOrgId, Permissions.GlobalPermissions);
         }
         if (!user.AccesoHabilitado)
             return (Array.Empty<string>(), null, Array.Empty<string>());
-        var memberships = await _db.Membresias.AsNoTracking().Include(m => m.Organizacion)
-            .Where(m => m.UsuarioId == user.Id && m.Activa && m.Organizacion.Activa)
-            .ToListAsync();
+        var memberships = await _security.ActiveMembershipsAsync(user.Id, ct);
         var membership = selectedOrgId.HasValue
             ? memberships.SingleOrDefault(x => x.OrganizacionId == selectedOrgId)
             : memberships.Count == 1 ? memberships[0] : null;
-        if (membership is null || membership.Rol is not (global::OrqelithCommon.Constants.Roles.AdministradorEmpresa or global::OrqelithCommon.Constants.Roles.Operador or global::OrqelithCommon.Constants.Roles.Consulta))
+        if (membership is null || membership.Rol is not (CompanyRoles.AdministradorEmpresa or CompanyRoles.Operador or CompanyRoles.Consulta))
             return (Array.Empty<string>(), null, Array.Empty<string>());
-        var perms = membership.Rol == global::OrqelithCommon.Constants.Roles.AdministradorEmpresa
+        var perms = membership.Rol == CompanyRoles.AdministradorEmpresa
             ? Permissions.BusinessPermissions
-            : membership.Rol == global::OrqelithCommon.Constants.Roles.Operador
+            : membership.Rol == CompanyRoles.Operador
                 ? membership.Permisos.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                     .Intersect(Permissions.OperatorAllowlist, StringComparer.Ordinal).ToArray()
                 : Permissions.ConsultaAllowlist;
@@ -353,7 +359,7 @@ public sealed class AuthService : IAuthService
     // MFA ya se verifico en el login y NO se vuelve a solicitar por su antiguedad.
     public async Task<AuthResponseDto> ChangeContextAsync(Guid userId, Guid sessionId, Guid? orgId, Guid? expectedContext = null, string? refreshProof = null)
     {
-        if (_db is null || orgId == Guid.Empty || sessionId == Guid.Empty)
+        if (orgId == Guid.Empty || sessionId == Guid.Empty)
             throw new UnauthorizedAppException("Contexto no disponible.");
         await using var transaction = await BeginSecurityTransaction();
         var session = await _refreshTokens.FindActiveSessionAsync(userId, sessionId)
@@ -365,17 +371,17 @@ public sealed class AuthService : IAuthService
             throw new UnauthorizedAppException("La credencial de renovación no corresponde a esta sesión.");
         var user = session.Usuario;
         await RequireMembershipAsync(user);
-        if (!orgId.HasValue && !await _users.IsInRoleAsync(user, global::OrqelithCommon.Constants.Roles.AdministradorGlobal))
+        if (!orgId.HasValue && !await _users.IsInRoleAsync(user, CompanyRoles.AdministradorGlobal))
             throw new UnauthorizedAppException("Solo el Administrador Global puede salir al contexto global.");
         var contextId = Guid.NewGuid();
         if (user.TwoFactorEnabled != session.MfaVerificadaUtc.HasValue)
             throw new UnauthorizedAppException("Es necesario iniciar sesión nuevamente.");
-        if (orgId.HasValue && await _users.IsInRoleAsync(user, global::OrqelithCommon.Constants.Roles.AdministradorGlobal) && !session.MfaVerificadaUtc.HasValue)
+        if (orgId.HasValue && await _users.IsInRoleAsync(user, CompanyRoles.AdministradorGlobal) && !session.MfaVerificadaUtc.HasValue)
             throw new ForbiddenAppException("Activa MFA para ingresar a una organización.");
         var ctx = await GetContextAsync(user, orgId);
         if (ctx.Organization != orgId || ctx.Roles.Length == 0)
             throw new UnauthorizedAppException("No estás autorizado para esta organización.");
-        var now = DateTimeOffset.UtcNow;
+        var now = _clock.GetUtcNow();
         if (!IsCurrentSession(session, now))
             throw new UnauthorizedAppException("Sesión vencida.");
         var refresh = JwtFunctions.NewRefreshToken();
@@ -389,13 +395,13 @@ public sealed class AuthService : IAuthService
             UltimaActividadUtc = now, // Cambio manual de empresa cuenta como accion real.
             MfaVerificadaUtc = session.MfaVerificadaUtc,
             TokenHash = JwtFunctions.Hash(refresh),
-            ExpiraUtc = session.InicioSesionUtc!.Value.Add(SessionLimit)
+            ExpiraUtc = session.InicioSesionUtc!.Value.Add(SessionPolicy.AbsoluteLimit)
         };
         if (!await _refreshTokens.TryRotateAsync(session.Id, replacement))
             throw new UnauthorizedAppException("La sesión cambió; vuelve a intentar.");
         var access = _jwt.CreateAccessToken(user, ctx.Roles, sessionId,
             ctx.Organization, ctx.Permissions, session.MfaVerificadaUtc,
-            session.InicioSesionUtc.Value.Add(SessionLimit), contextId);
+            session.InicioSesionUtc.Value.Add(SessionPolicy.AbsoluteLimit), contextId);
         var result = await ResponseAsync(user, access.Token, access.ExpiresAtUtc, refresh, ctx.Roles, ctx.Organization, contextId);
         if (transaction != null)
             await transaction.CommitAsync();
@@ -409,40 +415,36 @@ public sealed class AuthService : IAuthService
     // que una modificación de rol conserve privilegios por un JWT anterior.
     public async Task<bool> ValidateClaimsAsync(Guid userId, Guid sessionId,
         Guid? orgId, IEnumerable<string> roles, IEnumerable<string> permissions,
-        bool hasMfa, DateTimeOffset? mfaTs, Guid? contextId = null)
+        bool hasMfa, DateTimeOffset? mfaTs, Guid? contextId = null, CancellationToken ct = default)
     {
-        if (!await _refreshTokens.IsSessionActiveAsync(userId, sessionId))
-            return false;
-        if (_db is null)
+        ct.ThrowIfCancellationRequested();
+        if (!await _refreshTokens.IsSessionActiveAsync(userId, sessionId, ct))
             return false;
         var user = await _users.FindByIdAsync(userId.ToString());
+        ct.ThrowIfCancellationRequested();
         if (user is null || !user.Activo || contextId is null)
             return false;
         try
         {
-            await RequireMembershipAsync(user);
+            await RequireMembershipAsync(user, ct);
         }
         catch (UnauthorizedAppException)
         {
             return false;
         }
-        var stored = await _db.RefreshTokens.AsNoTracking().AnyAsync(r =>
-            r.UsuarioId == userId && r.SesionId == sessionId && r.RevocadoUtc == null &&
-            r.ExpiraUtc > DateTimeOffset.UtcNow && r.OrganizacionId == orgId &&
-            r.InicioSesionUtc.HasValue && r.InicioSesionUtc > DateTimeOffset.UtcNow.AddHours(-8) &&
-            r.UltimaActividadUtc.HasValue && r.UltimaActividadUtc > DateTimeOffset.UtcNow.AddMinutes(-30) &&
-            r.MfaVerificadaUtc == mfaTs && r.ContextoId == contextId);
+        var stored = await _security.StoredClaimsAsync(userId, sessionId, orgId, mfaTs, contextId, ct);
         if (!stored)
             return false;
         (string[] Roles, Guid? Organization, string[] Permissions) expected;
         try
         {
-            expected = await GetContextAsync(user, orgId);
+            expected = await GetContextAsync(user, orgId, ct);
         }
         catch (UnauthorizedAppException)
         {
             return false;
         }
+        ct.ThrowIfCancellationRequested();
         if (expected.Organization != orgId ||
             !expected.Roles.ToHashSet(StringComparer.Ordinal).SetEquals(roles) ||
             !expected.Permissions.ToHashSet(StringComparer.Ordinal).SetEquals(permissions))
@@ -452,14 +454,12 @@ public sealed class AuthService : IAuthService
         return true;
     }
 
-    public Task<bool> IsSessionActiveAsync(Guid usuarioId, Guid sesionId) =>
-        _refreshTokens.IsSessionActiveAsync(usuarioId, sesionId);
+    public Task<bool> IsSessionActiveAsync(Guid usuarioId, Guid sesionId, CancellationToken ct = default) =>
+        _refreshTokens.IsSessionActiveAsync(usuarioId, sesionId, ct);
 
-    public Task<IReadOnlyList<SesionDto>> ListSessionsAsync(Guid usuarioId) =>
-        _refreshTokens.ListSessionsAsync(usuarioId);
-
+    public Task<IReadOnlyList<SesionDto>> GetSessionsAsync(Guid usuarioId, SesionesListRequestDto request, System.Threading.CancellationToken ct) => _refreshTokens.GetSessionsAsync(usuarioId, request, ct);
     public Task<OrqelithCommon.Dto.PagedResponseDto<SesionDto>> PageSessionsAsync(Guid usuarioId,
-        SesionesListRequestDto request) => _refreshTokens.PageSessionsAsync(usuarioId, request);
+        SesionesListRequestDto request, System.Threading.CancellationToken ct = default) => _refreshTokens.PageSessionsAsync(usuarioId, request, ct);
 
     public async Task LogoutSessionAsync(Guid usuarioId, Guid sesionId)
     {

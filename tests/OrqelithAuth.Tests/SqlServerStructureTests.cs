@@ -1,3 +1,6 @@
+using Orqelith.Tests.Shared;
+using OrqelithAuth.Modules.Estructura.Dto;
+using OrqelithAuth.Modules.Estructura.Repository;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using OrqelithAuth.Core;
@@ -13,11 +16,7 @@ public sealed class SqlServerStructureTests
     [AuthSqlServerFact, Trait("Category", "SqlServer")]
     public async Task Structure_Isolated_Concurrent_Audited_AndUnique()
     {
-        var cs = new SqlConnectionStringBuilder(Environment.GetEnvironmentVariable("ORQELITH_TEST_SQL_CONNECTION") ?? throw new InvalidOperationException("Falta conexión de prueba"));
-        var host = cs.DataSource.Trim().ToLowerInvariant();
-        if (!(host is "localhost" or "." or "(local)" or "127.0.0.1" || host.StartsWith("localhost\\") || host.StartsWith(".\\")))
-            throw new InvalidOperationException("Solo SQL Server local");
-        cs.InitialCatalog = "OrqelithAuthTests_" + Guid.NewGuid().ToString("N");
+        var cs = SqlTestDatabase.Create(Environment.GetEnvironmentVariable("ORQELITH_TEST_SQL_CONNECTION") ?? throw new InvalidOperationException("Falta conexión de prueba"), "OrqelithAuthTests_", SqlTestHost.LocalInstance);
         var opts = new DbContextOptionsBuilder<AuthDbContext>().UseSqlServer(cs.ConnectionString).Options;
         await using var db = new AuthDbContext(opts);
         try
@@ -28,7 +27,7 @@ public sealed class SqlServerStructureTests
             var b = new Organizacion { Nombre = "B" };
             db.Organizaciones.AddRange(a, b);
             await db.SaveChangesAsync();
-            var service = new EstructuraService(db);
+            var service = new EstructuraService(new EstructuraRepository(db));
             var actor = Guid.NewGuid();
             var ctx = Guid.NewGuid();
             var unit = await service.Crear(a.Id, actor, new(a.Id, ctx, "sucursal", "principal", "Principal", "Alta inicial"), "t1", default);
@@ -36,14 +35,14 @@ public sealed class SqlServerStructureTests
             Assert.Single((await service.Listar(a.Id, ctx, "sucursal", 1, default)).Unidades);
             Assert.Empty((await service.Listar(b.Id, ctx, "sucursal", 1, default)).Unidades);
             Assert.Empty((await service.Listar(a.Id, ctx, "departamento", 1, default)).Unidades);
-            await Assert.ThrowsAsync<NotFoundException>(() => service.Actualizar(b.Id, actor, unit.Id, new(b.Id, ctx, unit.Version, "Ajena", false, "Intento ajeno"), "t2", default));
-            var updated = await service.Actualizar(a.Id, actor, unit.Id, new(a.Id, ctx, unit.Version, "Principal", false, "Cierre de unidad"), "t3", default);
+            await Assert.ThrowsAsync<NotFoundException>(() => service.Actualizar(b.Id, actor, unit.Id, new ActualizarUnidadDto { OrganizacionId = b.Id, ContextoId = ctx, Version = unit.Version, Nombre = "Ajena", Activa = false, Motivo = "Intento ajeno" }, "t2", default));
+            var updated = await service.Actualizar(a.Id, actor, unit.Id, new ActualizarUnidadDto { OrganizacionId = a.Id, ContextoId = ctx, Version = unit.Version, Nombre = "Principal", Activa = false, Motivo = "Cierre de unidad" }, "t3", default);
             Assert.False(updated.Activa);
             Assert.NotEqual(unit.Version, updated.Version);
-            await Assert.ThrowsAsync<ConflictException>(() => service.Actualizar(a.Id, actor, unit.Id, new(a.Id, ctx, unit.Version, "Anterior", true, "Versión anterior"), "t4", default));
+            await Assert.ThrowsAsync<ConflictException>(() => service.Actualizar(a.Id, actor, unit.Id, new ActualizarUnidadDto { OrganizacionId = a.Id, ContextoId = ctx, Version = unit.Version, Nombre = "Anterior", Activa = true, Motivo = "Versión anterior" }, "t4", default));
             await using (var other = new AuthDbContext(opts))
             {
-                var duplicate = new EstructuraService(other);
+                var duplicate = new EstructuraService(new EstructuraRepository(other));
                 await Assert.ThrowsAsync<ConflictException>(() => duplicate.Crear(a.Id, actor, new(a.Id, ctx, "sucursal", "PRINCIPAL", "Duplicada", "Alta duplicada"), "t5", default));
             }
             Assert.Equal(2, await db.EventosAuditoria.CountAsync(x => x.OrganizacionId == a.Id && x.Accion.StartsWith("estructura.unidad.")));

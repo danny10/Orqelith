@@ -1,3 +1,4 @@
+using Orqelith.Tests.Shared;
 using System;
 using System.Threading.Tasks;
 using Microsoft.Data.SqlClient;
@@ -18,17 +19,7 @@ public class SqlServerSessionRevocationTests
     {
         var raw = Environment.GetEnvironmentVariable("ORQELITH_TEST_SQL_CONNECTION")
             ?? throw new InvalidOperationException("Falta ORQELITH_TEST_SQL_CONNECTION.");
-        var csb = new SqlConnectionStringBuilder(raw);
-        var host = csb.DataSource.Trim();
-        var local = host.Equals("localhost", StringComparison.OrdinalIgnoreCase) ||
-                    host.Equals(".", StringComparison.OrdinalIgnoreCase) ||
-                    host.Equals("(local)", StringComparison.OrdinalIgnoreCase) ||
-                    host.Equals("127.0.0.1", StringComparison.OrdinalIgnoreCase) ||
-                    host.StartsWith(".\\", StringComparison.OrdinalIgnoreCase) ||
-                    host.StartsWith("localhost\\", StringComparison.OrdinalIgnoreCase);
-        if (!local)
-            throw new InvalidOperationException("Solo SQL local aislado.");
-        csb.InitialCatalog = "OrqelithAuthTests_" + Guid.NewGuid().ToString("N");
+        var csb = SqlTestDatabase.Create(raw, "OrqelithAuthTests_", SqlTestHost.LocalInstance);
         csb.ApplicationName = "Orqelith_Auth_Revocacion_xUnit";
         var options = new DbContextOptionsBuilder<AuthDbContext>().UseSqlServer(csb.ConnectionString).Options;
         var ownerId = Guid.NewGuid();

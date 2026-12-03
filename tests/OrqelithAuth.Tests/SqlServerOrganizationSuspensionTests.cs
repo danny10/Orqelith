@@ -1,3 +1,4 @@
+using Orqelith.Tests.Shared;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.SqlClient;
@@ -22,11 +23,7 @@ public sealed class SqlServerOrganizationSuspensionTests
     [AuthSqlServerFact, Trait("Category", "SqlServer")]
     public async Task Suspension_RevokesAffectedSessionsAndPreservesOtherTenantAndIndividualState()
     {
-        var cs = new SqlConnectionStringBuilder(Environment.GetEnvironmentVariable("ORQELITH_TEST_SQL_CONNECTION") ?? throw new InvalidOperationException("Falta SQL de prueba."));
-        var host = cs.DataSource.Trim().ToLowerInvariant();
-        if (!(host is "localhost" or "." or "(local)" or "127.0.0.1" || host.StartsWith("localhost\\") || host.StartsWith(".\\")))
-            throw new InvalidOperationException("Solo SQL local.");
-        cs.InitialCatalog = "OrqelithAuthTests_" + Guid.NewGuid().ToString("N");
+        var cs = SqlTestDatabase.Create(Environment.GetEnvironmentVariable("ORQELITH_TEST_SQL_CONNECTION") ?? throw new InvalidOperationException("Falta SQL de prueba."), "OrqelithAuthTests_", SqlTestHost.LocalInstance);
         var options = new DbContextOptionsBuilder<AuthDbContext>().UseSqlServer(cs.ConnectionString).Options;
         await using var db = new AuthDbContext(options);
         try
@@ -117,7 +114,8 @@ new("amr","mfa")
             }
             var store = Mock.Of<IUserStore<Usuario>>();
             using var manager = new UserManager<Usuario>(store, null!, null!, null!, null!, null!, null!, null!, null!);
-            var service = new OrganizacionesService(db, manager, Mock.Of<ISecurityEmailDelivery>(), NullLogger<OrganizacionesService>.Instance);
+            var modules = new Phase1TestServices(db, manager);
+            var service = modules.Organizations;
             var actor = Actor(global, Roles.AdministradorGlobal);
             var view = await service.Detail(a.Id, Actor(op, Roles.Operador, a.Id), default);
             Assert.False(view.PuedeEditar);
@@ -126,7 +124,7 @@ new("amr","mfa")
             var opActor = Actor(op, Roles.Operador, a.Id);
             var adminActor = Actor(admin, Roles.AdministradorEmpresa, a.Id);
             var version = Convert.ToBase64String(a.RowVersion);
-            var attempted = new ActualizarOrganizacionDto(new DatosOrganizacionDto { Nombre = "Intruso" }, version);
+            var attempted = new ActualizarOrganizacionDto(new DatosOrganizacionPatchDto { Nombre = "Intruso" }, version);
             await Assert.ThrowsAsync<ForbiddenAppException>(() => service.Update(a.Id, attempted, opActor, "test", default));
             await Assert.ThrowsAsync<NotFoundException>(() => service.Update(b.Id, attempted, adminActor, "test", default));
             await Assert.ThrowsAsync<NotFoundException>(() => service.Detail(b.Id, adminActor, default));
@@ -189,7 +187,7 @@ new OrganizacionSeleccionDto(b.Id,Convert.ToBase64String(new byte[8]))
             Assert.NotNull((await db.RefreshTokens.FindAsync(tb.Id))!.RevocadoUtc);
             Assert.Equal(2, await db.EventosAuditoria.CountAsync(e => e.TransactionId == "multi-disable" && e.Entidad == "Organizacion" && e.ActorId == global.Id));
             Assert.Equal(4, await db.EventosAuditoria.CountAsync(e => e.TransactionId == "multi-disable" && e.Entidad == "Usuario"));
-            var rows = await service.UserList(new()
+            var rows = await modules.Users.UserList(new()
             {
                 Activa = false
             }, actor, default);

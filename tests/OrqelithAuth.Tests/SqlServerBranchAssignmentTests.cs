@@ -1,3 +1,5 @@
+using Orqelith.Tests.Shared;
+using OrqelithAuth.Modules.Asignaciones.Repository;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using OrqelithAuth.Core;
@@ -17,11 +19,7 @@ public sealed class SqlServerBranchAssignmentTests
     [AuthSqlServerFact, Trait("Category", "SqlServer")]
     public async Task Assignment_IsVersioned_AndChecksLiveTenantBranchMembershipAndRole()
     {
-        var cs = new SqlConnectionStringBuilder(Environment.GetEnvironmentVariable("ORQELITH_TEST_SQL_CONNECTION") ?? throw new InvalidOperationException("Falta conexión de prueba"));
-        var host = cs.DataSource.Trim().ToLowerInvariant();
-        if (!(host is "localhost" or "." or "(local)" or "127.0.0.1" || host.StartsWith("localhost\\") || host.StartsWith(".\\")))
-            throw new InvalidOperationException("Solo SQL Server local");
-        cs.InitialCatalog = "OrqelithAuthTests_" + Guid.NewGuid().ToString("N");
+        var cs = SqlTestDatabase.Create(Environment.GetEnvironmentVariable("ORQELITH_TEST_SQL_CONNECTION") ?? throw new InvalidOperationException("Falta conexión de prueba"), "OrqelithAuthTests_", SqlTestHost.LocalInstance);
         var opts = new DbContextOptionsBuilder<AuthDbContext>().UseSqlServer(cs.ConnectionString).Options;
         await using var db = new AuthDbContext(opts);
         try
@@ -85,7 +83,7 @@ public sealed class SqlServerBranchAssignmentTests
             };
             db.UnidadesOrganizacionales.AddRange(branch, other, dept);
             await db.SaveChangesAsync();
-            var service = new AsignacionSucursalService(db);
+            var service = new AsignacionSucursalService(new AsignacionSucursalRepository(db));
             var ctx = Guid.NewGuid();
             CambiarAsignacionSucursalDto Change(bool active, Guid? version = null) => new(a.Id, ctx, version, active, "Prueba asignación");
             Task<bool> Check() => service.TieneAsignacionVigente(a.Id, u.Id, branch.Id, default);
@@ -110,6 +108,19 @@ public sealed class SqlServerBranchAssignmentTests
             Assert.Equal(u.Id, assigned.UsuarioId);
             Assert.True(assigned.Asignada);
             Assert.NotNull(assigned.Version);
+            // Filters must be translated by SQL Server before projecting the member DTO.
+            var filtered = await service.Listar(a.Id, ctx, branch.Id, 1, default,
+                id: u.Id, busqueda: "Operador");
+            Assert.Equal(1, filtered.TotalRegistros);
+            Assert.Equal(u.Id, Assert.Single(filtered.Miembros).UsuarioId);
+            Assert.Empty((await service.Listar(a.Id, ctx, branch.Id, 1, default,
+                id: v.Id, busqueda: "Otro")).Miembros);
+            Assert.Empty((await service.Listar(a.Id, ctx, branch.Id, 1, default,
+                id: u.Id, busqueda: "Otro")).Miembros);
+            Assert.Equal(u.Id, Assert.Single(await service.GetAsync(a.Id, ctx, branch.Id,
+                new AssignmentsListDto(Id: u.Id, Busqueda: "Operador"), default)).UsuarioId);
+            Assert.Empty(await service.GetAsync(a.Id, ctx, branch.Id,
+                new AssignmentsListDto(Id: v.Id), default));
             await Assert.ThrowsAsync<ConflictException>(() => service.Cambiar(a.Id, u.Id, branch.Id, u.Id, Change(false), "test", default));
             member.Activa = false;
             await db.SaveChangesAsync();

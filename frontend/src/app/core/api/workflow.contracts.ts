@@ -1,3 +1,5 @@
+import { readClaims } from '../auth/session-claims';
+import { Roles } from '../auth/roles';
 import type { AuthTokens } from './contracts';
 export interface Rule {
   codigo: string;
@@ -117,15 +119,12 @@ export function workflowAccess(tokens: AuthTokens | null): {
   )
     return none;
   try {
-    const payload = tokens.accessToken.split('.')[1]?.replace(/-/g, '+').replace(/_/g, '/');
-    if (!payload) return none;
-    const data: unknown = JSON.parse(atob(payload.padEnd(Math.ceil(payload.length / 4) * 4, '=')));
-    if (typeof data !== 'object' || data === null || !('orq_permission' in data)) return none;
-    const raw = data.orq_permission;
+    const data = readClaims(tokens.accessToken);
+    if (!data) return none;
+    const raw = data['orq_permission'];
     const permissions = Array.isArray(raw) ? raw : typeof raw === 'string' ? [raw] : [];
     const admin =
-      (tokens.roles.includes('AdministradorEmpresa') ||
-        tokens.roles.includes('AdministradorGlobal')) &&
+      (tokens.roles.includes(Roles.companyAdmin) || tokens.roles.includes(Roles.globalAdmin)) &&
       permissions.includes('usuarios.manage');
     const request = admin || permissions.includes('flujos.solicitar');
     const resolve = admin || permissions.includes('flujos.resolver');

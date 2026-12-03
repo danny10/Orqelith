@@ -3,8 +3,10 @@ import { inject } from '@angular/core';
 import { EMPTY, catchError, filter, switchMap, throwError } from 'rxjs';
 import { RefreshService } from '../auth/refresh.service';
 import { SessionStore } from '../auth/session.store';
+import { isSameOriginRequest } from './same-origin-request';
 /** Never replay an operation in a different user/session/company context. */
 export const refreshInterceptor: HttpInterceptorFn = (request, next) => {
+  if (!isSameOriginRequest(request.url)) return next(request);
   const refresh = inject(RefreshService);
   const session = inject(SessionStore);
   const owner = session.tokens()?.userId;

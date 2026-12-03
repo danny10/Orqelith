@@ -12,4 +12,6 @@ dotnet test Orqelith.sln --filter "Category!=SqlServer"
 
 Las pruebas SQL están desactivadas por defecto, requieren configuración explícita y crean/eliminan bases temporales **solo sobre instancia local de pruebas**. No ejecutarlas sobre bases de trabajo. / SQL tests are disabled by default, require explicit configuration and create/delete temporary databases **only on a local test instance**. Never run on working databases.
 
-Los 69 casos no SQL mencionados en los README principales reflejan una ejecución previamente confirmada por el desarrollador, no una nueva prueba realizada durante esta actualización documental. / The 69 non-SQL results in the main READMEs reflect an earlier developer-confirmed run, not a new run during this documentation update.
+Los proyectos contienen pruebas de reglas de negocio, autorización, aislamiento, concurrencia y persistencia. Los escenarios SQL verifican migraciones reales donde corresponde. / The projects contain tests for business rules, authorization, tenant isolation, concurrency and persistence. SQL scenarios verify real migrations where applicable.
+
+GitHub Actions ejecuta integración SQL en push/PR; la ejecución manual exige `sql_tests=true`. / GitHub Actions runs SQL integration on push/PR; manual dispatch requires `sql_tests=true`. Consulta los resultados registrados en las guías completas. / See recorded results in the full guides.

@@ -1,3 +1,4 @@
+import { Roles } from '../../core/auth/roles';
 import { IconComponent } from '../../shared/ui/icon.component';
 import { PaginationComponent } from '../../shared/ui/pagination.component';
 import { readPageSize, validPageSize, writePageSize } from '../../shared/ui/page-preferences';
@@ -59,6 +60,7 @@ type Draft = Context & { ownerKey: string; member: BranchMember; motivo: string 
   styleUrl: '../structure/structure.component.css',
 })
 export class BranchAssignmentsComponent {
+  readonly roleIds = Roles;
   readonly writeConflict = inject(WriteConflict);
   private readonly session = inject(SessionStore);
   readonly canManage = computed(() => workflowAccess(this.session.tokens()).admin);

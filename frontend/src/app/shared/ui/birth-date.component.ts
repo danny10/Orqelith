@@ -10,21 +10,21 @@ import { parseBirthDate, dateIso } from './calendar-date';
   imports: [OverlayModule, A11yModule, IconComponent, UpperCasePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-<div class="orq-combo date-control" cdkOverlayOrigin #origin="cdkOverlayOrigin"><input [attr.aria-label]="label() + ', día mes año'" placeholder="DD/MM/AAAA" maxlength="10" [value]="display()" [attr.aria-invalid]="invalid()" (blur)="blurred.emit()" (input)="typed($event)" (click)="openCalendar()" (keydown.alt.arrowdown)="openCalendar()"><button type="button" class="calendar-trigger" aria-label="Abrir calendario" [attr.aria-expanded]="opened()" (click)="opened()?opened.set(false):openCalendar()"><app-icon name="calendar"/></button></div>
+<div class="orq-combo date-control" cdkOverlayOrigin #origin="cdkOverlayOrigin"><input [attr.id]="inputId()" [attr.aria-label]="label() + ', día mes año'" placeholder="DD/MM/AAAA" maxlength="10" [value]="display()" [attr.aria-invalid]="invalid()" [attr.aria-describedby]="describedBy()" (blur)="blurred.emit()" (input)="typed($event)" (click)="openCalendar()" (keydown.alt.arrowdown)="openCalendar()"><button type="button" class="calendar-trigger" aria-label="Abrir calendario" [attr.aria-expanded]="opened()" (click)="opened()?opened.set(false):openCalendar()"><app-icon name="calendar"/></button></div>
 <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="origin" [cdkConnectedOverlayOpen]="opened()" [cdkConnectedOverlayHasBackdrop]="true" cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop" (backdropClick)="opened.set(false)" (overlayKeydown)="onOverlayKey($event)">
 <section class="orq-calendar" role="dialog" aria-modal="true" [attr.aria-label]="'Seleccionar '+label()" cdkTrapFocus [cdkTrapFocusAutoCapture]="true"><header><small><app-icon name="calendar"/> {{label() | uppercase}}</small><strong>{{day()}} de {{months[month()].toLowerCase()}} de {{year()}}</strong></header>
 <div class="calendar-selects"><select aria-label="Mes" [value]="month()" (change)="setMonth($event)">@for(m of months;track $index){<option [value]="$index" [disabled]="!allowFuture()&&year()===today.getFullYear()&&$index>today.getMonth()">{{m}}</option>}</select><select cdkFocusInitial aria-label="Año" [value]="year()" (change)="setYear($event)">@for(y of years();track y){<option [value]="y">{{y}}</option>}</select></div>
 <div class="calendar-grid">@for(w of weekdays;track $index){<span class="weekday">{{w}}</span>}@for(d of blanks();track $index){<span></span>}@for(d of days();track d){<button type="button" [class.selected]="day()===d" [attr.aria-pressed]="day()===d" [disabled]="future(d)" (click)="day.set(d);accept()">{{d}}</button>}</div>
 <footer><button type="button" class="calendar-clear" (click)="valueChange.emit('');opened.set(false)">Limpiar</button></footer></section></ng-template>`,
-  styles: [
-    `:host{display:block;min-width:0}.date-control{position:relative}.calendar-trigger{position:absolute;right:5px;top:4px;width:36px;height:36px;border:0;background:transparent;color:var(--brand-hover);border-radius:6px;font-size:20px}.date-control input{padding-right:46px}`,
-  ],
+  styleUrl: './birth-date.component.css',
 })
 export class BirthDateComponent {
+  readonly inputId = input<string | null>(null);
   readonly label = input('Fecha de nacimiento');
   readonly allowFuture = input(false);
   readonly value = input<string | null>(null);
   readonly invalid = input(false);
+  readonly describedBy = input<string | null>(null);
   readonly valueChange = output<string>();
   readonly blurred = output<void>();
   readonly today = new Date();

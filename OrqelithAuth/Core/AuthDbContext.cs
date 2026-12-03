@@ -10,6 +10,7 @@ using OrqelithAuth.Modules.Flujos.Entities;
 using OrqelithAuth.Modules.Organizaciones.Entities;
 using OrqelithAuth.Modules.Auditoria.Entities;
 using OrqelithAuth.Modules.Users.Entities;
+using OrqelithAuth.Modules.EmailSecurity.Entities;
 
 namespace OrqelithAuth.Core;
 
@@ -29,12 +30,22 @@ public sealed class AuthDbContext : IdentityDbContext<Usuario, IdentityRole<Guid
     public DbSet<ReglaFlujo> ReglasFlujo => Set<ReglaFlujo>();
     public DbSet<SolicitudFlujo> SolicitudesFlujo => Set<SolicitudFlujo>();
     public DbSet<AuditEvent> EventosAuditoria => Set<AuditEvent>();
+    public DbSet<PasswordRecoveryRequest> PasswordRecoveryRequests => Set<PasswordRecoveryRequest>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
         // Identity requiere conservar sus mapeos y la semilla de roles.
         AuthIdentityModel.Apply(modelBuilder);
+        modelBuilder.Entity<PasswordRecoveryRequest>(e =>
+        {
+            e.ToTable("PasswordRecoveryRequest");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.ProtectedEmail).IsRequired().HasMaxLength(2048);
+            e.HasIndex(x => new { x.AvailableUtc, x.CreatedUtc, x.Id });
+            e.HasIndex(x => x.ExpiresUtc);
+        });
         modelBuilder.Entity<Organizacion>(e =>
         {
             e.HasIndex(x => new

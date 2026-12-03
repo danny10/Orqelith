@@ -34,13 +34,20 @@ $oldKey = $env:Jwt__Key
 $oldConnection = $env:AUTH_DB_CONNECTION_STRING
 try {
     if ($fresh) { Set-TramavirelLocalEnvironment $root $service }
-    [Environment]::SetEnvironmentVariable('ORQ_BOOTSTRAP_EMAIL',$email,'Process')
-    [Environment]::SetEnvironmentVariable('ORQ_BOOTSTRAP_PASSWORD',$password,'Process')
+    # The child must not inherit legacy bootstrap variables. Send a single ASCII line
+    # over stdin (Base64 is transport encoding, not encryption).
+    [Environment]::SetEnvironmentVariable('ORQ_BOOTSTRAP_EMAIL',$null,'Process')
+    [Environment]::SetEnvironmentVariable('ORQ_BOOTSTRAP_PASSWORD',$null,'Process')
+    $privateJson = @{Email=$email;Password=$password} | ConvertTo-Json -Compress
+    $privateBytes = [Text.Encoding]::UTF8.GetBytes($privateJson)
+    try { $privateInput = [Convert]::ToBase64String($privateBytes) }
+    finally { [Array]::Clear($privateBytes,0,$privateBytes.Length) }
+    $privateJson = $null
     [Environment]::SetEnvironmentVariable('ASPNETCORE_ENVIRONMENT','Development','Process')
     Push-Location $root
     try {
-        if ($fresh) { & dotnet run --project OrqelithAuth --configuration Release --no-restore --no-launch-profile -- --bootstrap-global }
-        else { & dotnet run --project OrqelithAuth --no-launch-profile -- --bootstrap-global }
+        if ($fresh) { $privateInput | & dotnet run --project OrqelithAuth --configuration Release --no-restore --no-launch-profile -- --bootstrap-global }
+        else { $privateInput | & dotnet run --project OrqelithAuth --no-launch-profile -- --bootstrap-global }
         $bootstrapExitCode = $LASTEXITCODE
         if ($bootstrapExitCode -eq 2) {
             Write-Host 'No se creo el administrador. La validacion del servicio rechazo la contrasena.' -ForegroundColor Yellow
@@ -61,5 +68,7 @@ finally {
         $env:AUTH_DB_CONNECTION_STRING = $oldConnection
     }
     $password = $null
+    $privateJson = $null
+    $privateInput = $null
 }
 Write-Host 'Listo. Ejecuta INICIAR_LOCAL.ps1 y abre http://localhost:4200. Configura MFA.' -ForegroundColor Green

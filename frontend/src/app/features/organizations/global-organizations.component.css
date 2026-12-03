@@ -30,7 +30,7 @@ td small {
   margin-top: 5px;
 }
 .green {
-  color: #059669;
+  color: var(--brand-text);
 }
 .filters {
   display: flex;
@@ -47,19 +47,14 @@ td small {
   flex: 3;
   min-width: min(100%, 270px);
 }
-label {
-  display: grid;
-  gap: 6px;
-  font-size: 13px;
-  color: var(--muted);
-}
+
 input:not([type='checkbox']):not([type='radio']),
 select,
 textarea {
   font: inherit;
   color: var(--text);
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   padding: 10px;
   border-radius: 8px;
   min-width: 0;
@@ -157,9 +152,6 @@ td small {
   padding: 4px 8px;
   border-radius: 99px;
 }
-.actions {
-  min-width: 142px;
-}
 .header a app-icon {
   margin-right: 5px;
 }
@@ -194,18 +186,12 @@ td small {
   color: var(--text);
   font-size: 20px;
 }
-.actions {
-  min-width: 170px;
-}
 @media (max-width: 550px) {
   .filters .search {
     grid-column: 1/-1;
   }
 }
 
-.orq-list-filters .orq-filter-fields {
-  min-width: 0;
-}
 .batch-actions {
   display: flex;
   gap: 10px;

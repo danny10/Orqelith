@@ -51,7 +51,7 @@ public sealed class SolicitudFlujo
     {
         get; set;
     }
-    [Required, MaxLength(16), Column("ESTADO")] public string Estado { get; set; } = "pendiente";
+    [Required, MaxLength(16), Column("ESTADO")] public string Estado { get; set; } = FlujoStatus.Pending;
     [ConcurrencyCheck, Column("VERSION")] public Guid Version { get; set; } = Guid.NewGuid();
     [Column("CREADA_UTC")] public DateTimeOffset CreadaUtc { get; set; } = DateTimeOffset.UtcNow;
     [Column("RESUELTA_UTC")]

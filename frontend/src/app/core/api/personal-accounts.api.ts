@@ -1,6 +1,6 @@
-import { LOCAL_ERROR_PRESENTATION } from '../interceptors/error.interceptor';
+import { localErrorContext } from '../interceptors/local-error-context';
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpContext } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
 import { Paged } from './contracts';
 import { ProvisionUser } from './organization-management.contracts';
@@ -15,29 +15,29 @@ export interface PersonalAccount {
 }
 @Injectable({ providedIn: 'root' })
 export class PersonalAccountsApi {
-  private localContext() {
-    return new HttpContext().set(LOCAL_ERROR_PRESENTATION, true);
-  }
   private readonly http = inject(HttpClient);
   private readonly url = `${environment.authApi}/api/personal/cuentas`;
   list(pagina: number, busqueda: string, tamanoPagina = 20) {
-    return this.http.get<Paged<PersonalAccount>>(this.url, {
-      params: { pagina, busqueda, tamanoPagina },
-      context: this.localContext(),
-    });
+    return this.http.post<Paged<PersonalAccount>>(
+      `${this.url}/listar`,
+      { pagina, busqueda, tamanoPagina },
+      {
+        context: localErrorContext(),
+      },
+    );
   }
   create(usuario: ProvisionUser, motivo: string) {
     return this.http.post<PersonalAccount>(
       this.url,
       { usuario, motivo },
-      { context: this.localContext() },
+      { context: localErrorContext() },
     );
   }
   state(id: string, activo: boolean, version: string, motivo: string) {
-    return this.http.put<PersonalAccount>(
+    return this.http.patch<PersonalAccount>(
       `${this.url}/${encodeURIComponent(id)}/estado`,
       { activo, version, motivo },
-      { context: this.localContext() },
+      { context: localErrorContext() },
     );
   }
 }

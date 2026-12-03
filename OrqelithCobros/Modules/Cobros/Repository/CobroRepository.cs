@@ -1,3 +1,4 @@
+using OrqelithCommon.Helpers;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -16,33 +17,40 @@ namespace OrqelithCobros.Modules.Cobros.Repository;
 public sealed class CobroRepository : ICobroRepository
 {
     private readonly CobrosDbContext _db;
-    public CobroRepository(CobrosDbContext db) => _db = db;
+    private readonly TimeProvider _clock;
+    public CobroRepository(CobrosDbContext db, TimeProvider? clock = null)
+    {
+        _db = db;
+        _clock = clock ?? TimeProvider.System;
+    }
 
-    public Task<Cobro?> GetByIdAsync(Guid id, Guid usuarioId, CancellationToken cancellationToken = default) =>
-        GetByIdAsync(id, usuarioId, false, cancellationToken);
+    public async Task<IReadOnlyList<Cobro>> GetAsync(CobrosListRequestDto request, Guid usuarioId,
+        bool esAdministrador, CancellationToken cancellationToken = default)
+    {
+        var query = BuildOrderedQuery(request, usuarioId, esAdministrador);
+        return await query.Take(PageBounds.MaximumSize).ToListAsync(cancellationToken);
+    }
 
-    public Task<Cobro?> GetByIdAsync(Guid id, Guid usuarioId, bool esAdministrador, CancellationToken cancellationToken = default) =>
-        _db.Cobros.AsNoTracking().FirstOrDefaultAsync(c => c.Id == id &&
-            (esAdministrador || c.UsuarioId == usuarioId), cancellationToken);
-
-    public Task<IReadOnlyList<Cobro>> GetByPersonaAsync(Guid personaId, Guid usuarioId, CancellationToken cancellationToken = default) =>
-        GetByPersonaAsync(personaId, usuarioId, false, cancellationToken);
-
-    public async Task<IReadOnlyList<Cobro>> GetByPersonaAsync(Guid personaId, Guid usuarioId, bool esAdministrador, CancellationToken cancellationToken = default) =>
-        await _db.Cobros.AsNoTracking()
-            .Where(c => c.PersonaId == personaId && (esAdministrador || c.UsuarioId == usuarioId))
-            .OrderByDescending(c => c.FechaCreacionUtc).Take(100).ToListAsync(cancellationToken);
-
-    public async Task<(int Total, IReadOnlyList<Cobro> Registros)> PageByPersonaAsync(
+    public async Task<(int Total, IReadOnlyList<Cobro> Registros)> PageAsync(
         CobrosListRequestDto request, Guid usuarioId, bool esAdministrador, CancellationToken cancellationToken = default)
     {
-        var (campo, asc) = ListRules.Validate(request, "fechacreacionutc",
+        PageBounds.Validate(request.Pagina, request.TamanoPagina);
+        var query = BuildOrderedQuery(request, usuarioId, esAdministrador);
+        var window = OrderedQueryPage.SelectPage(query, request.Pagina, request.TamanoPagina);
+        var total = await query.CountAsync(cancellationToken);
+        return (total, await window.ToListAsync(cancellationToken));
+    }
+
+    private IOrderedQueryable<Cobro> BuildOrderedQuery(CobrosListRequestDto request, Guid usuarioId, bool esAdministrador)
+    {
+        var (campo, asc) = ListRules.ValidateSort(request, "fechacreacionutc",
             "fechaCreacionUtc", "fechaVencimiento", "valorTotal", "saldoPendiente", "estado", "nombreCliente");
         ListRules.Amounts(request.ValorMinimo, request.ValorMaximo);
         if (request.VencimientoDesde > request.VencimientoHasta)
             throw new BusinessException("El rango de vencimientos es inválido.");
         var texto = ListRules.Text(request.Texto);
         var query = _db.Cobros.AsNoTracking().Where(c =>
+            (!request.Id.HasValue || c.Id == request.Id.Value) &&
             (!request.PersonaId.HasValue || c.PersonaId == request.PersonaId.Value) &&
             (esAdministrador || c.UsuarioId == usuarioId) &&
             (!request.Estado.HasValue || c.Estado == request.Estado.Value) &&
@@ -53,7 +61,6 @@ public sealed class CobroRepository : ICobroRepository
             (!request.VencimientoHasta.HasValue || c.FechaVencimiento <= request.VencimientoHasta.Value));
         if (texto is not null)
             query = query.Where(c => c.Descripcion.Contains(texto) || c.NombreCliente.Contains(texto));
-        var total = await query.CountAsync(cancellationToken);
         var ordered = campo switch
         {
             "fechavencimiento" => asc ? query.OrderBy(c => c.FechaVencimiento) : query.OrderByDescending(c => c.FechaVencimiento),
@@ -63,18 +70,13 @@ public sealed class CobroRepository : ICobroRepository
             "nombrecliente" => asc ? query.OrderBy(c => c.NombreCliente) : query.OrderByDescending(c => c.NombreCliente),
             _ => asc ? query.OrderBy(c => c.FechaCreacionUtc) : query.OrderByDescending(c => c.FechaCreacionUtc)
         };
-        var items = await (asc ? ordered.ThenBy(c => c.Id) : ordered.ThenByDescending(c => c.Id))
-            .Skip((request.Pagina - 1) * request.TamanoPagina).Take(request.TamanoPagina).ToListAsync(cancellationToken);
-        return (total, items);
+        return asc ? ordered.ThenBy(c => c.Id) : ordered.ThenByDescending(c => c.Id);
     }
 
-    // Evita que una edición iniciada como Pendiente se confirme tras un pago concurrente.
-    public Task<Cobro?> TryUpdatePendienteAsync(Guid id, Guid usuarioId, byte[] rowVersion, string descripcion, DateOnly fechaVencimiento, DateTimeOffset fechaActualizacionUtc) =>
-        TryUpdatePendienteAsync(id, usuarioId, rowVersion, descripcion, fechaVencimiento, fechaActualizacionUtc, false);
-
-    public async Task<Cobro?> TryUpdatePendienteAsync(Guid id, Guid usuarioId, byte[] rowVersion, string descripcion, DateOnly fechaVencimiento, DateTimeOffset fechaActualizacionUtc, bool esAdministrador)
+    // La condición de estado y versión impide confirmar una edición después de un pago concurrente.
+    public async Task<Cobro?> TryUpdatePendienteAsync(Guid id, Guid usuarioId, byte[] rowVersion,
+        string descripcion, DateOnly fechaVencimiento, DateTimeOffset fechaActualizacionUtc, bool esAdministrador)
     {
-        // La escritura y la auditoría se confirman en la misma transacción.
         var orgId = _db.TenantId ?? throw new UnauthorizedAppException("Seleccione una organización para modificar cobros.");
         await using var transaction = await _db.Database.BeginTransactionAsync();
         var affected = await _db.Cobros
@@ -86,14 +88,7 @@ public sealed class CobroRepository : ICobroRepository
                 .SetProperty(c => c.FechaActualizacionUtc, (DateTimeOffset?)fechaActualizacionUtc));
         if (affected != 1)
             return null;
-        _db.AuditoriaOperaciones.Add(new AuditRecord
-        {
-            OrganizacionId = orgId,
-            ActorId = _db.ActorId,
-            TipoRegistro = "COBRO",
-            RegistroId = id,
-            Operacion = "ACTUALIZAR"
-        });
+        _db.AuditoriaOperaciones.Add(AuditRecord.Create(orgId, _db.ActorId, "COBRO", id, "ACTUALIZAR", _clock));
         await _db.SaveChangesAsync();
         var updated = await _db.Cobros.AsNoTracking().SingleAsync(c => c.Id == id &&
             (esAdministrador || c.UsuarioId == usuarioId));
@@ -102,5 +97,5 @@ public sealed class CobroRepository : ICobroRepository
     }
 
     public async Task AddAsync(Cobro cobro) => await _db.Cobros.AddAsync(cobro);
-    public async Task SaveChangesAsync() => await _db.SaveChangesAsync();
+    public Task<int> SaveChangesAsync() => _db.SaveChangesAsync();
 }

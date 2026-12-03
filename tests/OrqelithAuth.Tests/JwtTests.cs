@@ -20,6 +20,14 @@ public class JwtTests
     private const string Audience = "Orqelith.Api.Tests";
 
     [Fact]
+    public void SessionPolicy_PreservesApprovedLimits()
+    {
+        Assert.Equal(15, SessionPolicy.AccessTokenMaxMinutes);
+        Assert.Equal(TimeSpan.FromMinutes(30), SessionPolicy.IdleLimit);
+        Assert.Equal(TimeSpan.FromHours(8), SessionPolicy.AbsoluteLimit);
+    }
+
+    [Fact]
     public void CrearJwt_IncluyeUsuarioRolesYLimitaLaExpiracionA15Minutos()
     {
         var usuario = new Usuario

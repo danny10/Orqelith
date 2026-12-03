@@ -1,10 +1,11 @@
 import { NotificationService } from '../../shared/ui/notification.service';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { finalize } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthService } from '../../core/auth/auth.service';
 @Component({
   selector: 'app-confirm-email',
@@ -19,6 +20,7 @@ import { AuthService } from '../../core/auth/auth.service';
 <button mat-flat-button type="submit" [disabled]="pending()">Confirmar correo</button><a routerLink="/auth/login">Regresar al login</a></form></mat-card-content></mat-card></main>`,
 })
 export class ConfirmEmailComponent {
+  private readonly destroyRef = inject(DestroyRef);
   private readonly fb = inject(FormBuilder).nonNullable;
   private readonly auth = inject(AuthService);
   private readonly notifications = inject(NotificationService);
@@ -37,7 +39,10 @@ export class ConfirmEmailComponent {
     const v = this.form.getRawValue();
     this.auth
       .confirmEmail(v.usuarioId, v.token)
-      .pipe(finalize(() => this.pending.set(false)))
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.pending.set(false)),
+      )
       .subscribe({
         next: () => this.notifications.success('Correo confirmado', 'Ya puedes iniciar sesión.'),
         error: () => this.notifications.error('No se pudo confirmar', 'Revisa el ID y el token.'),

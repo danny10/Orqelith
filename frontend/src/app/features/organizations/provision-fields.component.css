@@ -1,0 +1,25 @@
+h4 {
+  margin: 16px 0 10px;
+}
+p,
+small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.activation-modes {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+  margin: 16px 0;
+}
+.activation-modes p {
+  margin-left: 24px;
+}
+.activation-note {
+  padding: 12px;
+  background: var(--background);
+  border-radius: 10px;
+}
+.orq-check {
+  margin: 12px 0;
+}

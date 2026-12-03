@@ -1,8 +1,9 @@
 using System;
 using System.Net;
 using System.Net.Mail;
+using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Hosting;
 using OrqelithCommon.Exceptions;
 
@@ -20,19 +21,72 @@ public interface ISecurityEmailDelivery
 /// </summary>
 public sealed class SmtpEmailDelivery : ISecurityEmailDelivery
 {
-    private readonly IConfiguration _config;
+    private readonly IOptionsMonitor<SecurityMailOptions> _options;
     private readonly IHostEnvironment _environment;
 
-    public SmtpEmailDelivery(IConfiguration config, IHostEnvironment environment)
+    public SmtpEmailDelivery(IOptionsMonitor<SecurityMailOptions> options, IHostEnvironment environment)
     {
-        _config = config;
+        _options = options;
         _environment = environment;
     }
 
     public async Task SendAsync(string recipient, string subject, string body)
     {
+        var (host, port, from, username, password, useSmtp) = ResolveDeliverySettings();
+
+        // Mailpit captura mensajes localmente, sin TLS ni credenciales.
+        // En SMTP real, EnableSsl exige STARTTLS; no se permite SMTP inseguro.
+        MailAddress senderAddress;
+        MailAddress recipientAddress;
+        try
+        {
+            senderAddress = new MailAddress(from);
+            recipientAddress = new MailAddress(recipient);
+        }
+        catch (FormatException)
+        {
+            throw new DependencyException("Configuración o destinatario de correo inválido.");
+        }
+        using var message = new MailMessage(senderAddress, recipientAddress)
+        {
+            Subject = subject,
+            Body = body,
+            IsBodyHtml = false
+        };
+        using var smtp = new SmtpClient(host, port)
+        {
+            DeliveryMethod = SmtpDeliveryMethod.Network,
+            UseDefaultCredentials = false,
+            EnableSsl = useSmtp
+        };
+        if (useSmtp && !string.IsNullOrWhiteSpace(username))
+            smtp.Credentials = new NetworkCredential(username, password);
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        try
+        {
+            await smtp.SendMailAsync(message, timeout.Token);
+        }
+        catch (Exception ex) when (ex is SmtpException || (ex is OperationCanceledException && timeout.IsCancellationRequested))
+        {
+            // Evitar filtrar información de infraestructura y tokens de seguridad.
+            throw new DependencyException("No fue posible entregar el correo de seguridad.");
+        }
+    }
+
+    private (string Host, int Port, string From, string? Username, string? Password, bool UseSmtp) ResolveDeliverySettings()
+    {
         // Sin configuración explícita, Development usa Mailpit y Production usa SMTP seguro.
-        var mode = _config["Mail:Mode"];
+        SecurityMailOptions options;
+        try
+        {
+            options = _options.CurrentValue;
+        }
+        catch (InvalidOperationException)
+        {
+            throw new DependencyException("Configuración de correo inválida.");
+        }
+        var mode = options.Mode;
         if (string.IsNullOrWhiteSpace(mode))
             mode = _environment.IsDevelopment() ? "Mailpit" : "Smtp";
 
@@ -47,52 +101,26 @@ public sealed class SmtpEmailDelivery : ISecurityEmailDelivery
         // El perfil SMTP guarda sus parámetros por separado del perfil Mailpit.
         // Los nombres antiguos Mail:SmtpHost, Mail:From, etc. se mantienen como fallback.
         var host = useMailpit
-            ? FirstConfigured(_config["Mail:Mailpit:Host"], "127.0.0.1")
-            : FirstConfigured(_config["Mail:Smtp:Host"], _config["Mail:SmtpHost"]);
+            ? FirstConfigured(options.Mailpit.Host, "127.0.0.1")
+            : FirstConfigured(options.Smtp.Host, options.SmtpHost);
         var from = useMailpit
-            ? FirstConfigured(_config["Mail:Mailpit:From"], "no-reply@orqelith.test")
-            : FirstConfigured(_config["Mail:Smtp:From"], _config["Mail:From"]);
+            ? FirstConfigured(options.Mailpit.From, "no-reply@orqelith.test")
+            : FirstConfigured(options.Smtp.From, options.From);
         var port = useMailpit
-            ? _config.GetValue<int?>("Mail:Mailpit:Port") ?? 1025
-            : _config.GetValue<int?>("Mail:Smtp:Port") ?? _config.GetValue<int?>("Mail:Port") ?? 587;
+            ? options.Mailpit.Port ?? 1025
+            : options.Smtp.Port ?? options.Port ?? 587;
 
         if (string.IsNullOrWhiteSpace(host) || string.IsNullOrWhiteSpace(from))
             throw new DependencyException("El servidor SMTP o el remitente no están configurados.");
         if (port < 1 || port > 65535)
             throw new DependencyException("Puerto SMTP incorrecto.");
 
-        var username = useMailpit ? null : FirstConfigured(_config["Mail:Smtp:Username"], _config["Mail:Username"]);
-        var password = useMailpit ? null : FirstConfigured(_config["Mail:Smtp:Password"], _config["Mail:Password"]);
+        var username = useMailpit ? null : FirstConfigured(options.Smtp.Username, options.Username);
+        var password = useMailpit ? null : FirstConfigured(options.Smtp.Password, options.Password);
         if (useSmtp && (string.IsNullOrWhiteSpace(username) != string.IsNullOrWhiteSpace(password)))
             throw new DependencyException("Configure tanto el usuario como la contraseña SMTP.");
 
-        // Mailpit captura mensajes localmente, sin TLS ni credenciales.
-        // En SMTP real, EnableSsl exige STARTTLS; no se permite SMTP inseguro.
-        using var message = new MailMessage(new MailAddress(from), new MailAddress(recipient))
-        {
-            Subject = subject,
-            Body = body,
-            IsBodyHtml = false
-        };
-        using var smtp = new SmtpClient(host, port)
-        {
-            DeliveryMethod = SmtpDeliveryMethod.Network,
-            UseDefaultCredentials = false,
-            EnableSsl = useSmtp,
-            Timeout = 10000
-        };
-        if (useSmtp && !string.IsNullOrWhiteSpace(username))
-            smtp.Credentials = new NetworkCredential(username, password);
-
-        try
-        {
-            await smtp.SendMailAsync(message);
-        }
-        catch (SmtpException)
-        {
-            // Evitar filtrar información de infraestructura y tokens de seguridad.
-            throw new DependencyException("No fue posible entregar el correo de seguridad.");
-        }
+        return (host, port, from, username, password, useSmtp);
     }
 
     private static string? FirstConfigured(params string?[] values)
@@ -103,5 +131,61 @@ public sealed class SmtpEmailDelivery : ISecurityEmailDelivery
                 return value;
         }
         return null;
+    }
+}
+
+/// <summary>Bound to the existing Mail section; do not serialize or log this configuration.</summary>
+public sealed class SecurityMailOptions
+{
+    public string? Mode
+    {
+        get; set;
+    }
+    public MailProfileOptions Mailpit { get; set; } = new();
+    public MailProfileOptions Smtp { get; set; } = new();
+    // Preserve the supported flat SMTP settings as fallback.
+    public string? SmtpHost
+    {
+        get; set;
+    }
+    public string? From
+    {
+        get; set;
+    }
+    public int? Port
+    {
+        get; set;
+    }
+    public string? Username
+    {
+        get; set;
+    }
+    public string? Password
+    {
+        get; set;
+    }
+}
+
+public sealed class MailProfileOptions
+{
+    public string? Host
+    {
+        get; set;
+    }
+    public string? From
+    {
+        get; set;
+    }
+    public int? Port
+    {
+        get; set;
+    }
+    public string? Username
+    {
+        get; set;
+    }
+    public string? Password
+    {
+        get; set;
     }
 }

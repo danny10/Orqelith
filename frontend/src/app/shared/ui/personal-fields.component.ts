@@ -1,3 +1,4 @@
+import { createFieldIdPrefix } from './field-id';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -37,16 +38,15 @@ interface Field {
 <h4>Información personal</h4>
 @for(group of groups;track group.title){@if(group.title){<h4>{{group.title}}</h4>}<div class="orq-form-fields" [class.three]="group.three">@for(f of group.fields;track f.key){<ng-container *ngTemplateOutlet="field;context:{$implicit:f}"/>}</div>}
 <details [open]="hasContact()"><summary>Contacto y ubicación (opcional)</summary><div class="orq-form-fields three">@for(f of locationFields;track f.key){<ng-container *ngTemplateOutlet="field;context:{$implicit:f}"/>}</div><div class="orq-form-fields">@for(f of contactFields;track f.key){<ng-container *ngTemplateOutlet="field;context:{$implicit:f}"/>}</div>@if(geo.errors()[model().paisResidencia||'']){<button type="button" (click)="geo.load(model().paisResidencia)">Reintentar catálogo geográfico</button>}</details>
-<ng-template #field let-f><label>{{f.label}}{{f.required?' *':''}}
-@if(f.type==='date'){<app-birth-date [value]="fieldValue(f.key)" [invalid]="!!error(f.key)" (blurred)="touch(f.key)" (valueChange)="set(f.key,$event);touch(f.key)"/>}
-@else if(f.options||f.key==='departamento'||f.key==='ciudad'){<app-catalog-select [label]="f.label" [options]="options(f)" [value]="fieldValue(f.key)" [invalid]="!!error(f.key)" [disabled]="(f.key==='departamento'&&!model().paisResidencia)||(f.key==='ciudad'&&(!model().paisResidencia||!model().departamento))" (valueChange)="set(f.key,$event)" (blurred)="touch(f.key)"/>}
-@else{<input [type]="f.type||'text'" [ngModel]="fieldValue(f.key)||''" [ngModelOptions]="{standalone:true}" (ngModelChange)="set(f.key,$event)" (blur)="touch(f.key)" [attr.maxlength]="f.max||null" [required]="!!f.required" [attr.aria-invalid]="!!error(f.key)">}
-@if(error(f.key)){<small class="field-error" role="alert">{{error(f.key)}}</small>}</label></ng-template>`,
-  styles: [
-    `h4{margin:16px 0 10px}details{margin:14px 0;border:1px solid var(--border);border-radius:10px;padding:12px}summary{cursor:pointer;font-weight:600}details .orq-form-fields{margin-top:12px}.orq-form-fields.three{grid-template-columns:repeat(3,minmax(0,1fr))}@media(max-width:760px){.orq-form-fields.three{grid-template-columns:1fr}}`,
-  ],
+<ng-template #field let-f><label [attr.for]="fieldIdPrefix + '-control-' + f.key">{{f.label}}{{f.required?' *':''}}
+@if(f.type==='date'){<app-birth-date [inputId]="fieldIdPrefix + '-control-' + f.key" [label]="f.label" [value]="fieldValue(f.key)" [invalid]="!!error(f.key)" [describedBy]="error(f.key) ? fieldIdPrefix + '-' + f.key : null" (blurred)="touch(f.key)" (valueChange)="set(f.key,$event);touch(f.key)"/>}
+@else if(f.options||f.key==='departamento'||f.key==='ciudad'){<app-catalog-select [inputId]="fieldIdPrefix + '-control-' + f.key" [label]="f.label" [options]="options(f)" [value]="fieldValue(f.key)" [invalid]="!!error(f.key)" [describedBy]="error(f.key) ? fieldIdPrefix + '-' + f.key : null" [disabled]="(f.key==='departamento'&&!model().paisResidencia)||(f.key==='ciudad'&&(!model().paisResidencia||!model().departamento))" (valueChange)="set(f.key,$event)" (blurred)="touch(f.key)"/>}
+@else{<input [id]="fieldIdPrefix + '-control-' + f.key" [type]="f.type||'text'" [ngModel]="fieldValue(f.key)||''" [ngModelOptions]="{standalone:true}" (ngModelChange)="set(f.key,$event)" (blur)="touch(f.key)" [attr.maxlength]="f.max||null" [required]="!!f.required" [attr.aria-invalid]="!!error(f.key)" [attr.aria-describedby]="error(f.key) ? fieldIdPrefix + '-' + f.key : null">}
+@if(error(f.key)){<small [id]="fieldIdPrefix + '-' + f.key" class="field-error" role="alert">{{error(f.key)}}</small>}</label></ng-template>`,
+  styleUrl: './personal-fields.component.css',
 })
 export class PersonalFieldsComponent {
+  readonly fieldIdPrefix = createFieldIdPrefix('personal');
   readonly model = input.required<PersonalData>();
   readonly showErrors = input(false);
   readonly changed = output<void>();

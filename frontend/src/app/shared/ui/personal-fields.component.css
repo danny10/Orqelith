@@ -1,0 +1,24 @@
+h4 {
+  margin: 16px 0 10px;
+}
+details {
+  margin: 14px 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+}
+summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+details .orq-form-fields {
+  margin-top: 12px;
+}
+.orq-form-fields.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (max-width: 760px) {
+  .orq-form-fields.three {
+    grid-template-columns: 1fr;
+  }
+}

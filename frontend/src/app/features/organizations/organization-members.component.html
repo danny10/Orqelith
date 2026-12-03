@@ -24,24 +24,27 @@
           [(ngModel)]="query"
           placeholder="Nombre, documento o correo"
           maxlength="256" /></label
-      ><label
+      ><label for="member-filter-role"
         >Rol<app-catalog-select
+          inputId="member-filter-role"
           label="Rol"
           emptyLabel="Todos"
           placeholder="Todos"
           [options]="filterRoles"
           [value]="filterRole"
           (valueChange)="filterRole=$event" /></label
-      ><label
+      ><label for="member-filter-membership"
         >Membresía<app-catalog-select
+          inputId="member-filter-membership"
           label="Membresía"
           emptyLabel="Todas"
           placeholder="Todas"
           [options]="states"
           [value]="state"
           (valueChange)="state=$event" /></label
-      ><label
+      ><label for="member-filter-account"
         >Cuenta<app-catalog-select
+          inputId="member-filter-account"
           label="Cuenta"
           emptyLabel="Todas"
           placeholder="Todas"
@@ -105,11 +108,11 @@
     }
   </div>
   @if (data(); as p) {
-    <div class="table-wrap" tabindex="0" aria-label="Tabla de usuarios"
-      ><table class="orq-data-table"
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Tabla de usuarios"
+      ><table class="orq-data-table" aria-label="Gestión de usuarios"
         ><thead
           ><tr
-            ><th
+            ><th scope="col"
               ><input
                 type="checkbox"
                 aria-label="Seleccionar página"
@@ -123,6 +126,7 @@
               track col.field
             ) {
               <th
+                scope="col"
                 [attr.aria-sort]="sort===col.field?(direction==='asc'?'ascending':'descending'):'none'"
                 ><app-sort-header
                   [label]="col.label"
@@ -132,7 +136,7 @@
                   (sortChange)="sortBy($event)"
               /></th>
             }
-            <th>Acciones</th></tr
+            <th scope="col">Acciones</th></tr
           ></thead
         ><tbody>
           @for (m of p.registros; track key(m)) {
@@ -278,21 +282,22 @@
           mediante sus flujos de seguridad.</p
         >
       } @else {
-        <label
+        <label for="member-editor-role"
           >Rol<app-catalog-select
+            inputId="member-editor-role"
             label="Rol"
             [options]="roleOptions()"
             [value]="role"
             (valueChange)="changeRole($event)"
         /></label>
-        @if (role==='Operador') {
+        @if (role===roleIds.operator) {
           <app-permission-picker
             [value]="permissions"
             [allowed]="allowed"
             (valueChange)="permissions=$event"
           />
-        } @else if (role==='Consulta') {
-          <p>Solo lectura de clientes, cobros y pagos en la organización seleccionada.</p>
+        } @else if (role===roleIds.consultation) {
+          <p>Solo lectura de cobros y pagos en la organización seleccionada.</p>
         }
       }
       @if (error()) {

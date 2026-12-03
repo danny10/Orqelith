@@ -4,7 +4,7 @@
 
 - SDK .NET 10 y herramienta `dotnet-ef` del manifiesto local (restauración con `dotnet tool restore`).
 - SQL Server 2022 o compatible, usando **una conexión independiente destinada a Tramavirel**.
-- Visual Studio / VS Code / CLI y Git; Postman opcional. Docker es opcional; el entorno de contenedores requiere validación práctica independiente.
+- Visual Studio / VS Code / CLI (opcionales) y Git; Postman opcional. Docker es opcional; el entorno de contenedores requiere validación práctica independiente.
 
 ## Configuración privada
 
@@ -37,16 +37,24 @@ Para Cobros, usar `http://localhost:5102/` únicamente en Development local o un
 
 ## CI y contenedores
 
-`.github/workflows/ci.yml` restaura, compila Release y ejecuta pruebas no SQL. [Docker Compose](DOCKER.es.md) es opcional y usa una instancia SQL independiente; la excepción de HTTP interno está limitada a Development y debe validarse en ejecución real. Las migraciones siguen siendo manuales.
-
+`.github/workflows/ci.yml` restaura, compila Release y ejecuta pruebas no SQL y, en un job separado, integración SQL aislada automáticamente en push y pull request. Consulta [Pruebas](TESTING.es.md). [Docker Compose](DOCKER.es.md) es opcional y usa una instancia SQL independiente; la excepción de HTTP interno está limitada a Development y debe validarse en ejecución real. Las migraciones de bases de trabajo siguen siendo manuales y requieren autorización. TRAMAVIREL permanece en desarrollo local; el despliegue productivo y CD se difieren hasta definir un entorno y requisitos operativos aprobados.
 
 ## Formato aprobado
 
 C# cuatro espacios, 120 caracteres recomendados; `.editorconfig` y `dotnet format whitespace` con exclusión de migraciones, snapshots y fuentes generadas. No aplicar `dotnet format style` indiscriminadamente. Angular: configuración de [Frontend](FRONTEND.es.md), `npm.cmd run format:check`. Mantener `package-lock.json` y dependencias sin cambios por formato. Comparar diferencias y usar commits separados de formato; no confiar solo en `git diff -w`. Hooks y gates de formato CI presentes; configurar el editor local. Para iniciar la instalación existente no regenerar claves, migraciones ni MFA.
 
-
 ## Referencias vigentes
 
-[Setup](SETUP.es.md) · [Project structure](PROJECT-STRUCTURE.es.md) · [Postman](POSTMAN.es.md) · [HTTP route inventory](API-ROUTES.es.md) · [Backup and recovery](BACKUP-RECOVERY.es.md).
+[Setup](SETUP.es.md) · [Project structure](ARCHITECTURE.es.md#estructura-del-repositorio) · [Postman](POSTMAN.es.md) · [HTTP route inventory](API-ROUTES.es.md) · [Backup and recovery](BACKUP-RECOVERY.es.md).
 
-Correo real pendiente; no exigir SMTP. Prevalece la guía de instalación y activación administrativa. PR #10 integrado; nueva revisión de Postman pendiente de ejecución.
+## Gestión de versiones
+
+GitHub contiene las fuentes, migraciones, pruebas, scripts y documentación, no aloja las bases SQL ni las APIs. Descarga desde `main` con la [guía de instalación](SETUP.es.md). Para mantener el proyecto:
+
+1. Trabajar en una rama acotada a partir de la revisión aprobada.
+2. Revisar el diff, licencias, dependencias, configuración y migraciones aplicables.
+3. Ejecutar pruebas y controles de CI pertinentes.
+4. Abrir un PR con el alcance, impacto, reversión y resultados verificados; integrar solo tras revisión y aprobación.
+5. Identificar la versión por commit y mantener el CHANGELOG.
+
+Excluir configuraciones privadas, credenciales, logs, copias de seguridad y datos reales. Revisar secretos en árbol e historial antes de compartir. Una actualización documental no requiere migraciones.

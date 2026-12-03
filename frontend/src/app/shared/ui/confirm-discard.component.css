@@ -1,0 +1,7 @@
+h2 app-icon {
+  color: var(--brand-hover);
+  vertical-align: middle;
+}
+p {
+  margin: 0;
+}

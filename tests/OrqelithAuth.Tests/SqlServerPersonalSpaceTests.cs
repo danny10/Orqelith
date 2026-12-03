@@ -1,3 +1,5 @@
+using Orqelith.Tests.Shared;
+using OrqelithAuth.Modules.EspacioPersonal.Repository;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using OrqelithAuth.Core;
@@ -13,11 +15,7 @@ public sealed class SqlServerPersonalSpaceTests
     [AuthSqlServerFact, Trait("Category", "SqlServer")]
     public async Task PersonalSpace_IsOwnerOnly_Unique_AndVersioned()
     {
-        var cs = new SqlConnectionStringBuilder(Environment.GetEnvironmentVariable("ORQELITH_TEST_SQL_CONNECTION") ?? throw new InvalidOperationException("Falta conexión de prueba"));
-        var host = cs.DataSource.Trim().ToLowerInvariant();
-        if (!(host is "localhost" or "." or "(local)" or "127.0.0.1" || host.StartsWith("localhost\\") || host.StartsWith(".\\")))
-            throw new InvalidOperationException("Solo SQL Server local");
-        cs.InitialCatalog = "OrqelithAuthTests_" + Guid.NewGuid().ToString("N");
+        var cs = SqlTestDatabase.Create(Environment.GetEnvironmentVariable("ORQELITH_TEST_SQL_CONNECTION") ?? throw new InvalidOperationException("Falta conexión de prueba"), "OrqelithAuthTests_", SqlTestHost.LocalInstance);
         var opts = new DbContextOptionsBuilder<AuthDbContext>().UseSqlServer(cs.ConnectionString).Options;
         await using var db = new AuthDbContext(opts);
         try
@@ -44,7 +42,7 @@ public sealed class SqlServerPersonalSpaceTests
             };
             db.Users.AddRange(a, b);
             await db.SaveChangesAsync();
-            var service = new EspacioPersonalService(db);
+            var service = new EspacioPersonalService(new EspacioPersonalRepository(db));
             Assert.Null((await service.Consultar(a.Id, default)).Espacio);
             var created = Assert.IsType<OrqelithAuth.Modules.Personal.Dto.EspacioPersonalDto>((await service.Crear(a.Id, new("Mi espacio A"), default)).Espacio);
             Assert.Null((await service.Consultar(b.Id, default)).Espacio);

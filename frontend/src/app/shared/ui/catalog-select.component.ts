@@ -14,19 +14,21 @@ const normalize = (s: string) =>
   imports: [FormsModule, MatAutocompleteModule, IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-<div class="orq-combo"><input type="text" [attr.aria-label]="label()" [attr.aria-invalid]="invalid()" [disabled]="disabled()" [ngModel]="value()||null" [ngModelOptions]="{standalone:true}"  (input)="search($event)" (blur)="blurred.emit()" [matAutocomplete]="auto" #trigger="matAutocompleteTrigger" [placeholder]="placeholder()" autocomplete="off"><app-icon name="chevron" class="orq-combo-arrow"/></div>
+<div class="orq-combo"><input [attr.id]="inputId()" type="text" [attr.aria-label]="label()" [attr.aria-invalid]="invalid()" [attr.aria-describedby]="describedBy()" [disabled]="disabled()" [ngModel]="value()||null" [ngModelOptions]="{standalone:true}"  (input)="search($event)" (blur)="blurred.emit()" [matAutocomplete]="auto" #trigger="matAutocompleteTrigger" [placeholder]="placeholder()" autocomplete="off"><app-icon name="chevron" class="orq-combo-arrow"/></div>
 <mat-autocomplete #auto="matAutocomplete" class="orq-catalog-panel" [displayWith]="display" [requireSelection]="true" (optionSelected)="select($event.option.value,trigger)" (closed)="restore(trigger)">@if(allowEmpty()){<mat-option (click)="cancelLabelActivation($event)" value="">{{emptyLabel()}}</mat-option>}@for(o of filtered().slice(0,200);track o.value){<mat-option (click)="cancelLabelActivation($event)" [value]="o.value">{{o.label}}</mat-option>}@if(filtered().length===0){<mat-option (click)="cancelLabelActivation($event)" disabled>Sin coincidencias</mat-option>}@else if(filtered().length>200){<mat-option (click)="cancelLabelActivation($event)" disabled>Escribe más caracteres para encontrar otras opciones.</mat-option>}</mat-autocomplete>`,
-  styles: [`:host{display:block;min-width:0}`],
+  styleUrl: './catalog-select.component.css',
 })
 export class CatalogSelectComponent {
   readonly allowEmpty = input(true);
   readonly options = input.required<readonly CatalogOption[]>();
   readonly value = input<string | null>(null);
+  readonly inputId = input<string | null>(null);
   readonly label = input('Seleccionar');
   readonly placeholder = input('Seleccionar o buscar');
   readonly emptyLabel = input('Sin selección');
   readonly disabled = input(false);
   readonly invalid = input(false);
+  readonly describedBy = input<string | null>(null);
   readonly valueChange = output<string>();
   readonly blurred = output<void>();
   readonly query = signal('');

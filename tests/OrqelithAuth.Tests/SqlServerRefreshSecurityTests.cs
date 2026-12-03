@@ -1,3 +1,5 @@
+using Orqelith.Tests.Shared;
+using OrqelithAuth.Modules.Users.Services;
 using System;
 using System.Linq;
 using System.Threading.Tasks;
@@ -36,17 +38,7 @@ public class SqlServerRefreshSecurityTests
     {
         var raw = Environment.GetEnvironmentVariable("ORQELITH_TEST_SQL_CONNECTION")
             ?? throw new InvalidOperationException("Falta ORQELITH_TEST_SQL_CONNECTION.");
-        var csb = new SqlConnectionStringBuilder(raw);
-        var host = csb.DataSource.Trim();
-        var local = host.Equals("localhost", StringComparison.OrdinalIgnoreCase) ||
-                    host.Equals(".", StringComparison.OrdinalIgnoreCase) ||
-                    host.Equals("(local)", StringComparison.OrdinalIgnoreCase) ||
-                    host.Equals("127.0.0.1", StringComparison.OrdinalIgnoreCase) ||
-                    host.StartsWith(".\\", StringComparison.OrdinalIgnoreCase) ||
-                    host.StartsWith("localhost\\", StringComparison.OrdinalIgnoreCase);
-        if (!local)
-            throw new InvalidOperationException("Las pruebas solo admiten SQL Server local.");
-        csb.InitialCatalog = "OrqelithAuthTests_" + Guid.NewGuid().ToString("N");
+        var csb = SqlTestDatabase.Create(raw, "OrqelithAuthTests_", SqlTestHost.LocalInstance);
         csb.ApplicationName = "Orqelith_Auth_xUnit";
         var options = new DbContextOptionsBuilder<AuthDbContext>().UseSqlServer(csb.ConnectionString).Options;
         var userId = Guid.NewGuid();
@@ -117,11 +109,7 @@ public class SqlServerRefreshSecurityTests
     {
         var raw = Environment.GetEnvironmentVariable("ORQELITH_TEST_SQL_CONNECTION")
             ?? throw new InvalidOperationException("Falta ORQELITH_TEST_SQL_CONNECTION.");
-        var csb = new SqlConnectionStringBuilder(raw);
-        if (!string.Equals(csb.DataSource, "localhost", StringComparison.OrdinalIgnoreCase) ||
-            !string.Equals(csb.InitialCatalog, "master", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("Solo SQL local aislado (localhost/master).");
-        csb.InitialCatalog = "OrqelithAuthTests_" + Guid.NewGuid().ToString("N");
+        var csb = SqlTestDatabase.Create(raw, "OrqelithAuthTests_", SqlTestHost.LocalhostMaster);
         csb.ApplicationName = "Orqelith_Auth_RefreshDelivery_xUnit";
         var options = new DbContextOptionsBuilder<AuthDbContext>().UseSqlServer(csb.ConnectionString).Options;
         var userId = Guid.NewGuid();
@@ -173,7 +161,7 @@ public class SqlServerRefreshSecurityTests
                 var manager = new Mock<UserManager<Usuario>>(Mock.Of<IUserStore<Usuario>>(), null!, null!, null!, null!, null!, null!, null!, null!);
                 manager.Setup(x => x.IsInRoleAsync(It.IsAny<Usuario>(), global::OrqelithCommon.Constants.Roles.AdministradorGlobal)).ReturnsAsync(true);
                 manager.Setup(x => x.GetRolesAsync(It.IsAny<Usuario>())).ReturnsAsync(new List<string> { global::OrqelithCommon.Constants.Roles.AdministradorGlobal });
-                var auth = new AuthService(manager.Object, Mock.Of<IUsuarioRepository>(), new RefreshTokenRepository(db), jwt, db);
+                var auth = new AuthService(manager.Object, Mock.Of<IUsuarioService>(), new RefreshTokenRepository(db), jwt, new AuthRepository(db));
                 return await auth.RefreshAsync(new RefreshTokenDto
                 {
                     RefreshToken = original,

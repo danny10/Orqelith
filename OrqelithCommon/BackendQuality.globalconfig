@@ -1,0 +1,11 @@
+is_global = true
+# Forward a caller token whenever the operation is cancellable.
+dotnet_diagnostic.CA2016.severity = warning
+
+# Preserve original exception stacks and avoid incorrect ValueTask consumption.
+dotnet_diagnostic.CA2200.severity = error
+dotnet_diagnostic.CA2012.severity = error
+# Structured log templates, exact stream reads and disposal are reviewed at build.
+dotnet_diagnostic.CA2254.severity = warning
+dotnet_diagnostic.CA2022.severity = warning
+dotnet_diagnostic.CA2000.severity = warning

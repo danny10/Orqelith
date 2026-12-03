@@ -86,6 +86,13 @@ describe('workflow boundaries', () => {
     ).toBe(false);
     expect(workflowAccess(tokens('flujos.access')).access).toBe(false);
   });
+  it('rejects malformed JWT payloads for workflow admission', () => {
+    for (const payload of ['bad', 'e30', 'W10']) {
+      expect(
+        workflowAccess({ ...tokens('flujos.resolver'), accessToken: `x.${payload}.x` }).access,
+      ).toBe(false);
+    }
+  });
   it('keeps existing administrator grant', () => {
     expect(workflowAccess(tokens('usuarios.manage', ['AdministradorEmpresa'])).admin).toBe(true);
     expect(workflowAccess(tokens('usuarios.manage')).access).toBe(false);

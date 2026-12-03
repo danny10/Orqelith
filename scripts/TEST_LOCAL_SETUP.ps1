@@ -1,4 +1,4 @@
-﻿#Requires -Version 5.1
+#Requires -Version 5.1
 [CmdletBinding()]
 param()
 $ErrorActionPreference = 'Stop'
@@ -16,7 +16,7 @@ function Assert-Throws([scriptblock]$Action, [string]$Description) {
     try { & $Action | Out-Null } catch { $failed = $true }
     Assert-True $failed $Description
 }
-foreach ($name in 'LOCAL_CONFIG.ps1','BOOTSTRAP_INPUT.ps1','SETUP_WINDOWS.ps1','INICIAR_LOCAL.ps1','CREAR_ADMIN_GLOBAL_LOCAL.ps1','ROTAR_JWT_LOCAL_SEGURO.ps1','TEST_LOCAL_SETUP.ps1') {
+foreach ($name in 'LOCAL_CONFIG.ps1','BOOTSTRAP_INPUT.ps1','SETUP_WINDOWS.ps1','INICIAR_LOCAL.ps1','CREAR_ADMIN_GLOBAL_LOCAL.ps1','ROTAR_JWT_LOCAL_SEGURO.ps1','01_PrepararBases.ps1','TEST_LOCAL_SETUP.ps1') {
     $tokens = $null; $errors = $null
     [void][System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot $name),[ref]$tokens,[ref]$errors)
     Assert-True ($errors.Count -eq 0) "Parse $name"
@@ -38,6 +38,22 @@ Assert-True (-not (Test-TramavirelBootstrapPasswordMatch $valid ($valid + ' ')))
 $valid = $null
 $services = @(Get-TramavirelServices)
 Assert-True ($services.Count -eq 3) 'Three services'
+Assert-True ((($services | ForEach-Object { $_.Count }) -join ',') -ceq '20,8,10') 'Expected current migration counts'
+foreach ($service in $services) {
+    $ids = @(Get-TramavirelMigrationIds $root $service)
+    Assert-True ($ids.Count -eq $service.Count) "Migration inventory: $($service.Project)"
+}
+Assert-True ((Get-TramavirelMigrationIds $root $services[0]) -contains '20261130190000_MfaReplayAndRecovery') 'Auth MFA migration present'
+Assert-True ((Get-TramavirelMigrationIds $root $services[0]) -contains '20261201100000_DurablePasswordRecovery') 'Auth durable recovery migration present'
+Assert-True ((Get-TramavirelMigrationIds $root $services[2]) -contains '20261130230000_FinancialIntegrityConstraints') 'Cobros financial integrity migration present'
+Assert-True (Test-TramavirelMigrationHistory @('one','two') @('one','two')) 'Exact migration history accepted'
+Assert-True (-not (Test-TramavirelMigrationHistory @('one','two') @('one','other'))) 'Wrong migration ID rejected despite same count'
+Assert-True (-not (Test-TramavirelMigrationHistory @('one','two') @('one'))) 'Pending migration rejected'
+Assert-True (-not (Test-TramavirelMigrationHistory @('one') @('one','two'))) 'Unexpected migration rejected'
+$legacySetup = Get-Content -LiteralPath (Join-Path $PSScriptRoot '01_PrepararBases.ps1') -Raw
+Assert-True ($legacySetup -notmatch 'dotnet ef|SetEnvironmentVariable|Set-Content') 'Legacy setup cannot migrate or overwrite configuration directly'
+$rotation = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'ROTAR_JWT_LOCAL_SEGURO.ps1') -Raw
+Assert-True ($rotation -notmatch 'dotnet user-secrets (set|init)') 'Rotation never passes key in command line or changes shared User Secrets' 
 # Exercise the build sequence with a scoped mock, never compiling or starting an API.
 & {
     $calls = New-Object 'System.Collections.Generic.List[string]'
@@ -65,7 +81,9 @@ Assert-True ($services.Count -eq 3) 'Three services'
     } finally { $global:LASTEXITCODE = $oldExitCode }
 }
 $startupSource = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'INICIAR_LOCAL.ps1') -Raw
-Assert-True ($startupSource.IndexOf('Build-TramavirelServices -Root') -lt $startupSource.IndexOf('Start-TramavirelTerminal $command')) 'Builds precede terminal launches (source check)'
+Assert-True ($startupSource.Contains('Build-TramavirelServices -Root') -and $startupSource.Contains('Start-TramavirelTerminal $command') -and $startupSource.IndexOf('Build-TramavirelServices -Root') -lt $startupSource.IndexOf('Start-TramavirelTerminal $command')) 'Builds precede terminal launches outside validation delegation (source check)'
+Assert-True ($startupSource.Contains('INICIAR_VALIDACION.ps1')) 'Validation-specific startup preserved'
+Assert-True ($startupSource.Contains('Assert-TramavirelAppliedMigrations')) 'Fresh startup checks schema before launch' 
 Assert-True (([regex]::Matches($startupSource, 'dotnet run --project [^\r\n]+? --no-build')).Count -eq 2) 'Both launch paths disable builds (source check)'
 Assert-True ((($services | ForEach-Object { $_.Database }) -join ',') -ceq 'TramavirelAuthDb,TramavirelClientesDb,TramavirelCobrosDb') 'New database names'
 foreach ($service in $services) {

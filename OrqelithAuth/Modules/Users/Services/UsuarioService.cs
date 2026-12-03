@@ -1,3 +1,4 @@
+using System.Threading;
 using System;
 using System.Linq;
 using Microsoft.EntityFrameworkCore;
@@ -15,20 +16,22 @@ public sealed class UsuarioService : IUsuarioService
 {
     private readonly IUsuarioRepository _repository;
     private readonly UserManager<Usuario> _userManager;
-    private readonly AuthDbContext? _db;
-    public UsuarioService(IUsuarioRepository repository, UserManager<Usuario> userManager, AuthDbContext? db = null)
+    public UsuarioService(IUsuarioRepository repository, UserManager<Usuario> userManager)
     {
         _repository = repository;
         _userManager = userManager;
-        _db = db;
     }
-    public async Task<UsuarioDto> GetByIdAsync(Guid id)
+    public Task<Usuario?> FindByEmailAsync(string email) => _repository.FindByEmailAsync(email);
+
+    public async Task<UsuarioDto> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
+        ct.ThrowIfCancellationRequested();
         var usuario = await _repository.FindByIdAsync(id) ?? throw new NotFoundException("Usuario no encontrado.");
+        ct.ThrowIfCancellationRequested();
         var roles = await _userManager.GetRolesAsync(usuario);
-        var displayed = _db is null || roles.Contains(OrqelithCommon.Constants.Roles.AdministradorGlobal)
-            ? roles.ToArray() : await _db.Membresias.Where(m => m.UsuarioId == id && m.Activa && m.Organizacion.Activa)
-                .Select(m => m.Rol).Distinct().ToArrayAsync();
+        ct.ThrowIfCancellationRequested();
+        var displayed = roles.Contains(OrqelithCommon.Constants.Roles.AdministradorGlobal)
+            ? roles.ToArray() : await _repository.ActiveRolesAsync(id, ct);
         return new UsuarioDto(usuario.Id, usuario.NombreCompleto, usuario.Email ?? string.Empty, usuario.Activo, displayed, usuario.EmailConfirmed, usuario.TwoFactorEnabled, DatosPersonales.Read(usuario));
     }
 }

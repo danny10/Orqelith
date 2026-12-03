@@ -1,3 +1,4 @@
+import { Roles } from '../../core/auth/roles';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { SessionStore } from '../../core/auth/session.store';
 import { GlobalOrganizationsComponent } from './global-organizations.component';
@@ -14,5 +15,5 @@ import { OrganizationDetailComponent } from './organization-detail.component';
 })
 export class OrganizationsComponent {
   readonly session = inject(SessionStore);
-  readonly isGlobal = computed(() => this.session.roles().includes('AdministradorGlobal'));
+  readonly isGlobal = computed(() => this.session.roles().includes(Roles.globalAdmin));
 }

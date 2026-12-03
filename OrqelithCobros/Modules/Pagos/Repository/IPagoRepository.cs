@@ -11,10 +11,7 @@ namespace OrqelithCobros.Modules.Pagos.Repository;
 public interface IPagoRepository
 {
     Task<Pago?> GetPorIdempotenciaAsync(Guid usuarioId, string clave);
-    Task<Cobro> ObtenerCobroAutorizadoAsync(Guid cobroId, Guid usuarioId, CancellationToken cancellationToken = default);
-    Task<Pago> RegistrarAsync(Pago pago, bool esPagoTotal, Guid usuarioId);
-    Task<(int Total, IReadOnlyList<Pago> Registros)> ObtenerHistorialAsync(Guid cobroId, MovimientosListRequestDto request, CancellationToken cancellationToken = default);
-
     Task<Cobro> ObtenerCobroAutorizadoAsync(Guid cobroId, Guid usuarioId, bool esAdministrador, CancellationToken cancellationToken = default);
     Task<Pago> RegistrarAsync(Pago pago, bool esPagoTotal, Guid usuarioId, bool esAdministrador);
+    Task<(int Total, IReadOnlyList<Pago> Registros)> ObtenerHistorialAsync(Guid cobroId, MovimientosListRequestDto request, CancellationToken cancellationToken = default);
 }

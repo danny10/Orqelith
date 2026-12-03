@@ -1,5 +1,6 @@
+import { sameRows } from '../../shared/ui/list-snapshot';
 import { IconComponent } from '../../shared/ui/icon.component';
-import { foregroundRefreshEvents } from '../../shared/ui/foreground-refresh';
+import { foregroundRefreshEvents, SilentRefreshGate } from '../../shared/ui/foreground-refresh';
 import { NotificationService } from '../../shared/ui/notification.service';
 import { SkeletonComponent } from '../../shared/ui/skeleton.component';
 import { readPageSize, writePageSize } from '../../shared/ui/page-preferences';
@@ -12,11 +13,11 @@ import {
 } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { PaginationComponent } from '../../shared/ui/pagination.component';
-import { MatSortModule, Sort } from '@angular/material/sort';
-import { MatTableModule } from '@angular/material/table';
+import type { Sort } from '@angular/material/sort';
+import { SortHeaderComponent } from '../../shared/ui/sort-header.component';
 import { Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { EMPTY, Subject, catchError, filter, finalize, switchMap, take } from 'rxjs';
+import { EMPTY, Observable, Subject, catchError, filter, finalize, switchMap, take } from 'rxjs';
 import { UserSession } from '../../core/api/contracts';
 import { AuthService } from '../../core/auth/auth.service';
 
@@ -48,7 +49,7 @@ export class SessionConfirmComponent {
 @Component({
   selector: 'app-sessions',
   standalone: true,
-  imports: [MatButtonModule, PaginationComponent, MatSortModule, MatTableModule, SkeletonComponent],
+  imports: [MatButtonModule, PaginationComponent, SortHeaderComponent, SkeletonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="content sessions-page">
@@ -67,35 +68,32 @@ export class SessionConfirmComponent {
         </div>
       }
       @if(initialLoading()){<app-skeleton label="Consultando sesiones" [rows]="4"/>}
-      <div class="table-wrap sessions-table-wrapper" [attr.aria-busy]="initialLoading()">
-        <table class="orq-data-table" mat-table matSort [dataSource]="sessions()"
-               [matSortActive]="sortField()" [matSortDirection]="sortDirection()"
-               (matSortChange)="changeSort($event)" aria-label="Sesiones de usuario">
-          <ng-container matColumnDef="sesion">
-            <th mat-header-cell *matHeaderCellDef>Sesión</th>
-            <td mat-cell *matCellDef="let item">
-              <strong>{{ isCurrent(item) ? 'Sesión de este dispositivo' : 'Otra sesión' }}</strong>
-              @if (isCurrent(item)) { <span class="session-current">Actual</span> }
-            </td>
-          </ng-container>
-          <ng-container matColumnDef="fechaCreacionUtc">
-            <th mat-header-cell *matHeaderCellDef mat-sort-header>Creada</th>
-            <td mat-cell *matCellDef="let item">{{ formatDate(item.fechaCreacionUtc) }}</td>
-          </ng-container>
-          <ng-container matColumnDef="expiraUtc">
-            <th mat-header-cell *matHeaderCellDef mat-sort-header>Vence</th>
-            <td mat-cell *matCellDef="let item">{{ formatDate(item.expiraUtc) }}</td>
-          </ng-container>
-          <ng-container matColumnDef="action">
-            <th mat-header-cell *matHeaderCellDef>Acción</th>
-            <td mat-cell *matCellDef="let item">
-              <button mat-stroked-button type="button" [disabled]="pending()" (click)="revoke(item)">
-                {{ isCurrent(item) ? 'Cerrar esta sesión' : 'Revocar' }}
-              </button>
-            </td>
-          </ng-container>
-          <tr mat-header-row *matHeaderRowDef="columns"></tr>
-          <tr mat-row *matRowDef="let row; columns: columns"></tr>
+      <div class="table-wrap sessions-table-wrapper" tabindex="0" role="region" aria-label="Desplazamiento de sesiones de usuario" [attr.aria-busy]="initialLoading()">
+        <table class="orq-data-table" aria-label="Sesiones de usuario">
+          <thead><tr>
+            <th scope="col">Sesión</th>
+            <th scope="col" [attr.aria-sort]="sortField() === 'fechaCreacionUtc' ? (sortDirection() === 'asc' ? 'ascending' : 'descending') : null">
+              <app-sort-header field="fechaCreacionUtc" label="Creada" [active]="sortField() === 'fechaCreacionUtc'" [direction]="sortDirection()" (sortChange)="sortBy($event)"/>
+            </th>
+            <th scope="col" [attr.aria-sort]="sortField() === 'expiraUtc' ? (sortDirection() === 'asc' ? 'ascending' : 'descending') : null">
+              <app-sort-header field="expiraUtc" label="Vence" [active]="sortField() === 'expiraUtc'" [direction]="sortDirection()" (sortChange)="sortBy($event)"/>
+            </th>
+            <th scope="col">Acción</th>
+          </tr></thead>
+          <tbody>
+            @for (item of sessions(); track item.sesionId) {
+              <tr>
+                <td><strong>{{ isCurrent(item) ? 'Sesión de este dispositivo' : 'Otra sesión' }}</strong>
+                  @if (isCurrent(item)) { <span class="session-current">Actual</span> }
+                </td>
+                <td>{{ formatDate(item.fechaCreacionUtc) }}</td>
+                <td>{{ formatDate(item.expiraUtc) }}</td>
+                <td><button mat-stroked-button type="button" [disabled]="pending()" (click)="revoke(item)">
+                  {{ isCurrent(item) ? 'Cerrar esta sesión' : 'Revocar' }}
+                </button></td>
+              </tr>
+            }
+          </tbody>
         </table>
         @if (initialLoading() && sessions().length === 0) { <p class="sessions-hint" aria-live="polite">Consultando sesiones…</p> }
         @if (!initialLoading() && sessions().length === 0 && !error()) { <p class="sessions-hint">No hay sesiones activas.</p> }
@@ -104,17 +102,7 @@ export class SessionConfirmComponent {
         [size]="pageSize()" [busy]="initialLoading()" (pageChange)="changePage($event)" (sizeChange)="changeSize($event)"/>
     </section>
   `,
-  styles: [
-    `
-    .sessions-table-toolbar {display:flex; justify-content:space-between; flex-wrap:wrap; align-items:center; gap:12px; margin:20px 0}
-    .sessions-auto {color:var(--text-muted, #64748b); font-size:.88rem}
-    .sessions-table-wrapper {overflow-x:auto}
-    table {width:100%; min-width:720px; background:transparent}
-    .session-current {display:inline-block; margin-left:10px; padding:3px 9px; border-radius:15px; background:#d1fae5; color:#065f46; font-size:.78rem; font-weight:700}
-    .sessions-error {display:flex;align-items:center;gap:12px;color:#b91c1c;margin:12px 0}
-    .sessions-hint {padding:25px; text-align:center}
-  `,
-  ],
+  styleUrl: './sessions.component.css',
 })
 export class SessionsComponent {
   private readonly auth = inject(AuthService);
@@ -139,7 +127,7 @@ export class SessionsComponent {
   // cuando el usuario cambia pagina u orden, sin tocar las revocaciones.
   private readonly listRequests = new Subject<{ silent: boolean }>();
   private listInFlight = false;
-  private lastSilentRequestAt = 0;
+  private readonly silentRefresh = new SilentRefreshGate();
 
   private readonly dateFormat = new Intl.DateTimeFormat('es-CO', {
     timeZone: 'America/Bogota',
@@ -175,17 +163,14 @@ export class SessionsComponent {
       .subscribe((result) => {
         const actual = this.sessions();
         const nuevos = result.registros;
-        const cambiaron =
-          actual.length !== nuevos.length ||
-          actual.some((sesion, indice) => {
-            const otra = nuevos[indice];
-            return (
-              !otra ||
-              sesion.sesionId !== otra.sesionId ||
-              sesion.fechaCreacionUtc !== otra.fechaCreacionUtc ||
-              sesion.expiraUtc !== otra.expiraUtc
-            );
-          });
+        const cambiaron = !sameRows(
+          actual,
+          nuevos,
+          (session, other) =>
+            session.sesionId === other.sesionId &&
+            session.fechaCreacionUtc === other.fechaCreacionUtc &&
+            session.expiraUtc === other.expiraUtc,
+        );
         if (cambiaron) this.sessions.set(nuevos);
         if (this.total() !== result.totalRegistros) this.total.set(result.totalRegistros);
         if (this.error() !== null) this.error.set(null);
@@ -210,10 +195,12 @@ export class SessionsComponent {
   load(silent = false): void {
     if (!this.auth.session.loggedIn()) return;
     if (silent) {
-      if (document.visibilityState !== 'visible' || this.pending() || this.listInFlight) return;
-      const now = Date.now();
-      if (now - this.lastSilentRequestAt < 10_000) return;
-      this.lastSilentRequestAt = now;
+      if (
+        !this.silentRefresh.tryStart(
+          document.visibilityState === 'visible' && !this.pending() && !this.listInFlight,
+        )
+      )
+        return;
     }
     // Los cambios manuales NUNCA se bloquean por una consulta en segundo plano.
     // La ultima peticion tiene prioridad y las filas anteriores quedan visibles.
@@ -231,6 +218,13 @@ export class SessionsComponent {
     this.changePage(1);
   }
 
+  sortBy(field: string): void {
+    this.changeSort({
+      active: field,
+      direction: this.sortField() === field && this.sortDirection() === 'asc' ? 'desc' : 'asc',
+    });
+  }
+
   changeSort(event: Sort): void {
     const field = event.active === 'expiraUtc' ? 'expiraUtc' : 'fechaCreacionUtc';
     this.sortField.set(field);
@@ -243,77 +237,72 @@ export class SessionsComponent {
     if (success) this.notifications.success('Operación completada', description);
     else this.notifications.error('No se pudo completar la operación', description);
   }
-  revoke(item: UserSession): void {
+  private confirmOperation(
+    data: ConfirmData,
+    request: () => Observable<unknown>,
+    success: () => void,
+    failure: string,
+  ): void {
     if (this.pending()) return;
-    const current = this.isCurrent(item);
+    this.pending.set(true);
     const reference = this.dialog.open(SessionConfirmComponent, {
       width: '440px',
       maxWidth: 'calc(100vw - 32px)',
       panelClass: 'orq-confirm-dialog',
-      data: {
+      data,
+    });
+    reference
+      .afterClosed()
+      .pipe(
+        take(1),
+        filter((confirmed) => confirmed === true),
+        switchMap(() => {
+          this.error.set(null);
+          return request();
+        }),
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.pending.set(false)),
+      )
+      .subscribe({ next: success, error: () => this.operationResult(false, failure) });
+  }
+
+  revoke(item: UserSession): void {
+    const current = this.isCurrent(item);
+    this.confirmOperation(
+      {
         title: current ? 'Cerrar esta sesión' : 'Revocar sesión',
         description: current
           ? 'Se cerrará tu sesión actual y volverás al inicio de sesión. ¿Deseas continuar?'
           : 'Este acceso dejará de estar autorizado. El otro navegador será desconectado al comprobar su sesión. ¿Deseas continuar?',
         confirmLabel: current ? 'Cerrar sesión' : 'Revocar acceso',
-      } satisfies ConfirmData,
-    });
-    reference
-      .afterClosed()
-      .pipe(
-        take(1),
-        filter((confirmed) => confirmed === true),
-        switchMap(() => {
-          this.pending.set(true);
-          this.error.set(null);
-          return this.auth
-            .revokeSession(item.sesionId)
-            .pipe(finalize(() => this.pending.set(false)));
-        }),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe({
-        next: () => {
-          if (current) {
-            this.auth.session.clear();
-            void this.router.navigateByUrl('/auth/login');
-          } else {
-            this.load();
-            this.operationResult(true, 'Sesión revocada.');
-          }
-        },
-        error: () => this.operationResult(false, 'No fue posible revocar la sesión.'),
-      });
+      },
+      () => this.auth.revokeSession(item.sesionId),
+      () => {
+        if (current) {
+          this.auth.session.clear();
+          void this.router.navigateByUrl('/auth/login');
+        } else {
+          this.load();
+          this.operationResult(true, 'Sesión revocada.');
+        }
+      },
+      'No fue posible revocar la sesión.',
+    );
   }
 
   revokeAll(): void {
-    if (this.pending()) return;
-    const reference = this.dialog.open(SessionConfirmComponent, {
-      width: '440px',
-      maxWidth: 'calc(100vw - 32px)',
-      panelClass: 'orq-confirm-dialog',
-      data: {
+    this.confirmOperation(
+      {
         title: 'Cerrar todas las sesiones',
         description:
           'Esta acción cerrará todas tus sesiones, incluida la actual. ¿Deseas continuar?',
         confirmLabel: 'Cerrar todas',
-      } satisfies ConfirmData,
-    });
-    reference
-      .afterClosed()
-      .pipe(
-        take(1),
-        filter((confirmed) => confirmed === true),
-        switchMap(() => {
-          this.pending.set(true);
-          this.error.set(null);
-          return this.auth.logoutAll().pipe(finalize(() => this.pending.set(false)));
-        }),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe({
-        next: () => void this.router.navigateByUrl('/auth/login'),
-        error: () => this.operationResult(false, 'No fue posible cerrar todas las sesiones.'),
-      });
+      },
+      () => this.auth.logoutAll(),
+      () => {
+        void this.router.navigateByUrl('/auth/login');
+      },
+      'No fue posible cerrar todas las sesiones.',
+    );
   }
 }

@@ -6,6 +6,10 @@ namespace OrqelithCobros.Modules.Cobros.Dto;
 
 public sealed class CobrosListRequestDto : ListRequestDto
 {
+    public Guid? Id
+    {
+        get; set;
+    }
     public Guid? PersonaId
     {
         get; set;

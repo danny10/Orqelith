@@ -116,7 +116,11 @@ namespace OrqelithCobros.Migrations
 
                     b.HasIndex("UsuarioId");
 
-                    b.ToTable("Cobro");
+                    b.ToTable("Cobro", t =>
+                    {
+                        t.HasCheckConstraint("CK_Cobro_IMPORTES", "[VALOR_TOTAL] > 0 AND [SALDO_PENDIENTE] >= 0 AND [SALDO_PENDIENTE] <= [VALOR_TOTAL]");
+                        t.HasCheckConstraint("CK_Cobro_MONEDA", "LEN([MONEDA]) = 3");
+                    });
                 });
 
             modelBuilder.Entity("OrqelithCobros.Modules.Cobros.Entities.IdempotencyRecord", b =>
@@ -259,7 +263,11 @@ namespace OrqelithCobros.Migrations
                         .HasFilter("[ORGANIZACION_ID] IS NOT NULL")
                         .IsUnique();
 
-                    b.ToTable("Pago");
+                    b.ToTable("Pago", t =>
+                    {
+                        t.HasCheckConstraint("CK_Pago_IMPORTES", "[MONTO] > 0 AND [SALDO_ANTERIOR] > 0 AND [SALDO_POSTERIOR] >= 0 AND [SALDO_POSTERIOR] = [SALDO_ANTERIOR] - [MONTO]");
+                        t.HasCheckConstraint("CK_Pago_TIPO_MOVIMIENTO", "([TIPO_MOVIMIENTO] = 1 AND [SALDO_POSTERIOR] > 0) OR ([TIPO_MOVIMIENTO] = 2 AND [SALDO_POSTERIOR] = 0)");
+                    });
                 });
 
             modelBuilder.Entity("OrqelithCobros.Modules.Cobros.Entities.IdempotencyRecord", b =>
