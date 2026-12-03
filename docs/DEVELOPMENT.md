@@ -1,5 +1,7 @@
 # Local development guide
 
+This guide covers day-to-day maintenance of an existing installation; use [SETUP](SETUP.md) for first-time download, installation and database creation. Do not rerun setup to start an existing installation.
+
 ## Requirements
 
 - .NET SDK 10 and the repository-pinned local `dotnet-ef` tool (`dotnet tool restore`).
@@ -25,7 +27,7 @@ Configure `Services:ClientesBaseUrl` for Cobros to `http://localhost:5102/` **on
 3. From solution root: `dotnet restore Orqelith.sln`; restore the tool with `dotnet tool restore` when migrations are needed.
 4. **Only when intentionally updating Tramavirel databases**, run the three `dotnet ef database update` commands in [Data model](DATA-MODEL.md). Review the target of each command first.
 5. Use the shared Visual Studio launch profile or start the APIs with `dotnet run --project ./OrqelithAuth --launch-profile http` (and similarly Clientes, Cobros).
-6. Open `http://localhost:5101/swagger`, `http://localhost:5102/swagger`, `http://localhost:5103/swagger` in Development. Check `GET /health` on each port; these health endpoints are shallow probes only.
+6. Open `http://localhost:5101/swagger`, `http://localhost:5102/swagger`, `http://localhost:5103/swagger` in Development. Check `GET /health` (process liveness) and `GET /health/ready` (dependency readiness) on each port.
 7. Import `postman/Orqelith.postman_collection.json` for an ordered demonstration. Use only invented data, and clear session values before re-exporting.
 
 ## Work conventions
@@ -45,7 +47,7 @@ C#: four spaces, recommended 120 characters; `.editorconfig` and `dotnet format 
 
 ## Current references
 
-[Setup](SETUP.md) · [Project structure](ARCHITECTURE.md#repository-structure) · [Postman](POSTMAN.md) · [HTTP route inventory](API-ROUTES.md) · [Backup and recovery](BACKUP-RECOVERY.md).
+[Setup](SETUP.md) · [Project structure](ARCHITECTURE.md#repository-structure) · [Postman](../postman/TESTING-GUIDE.md) · [HTTP route inventory](API-ROUTES.md) · [Backup and recovery](BACKUP-RECOVERY.md).
 
 ## Version management
 

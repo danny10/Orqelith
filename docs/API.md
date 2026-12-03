@@ -1,8 +1,10 @@
 # HTTP API reference
 
+This guide explains contracts, permissions and behavior; see [API-ROUTES](API-ROUTES.md) for the complete route inventory.
+
 ## Conventions
 
-Local development (from `launchSettings.json`): Auth `http://localhost:5101`, Clientes `http://localhost:5102`, Cobros `http://localhost:5103`. Swagger is available at `/swagger` **only in Development**. Each API exposes anonymous `GET /health`; its response reports process availability, not SQL/dependency readiness.
+Local development (from `launchSettings.json`): Auth `http://localhost:5101`, Clientes `http://localhost:5102`, Cobros `http://localhost:5103`. Swagger is available at `/swagger` **only in Development**. Each API exposes anonymous `GET /health` (process liveness) and `GET /health/ready` (dependency readiness). Liveness does not establish SQL/dependency readiness.
 
 Unless explicitly marked **Public**, routes require `Authorization: Bearer <ACCESS_TOKEN>`. Current roles include `AdministradorGlobal`, `AdministradorEmpresa`, `Operador` and `Consulta`, subject to specific permissions and a validated organization context. Public registration is disabled (403). Personal accounts are provisioned by an authorized Global administrator.
 
@@ -84,7 +86,7 @@ Some successful controller actions wrap results in `{ "success": true, "message"
 
 Handled application exceptions use `application/problem+json` with `status`, `title`, `detail`, `instance` and `traceId`; the response header `X-Trace-Id` contains the request trace identifier. Internal exceptions do not expose their stack traces in the HTTP response.
 
-See [Security](SECURITY.md) for the current authorization boundaries and [Data model](DATA-MODEL.md) for enum meanings.
+See [Security](SECURITY-HARDENING.md) for the current authorization boundaries and [Data model](DATA-MODEL.md) for enum meanings.
 
 ## Secure session transport and acceptance
 See [hardening and acceptance](SECURITY-HARDENING.md). JSON refresh is Development-only for non-browser clients; Angular uses an HttpOnly cookie.
@@ -114,7 +116,7 @@ The administrative lists above use POST with JSON filters (`pagina`, `tamanoPagi
 
 ## Current references
 
-[Setup](SETUP.md) · [Project structure](ARCHITECTURE.md#repository-structure) · [Postman](POSTMAN.md) · [HTTP route inventory](API-ROUTES.md) · [Backup and recovery](BACKUP-RECOVERY.md).
+[Setup](SETUP.md) · [Project structure](ARCHITECTURE.md#repository-structure) · [Postman](../postman/TESTING-GUIDE.md) · [HTTP route inventory](API-ROUTES.md) · [Backup and recovery](BACKUP-RECOVERY.md).
 
 ## Organization administration
 
@@ -126,7 +128,7 @@ Organization profile includes legal/trading name, country/type/number tax identi
 
 ### Routes and contracts
 
-Base `/api/organizaciones`: `POST /listar` (global; pagina,tamanoPagina,ordenCampo,ordenDireccion,busqueda,activa,pais,ciudad,moneda,tipoIdentificacion); `POST /` (datos,administradores[],activa); `GET /{id}` or `/actual`; `PATCH /{id}` (datos,rowVersion); `PATCH /{id}/estado` (activa,motivo,rowVersion); `POST /{id}/usuarios/listar`; `POST /{id}/usuarios` (usuario,rol,permisos); `PATCH /{id}/usuarios/{usuarioId}` (rol,permisos,activa,membresiaVersion); `POST /{id}/usuarios/{usuarioId}/invitacion`; `POST /auditoria/listar` (organizacionId,actorId,accion,entidad,desdeUtc,hastaUtc); `POST /mias`. All protected. Admin creation accepts email,nombreCompleto,password,vincularExistente,enviarInvitacion. JSON property names are camelCase. See the [Postman guide](POSTMAN.md) for examples.
+Base `/api/organizaciones`: `POST /listar` (global; pagina,tamanoPagina,ordenCampo,ordenDireccion,busqueda,activa,pais,ciudad,moneda,tipoIdentificacion); `POST /` (datos,administradores[],activa); `GET /{id}` or `/actual`; `PATCH /{id}` (datos,rowVersion); `PATCH /{id}/estado` (activa,motivo,rowVersion); `POST /{id}/usuarios/listar`; `POST /{id}/usuarios` (usuario,rol,permisos); `PATCH /{id}/usuarios/{usuarioId}` (rol,permisos,activa,membresiaVersion); `POST /{id}/usuarios/{usuarioId}/invitacion`; `POST /auditoria/listar` (organizacionId,actorId,accion,entidad,desdeUtc,hastaUtc); `POST /mias`. All protected. Admin creation accepts email,nombreCompleto,password,vincularExistente,enviarInvitacion. JSON property names are camelCase. See the [Postman guide](../postman/TESTING-GUIDE.md) for examples.
 
 Auth: `POST /api/auth/contexto/{id}` and `POST /api/auth/contexto/salir` (global only), body `{}`; both rotate credentials. New `ctx` claim identifies context generation, survives refresh and changes on enter/exit, preventing reuse of a previous JWT after reentering. Legacy tokens without ctx need a new login. Session ID, original start and absolute expiry remain unchanged. JWT 15m; actual inactivity 30m; absolute 8h; 5 incorrect password/MFA attempts lock for 15m; missing required MFA code does not increment failures. MFA proof remains for a valid session, not a rolling 60-minute window. Auth revalidates sessions, roles and tenant permissions; business services fail closed. Existing SignalR notifications revalidate recipients and periodically monitor sockets. Already in-flight requests require concurrency testing; do not equate revocation with cancellation of arbitrary work already authorized.
 

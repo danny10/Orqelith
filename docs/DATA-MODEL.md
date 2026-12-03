@@ -41,9 +41,9 @@ flowchart TD
 
 | Service | Migrations, in order |
 | --- | --- |
-| Auth | 18; `InitialCreate` … `ConcurrenciaMembresias` |
-| Clientes | 8; `InitialCreate` … `CanonicalDocumentIdentity` |
-| Cobros | 9; `InitialCreate` … `ConcurrenciaCobros` |
+| Auth | 20; `InitialCreate` … `20261201100000_DurablePasswordRecovery` |
+| Clientes | 8; `InitialCreate` … `20261201110000_CanonicalDocumentIdentity` |
+| Cobros | 10; `InitialCreate` … `20261130230000_FinancialIntegrityConstraints` |
 
 Migrations are committed as C# source and **run manually**. They are not called automatically by `Program.cs`. From the solution root, after checking private connection configuration and the exact SQL target:
 
@@ -55,6 +55,8 @@ dotnet ef database update --project ./OrqelithCobros --startup-project ./Orqelit
 ```
 
 **Safety rule:** never run these commands on an unverified server or reuse a stored connection belonging to another project. Do not modify generated snapshots by hand. The bootstrap script `scripts/01_PrepararBases.ps1` can change local configuration and run migrations; it must not be used as a harmless check.
+
+For model inspection without applying changes, run `dotnet ef migrations has-pending-model-changes` with the corresponding project, startup project and context. After an authorized update verify `__EFMigrationsHistory` and `/health/ready`. Downgrades require compatible code, keys and backup; never use a destructive downgrade to resolve schema differences. See [backup and recovery](BACKUP-RECOVERY.md).
 
 ## Administrative entities and events
 

@@ -1,5 +1,7 @@
 # Matriz de rutas HTTP y Postman
 
+Para reglas de negocio, permisos y DTO, consulta [contratos API](API.es.md).
+
 Inventario de rutas HTTP y correspondencias con la colección Postman. Los controladores y DTO vigentes son la fuente de verdad; SignalR y herramientas offline no son rutas REST.
 
 | Service | HTTP | Route | Controller / source | Postman |

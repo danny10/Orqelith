@@ -2,7 +2,7 @@
 
 [Versión en español](SECURITY-MULTITENANCY.es.md).
 
-See [organization administration](API.md) and [security and authorization](SECURITY.md) for applicable contracts and controls.
+See [organization administration](API.md) and [security and authorization](SECURITY-HARDENING.md) for applicable contracts and controls.
 
 ## Roles and responsibilities
 
@@ -44,4 +44,4 @@ Before updating existing databases, identify the TRAMAVIREL instance and databas
 
 ## Verification
 
-Use fictional organizations and data in isolated databases. Verify permitted access, denied cross-tenant access, revoked sessions, missing context and preserved data after an unauthorized attempt. See [Postman](POSTMAN.md) and [testing](TESTING.md).
+Use fictional organizations and data in isolated databases. Verify permitted access, denied cross-tenant access, revoked sessions, missing context and preserved data after an unauthorized attempt. See [Postman](../postman/TESTING-GUIDE.md) and [testing](TESTING.md).

@@ -58,7 +58,7 @@ sequenceDiagram
 - Charges and payments require a validated tenant context even for Global, with ownership scope for Operator and Consulta.
 - There is no message broker, event bus, distributed transaction or deployed API gateway in the reviewed code.
 - The shared symmetric JWT signing key must be configured consistently across APIs. Service-to-service requests currently forward the inbound Bearer token.
-- Sales, inventory, electronic invoicing and full commercial screens remain roadmap items. Angular administration is implemented.
+- Angular administration is implemented; future functional capabilities and boundaries are recorded in the [roadmap](ROADMAP.md).
 
 ## Business administration and events
 
@@ -96,7 +96,9 @@ The project currently has no measured production traffic, availability targets, 
 
 ## Technical compatibility
 
-Keep `Orqelith.sln`, .NET project paths/names, namespaces, assemblies, Angular/npm configuration, Postman identifiers/files, Docker, workflows, variables, API routes, headers, cookies, storage and MFA keys, JWT, existing databases and migrations. Fresh installations configure `TramavirelAuthDb`, `TramavirelClientesDb` and `TramavirelCobrosDb` without renaming existing databases. Do not perform a global Orqelith-to-Tramavirel replacement. The GitHub name and local folders remain unchanged for compatibility. Branding views use the local PNG.
+Keep `Orqelith.sln`, .NET project paths/names, namespaces, assemblies, Angular/npm configuration, Postman identifiers/files, Docker, workflows, API routes, headers, cookies, storage and MFA keys, JWT, existing databases and migrations. Fresh installations configure `TramavirelAuthDb`, `TramavirelClientesDb` and `TramavirelCobrosDb` without renaming existing databases. Do not perform a global Orqelith-to-Tramavirel replacement. The GitHub name and local folders remain unchanged for compatibility. Branding views use the local PNG.
+
+The three database connection variables are `TRAMAVIREL_AUTH_DB_CONNECTION_STRING`, `TRAMAVIREL_CLIENTES_DB_CONNECTION_STRING` and `TRAMAVIREL_COBROS_DB_CONNECTION_STRING`. Other identifiers are preserved; see [private configuration](DEVELOPMENT.md).
 
 The consolidated implementation shares the protected API middleware order and the remote-session transport for HTTP and SignalR. Each service still owns its persistence, health connectivity and business authorization. See [local validation results](TESTING.md#local-validation-results).
 

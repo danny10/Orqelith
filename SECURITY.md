@@ -18,7 +18,7 @@ This policy does not authorize testing against systems or data belonging to othe
 
 ### Technical references
 
-- [Security and authorization](docs/SECURITY.md)
+- [Security and authorization](docs/SECURITY-HARDENING.md)
 - [Security hardening](docs/SECURITY-HARDENING.md)
 - [Tenant boundaries](docs/SECURITY-MULTITENANCY.md)
 - [Testing](docs/TESTING.md)
@@ -42,7 +42,7 @@ Esta política no autoriza pruebas contra sistemas o datos ajenos. Evita la dene
 
 ### Referencias técnicas
 
-- [Seguridad y autorización](docs/SECURITY.es.md)
+- [Seguridad y autorización](docs/SECURITY-HARDENING.es.md)
 - [Endurecimiento de seguridad](docs/SECURITY-HARDENING.es.md)
 - [Aislamiento multiempresa (inglés)](docs/SECURITY-MULTITENANCY.md)
 - [Pruebas](docs/TESTING.es.md)

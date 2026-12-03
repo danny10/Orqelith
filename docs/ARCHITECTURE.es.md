@@ -58,7 +58,7 @@ sequenceDiagram
 - Cobros y Pagos requieren contexto de organización validado, incluso para Global, y aplican alcance de propietario para Operador/Consulta.
 - No se identificó broker, bus de eventos, transacciones distribuidas o gateway desplegado en la versión revisada.
 - Los servicios deben compartir configuración JWT coherente; Cobros reenvía el token del usuario al consultar Clientes.
-- Ventas, inventario, facturación electrónica y las interfaces comerciales completas siguen pendientes; la fase administrativa Angular está implementada.
+- La fase administrativa Angular está implementada; las capacidades futuras y sus límites se registran en el [roadmap](ROADMAP.es.md).
 
 ## Administración empresarial y eventos
 
@@ -94,7 +94,9 @@ No existen cargas, SLA, infraestructura administrada ni tráfico suficientes par
 
 ## Compatibilidad técnica
 
-Se conservan `Orqelith.sln`, las rutas y nombres de proyectos .NET, namespaces, ensamblados, configuración Angular/npm, identificadores y archivos Postman, Docker, workflows, variables, rutas de API, cabeceras, cookies, claves de almacenamiento y MFA, JWT, bases existentes y migraciones. Para una instalación nueva, los nombres de base `TramavirelAuthDb`, `TramavirelClientesDb` y `TramavirelCobrosDb` se configuran sin renombrar las existentes. No efectuar un reemplazo global de Orqelith por Tramavirel. El nombre de GitHub y las carpetas locales se mantienen por compatibilidad. Las vistas de marca utilizan el PNG local.
+Se conservan `Orqelith.sln`, las rutas y nombres de proyectos .NET, namespaces, ensamblados, configuración Angular/npm, identificadores y archivos Postman, Docker, workflows, rutas de API, cabeceras, cookies, claves de almacenamiento y MFA, JWT, bases existentes y migraciones. Para una instalación nueva, los nombres de base `TramavirelAuthDb`, `TramavirelClientesDb` y `TramavirelCobrosDb` se configuran sin renombrar las existentes. No efectuar un reemplazo global de Orqelith por Tramavirel. El nombre de GitHub y las carpetas locales se mantienen por compatibilidad. Las vistas de marca utilizan el PNG local.
+
+Las tres variables de conexión vigentes son `TRAMAVIREL_AUTH_DB_CONNECTION_STRING`, `TRAMAVIREL_CLIENTES_DB_CONNECTION_STRING` y `TRAMAVIREL_COBROS_DB_CONNECTION_STRING`. Los demás identificadores se conservan; consulta [configuración privada](DEVELOPMENT.es.md).
 
 La implementación consolidada reutiliza el orden del pipeline protegido y el transporte de validación remota de sesión entre HTTP y SignalR. Cada servicio conserva su persistencia, conectividad de salud y autorización de negocio. Consulta los [resultados de validación local](TESTING.es.md#resultados-de-validación-local).
 

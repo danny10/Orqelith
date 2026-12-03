@@ -236,7 +236,7 @@ foreach ($name in 'TRAMAVIREL_AUTH_DB_CONNECTION_STRING','TRAMAVIREL_CLIENTES_DB
 
 Para instancia predeterminada cambia `localhost\SQLEXPRESS` por `localhost` en las tres líneas. No configures variables de usuario/sistema ni `ConnectionStrings__DefaultConnection` común. Cierra esta consola al terminar. `TrustServerCertificate=True` se limita a esta conexión local de desarrollo; no usar en producción.
 
-El instalador espera 19, 7 y 10 migraciones, y muestra `TRAMAVIREL setup complete` solo después de finalizar. En SSMS, conectado a la misma instancia SQL utilizada por el instalador, actualiza Bases de datos. Abre Nueva consulta, selecciona `master` y copia este código; pulsa F5:
+El instalador espera 20, 8 y 10 migraciones, y muestra `TRAMAVIREL setup complete` solo después de finalizar. En SSMS, conectado a la misma instancia SQL utilizada por el instalador, actualiza Bases de datos. Abre Nueva consulta, selecciona `master` y copia este código; pulsa F5:
 
 ```sql
 SELECT N'Auth' AS Service, COUNT(*) AS Migrations FROM TramavirelAuthDb.dbo.__EFMigrationsHistory
@@ -286,12 +286,17 @@ Después de crear el Administrador Global, abre una nueva ventana de Windows Pow
     if (-not (Test-Path -LiteralPath '.\scripts\INICIAR_LOCAL.ps1' -PathType Leaf)) {
         throw 'No se encontro el script. Revisa la descarga.'
     }
+    if (Get-NetTCPConnection -LocalPort 4200 -State Listen -ErrorAction SilentlyContinue) {
+        throw 'Puerto 4200 ocupado. Deten solo tu propio frontend.'
+    }
     powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\INICIAR_LOCAL.ps1
     if ($LASTEXITCODE -ne 0) { throw 'El comando no finalizo correctamente.' }
+    $frontend = Join-Path (Get-Location).Path 'frontend'
+    Start-Process -FilePath 'cmd.exe' -WorkingDirectory $frontend -ArgumentList '/k', 'title TRAMAVIREL - Angular && npm.cmd start'
 }
 ```
 
-El lanzador compila las tres APIs en secuencia antes de abrir las terminales. Si una compilación falla, no inicia las aplicaciones. Cuando finalicen las compilaciones, abre cuatro terminales tituladas TRAMAVIREL (Auth, Clientes, Cobros y Angular). Déjalas abiertas. Espera a que las APIs indiquen `Now listening on` y Angular indique su dirección local. Si alguna falla, no continúes. El lanzador comprueba los puertos y no mata procesos de otras aplicaciones. No imprime JWT ni transmite su clave a Angular.
+El lanzador compila las tres APIs en secuencia antes de abrir las terminales. Si una compilación falla, no inicia las aplicaciones. Cuando finalicen las compilaciones, el lanzador abre tres terminales (Auth, Clientes y Cobros). El comando adicional abre Angular en una cuarta terminal. Déjalas abiertas. Espera a que las APIs indiquen `Now listening on` y Angular indique su dirección local. Si alguna falla, no continúes. El lanzador comprueba los puertos y no mata procesos de otras aplicaciones. No imprime JWT ni transmite su clave a Angular.
 
 | Servicio | Dirección de desarrollo |
 |---|---|
@@ -328,7 +333,7 @@ Alternativa de activación: Postman, solicitudes 01.01–01.04 de la [guía](../
 
 En Postman Desktop pulsa Import y selecciona los dos archivos de la carpeta `postman` dentro de `TRAMAVIREL` en tu carpeta de usuario de Windows: `Orqelith.postman_collection.json` y `Orqelith.postman_environment.example.json`. Selecciona el entorno importado en el selector superior. Configura localmente `adminEmail`, `adminPassword`, `adminCodigoMfa` (código vigente, no secreto), `authUrl=http://localhost:5101`, `clientesUrl=http://localhost:5102`, `cobrosUrl=http://localhost:5103`. No exportes ni sincronices las credenciales o tokens.
 
-Ejecuta 00.04–00.06, luego 01.04 si MFA ya está habilitado, 01.08 (espera los códigos indicados en el índice). Si MFA no está activo, sigue el flujo 01.01–01.04. Antes de cualquier solicitud, configura `confirmarValidacion=BD_AISLADA_VERIFICADA` solo tras comprobar los tres destinos reales; no es una verificación automática del servidor. Sigue [guía Postman](POSTMAN.es.md) e [índice de solicitudes](../postman/TESTING-GUIDE.es.md). No ejecutes el Runner global ni repitas cobros/pagos a ciegas.
+Ejecuta 00.04–00.06, luego 01.04 si MFA ya está habilitado, 01.08 (espera los códigos indicados en el índice). Si MFA no está activo, sigue el flujo 01.01–01.04. Antes de cualquier solicitud, configura `confirmarValidacion=BD_AISLADA_VERIFICADA` solo tras comprobar los tres destinos reales; no es una verificación automática del servidor. Sigue [guía Postman](../postman/TESTING-GUIDE.es.md) e [índice de solicitudes](../postman/TESTING-GUIDE.es.md). No ejecutes el Runner global ni repitas cobros/pagos a ciegas.
 
 ## 8. Uso diario: detener y volver a iniciar
 
@@ -346,8 +351,13 @@ Para iniciar de nuevo, abre Windows PowerShell desde Inicio y copia el bloque co
     if (-not (Test-Path -LiteralPath '.\scripts\INICIAR_LOCAL.ps1' -PathType Leaf)) {
         throw 'No se encontro el script. Revisa la descarga.'
     }
+    if (Get-NetTCPConnection -LocalPort 4200 -State Listen -ErrorAction SilentlyContinue) {
+        throw 'Puerto 4200 ocupado. Deten solo tu propio frontend.'
+    }
     powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\INICIAR_LOCAL.ps1
     if ($LASTEXITCODE -ne 0) { throw 'El comando no finalizo correctamente.' }
+    $frontend = Join-Path (Get-Location).Path 'frontend'
+    Start-Process -FilePath 'cmd.exe' -WorkingDirectory $frontend -ArgumentList '/k', 'title TRAMAVIREL - Angular && npm.cmd start'
 }
 ```
 

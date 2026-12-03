@@ -236,7 +236,7 @@ foreach ($name in 'TRAMAVIREL_AUTH_DB_CONNECTION_STRING','TRAMAVIREL_CLIENTES_DB
 
 For a default instance replace `localhost\SQLEXPRESS` with `localhost` in all three strings. Do not set user/system variables or a common `ConnectionStrings__DefaultConnection`. `TrustServerCertificate=True` is for this local development connection only, never production.
 
-The setup script checks counts 19, 7 and 10 and prints `TRAMAVIREL setup complete` only on success. In SSMS, connected to the same SQL instance used by setup, refresh Databases. Open New Query, select `master`, paste the following SQL and press F5:
+The setup script checks counts 20, 8 and 10 and prints `TRAMAVIREL setup complete` only on success. In SSMS, connected to the same SQL instance used by setup, refresh Databases. Open New Query, select `master`, paste the following SQL and press F5:
 
 ```sql
 SELECT N'Auth' AS Service, COUNT(*) AS Migrations FROM TramavirelAuthDb.dbo.__EFMigrationsHistory
@@ -286,12 +286,17 @@ After creating the Global Administrator, open a new Windows PowerShell window fr
     if (-not (Test-Path -LiteralPath '.\scripts\INICIAR_LOCAL.ps1' -PathType Leaf)) {
         throw 'Script not found. Check the download.'
     }
+    if (Get-NetTCPConnection -LocalPort 4200 -State Listen -ErrorAction SilentlyContinue) {
+        throw 'Port 4200 is already in use. Stop only your own frontend.'
+    }
     powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\INICIAR_LOCAL.ps1
     if ($LASTEXITCODE -ne 0) { throw 'Command did not complete successfully.' }
+    $frontend = Join-Path (Get-Location).Path 'frontend'
+    Start-Process -FilePath 'cmd.exe' -WorkingDirectory $frontend -ArgumentList '/k', 'title TRAMAVIREL - Angular && npm.cmd start'
 }
 ```
 
-The launcher builds all three APIs sequentially before opening terminals. If a build fails, applications do not start. After successful builds, four terminals titled TRAMAVIREL open (Auth, Clientes, Cobros, Angular). Leave them open. Wait for each API's listening message and Angular's local URL. Stop if any fails. The launcher checks occupied ports and does not terminate unrelated processes. No JWT is printed or provided to Angular.
+The launcher builds all three APIs sequentially before opening terminals. If a build fails, applications do not start. After successful builds, the launcher opens three terminals (Auth, Clientes and Cobros). The additional command opens Angular in a fourth terminal. Leave them open. Wait for each API's listening message and Angular's local URL. Stop if any fails. The launcher checks occupied ports and does not terminate unrelated processes. No JWT is printed or provided to Angular.
 
 | Service | Development URL |
 |---|---|
@@ -328,7 +333,7 @@ Alternatively activate MFA using Postman requests 01.01–01.04 in the [testing 
 
 In Postman Desktop, Import both files under `postman` inside `TRAMAVIREL` in your Windows home: `Orqelith.postman_collection.json` and `Orqelith.postman_environment.example.json`. Select the imported environment. Set local `adminEmail`, `adminPassword`, `adminCodigoMfa` (current code, not TOTP secret), `authUrl=http://localhost:5101`, `clientesUrl=http://localhost:5102`, `cobrosUrl=http://localhost:5103`. Do not sync or export credentials/tokens.
 
-Run 00.04–00.06, then 01.04 if MFA is enabled, then 01.08 (expected status codes in the index). If MFA is not active, follow 01.01–01.04. Before any request set `confirmarValidacion=BD_AISLADA_VERIFICADA` only after verifying all three actual targets. That variable is not an automatic SQL destination check. Follow the [Postman guide](POSTMAN.md) and [request index](../postman/TESTING-GUIDE.md). Do not run the global Runner or blindly retry financial writes.
+Run 00.04–00.06, then 01.04 if MFA is enabled, then 01.08 (expected status codes in the index). If MFA is not active, follow 01.01–01.04. Before any request set `confirmarValidacion=BD_AISLADA_VERIFICADA` only after verifying all three actual targets. That variable is not an automatic SQL destination check. Follow the [Postman guide and request index](../postman/TESTING-GUIDE.md). Do not run the global Runner or blindly retry financial writes.
 
 ## 8. Daily use: stop and restart
 
@@ -346,8 +351,13 @@ To start again, open Windows PowerShell from Start and copy the entire block. Th
     if (-not (Test-Path -LiteralPath '.\scripts\INICIAR_LOCAL.ps1' -PathType Leaf)) {
         throw 'Script not found. Check the download.'
     }
+    if (Get-NetTCPConnection -LocalPort 4200 -State Listen -ErrorAction SilentlyContinue) {
+        throw 'Port 4200 is already in use. Stop only your own frontend.'
+    }
     powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\INICIAR_LOCAL.ps1
     if ($LASTEXITCODE -ne 0) { throw 'Command did not complete successfully.' }
+    $frontend = Join-Path (Get-Location).Path 'frontend'
+    Start-Process -FilePath 'cmd.exe' -WorkingDirectory $frontend -ArgumentList '/k', 'title TRAMAVIREL - Angular && npm.cmd start'
 }
 ```
 
