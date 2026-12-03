@@ -12,19 +12,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
-import {
-  catchError,
-  EMPTY,
-  exhaustMap,
-  filter,
-  finalize,
-  map,
-  merge,
-  of,
-  switchMap,
-  take,
-  tap,
-} from 'rxjs';
+import { catchError, EMPTY, finalize, map, switchMap, take, tap } from 'rxjs';
 import { SessionStore } from '../../core/auth/session.store';
 import { ModuleCatalogApi } from '../../core/api/module-catalog.api';
 import {
@@ -36,6 +24,7 @@ import {
   ModuleEntry,
   moduleAccessLabel,
   moduleActionLabel,
+  moduleDependencyLabels,
 } from '../../core/api/module-catalog.contracts';
 import { problemMessage } from '../../core/api/problem-message';
 import { isWriteConflict, WriteConflict } from '../../shared/ui/write-conflict';
@@ -47,7 +36,7 @@ import {
 } from '../../shared/ui/confirm-reason.component';
 import { NotificationService } from '../../shared/ui/notification.service';
 import { StatusPillComponent } from '../../shared/ui/status-pill.component';
-import { foregroundRefreshEvents } from '../../shared/ui/foreground-refresh';
+import { foregroundReads } from '../../shared/ui/foreground-refresh';
 import { OwnBranchesComponent } from './own-branches.component';
 
 type ModuleView =
@@ -97,16 +86,9 @@ export class ModulesComponent {
   readonly confirming = signal(false);
   readonly refreshing = signal(false);
   readonly accessLabel = moduleAccessLabel;
-  private dependencyLabel(code: string): string {
-    const state = this.view();
-    if (state.kind === 'ready') {
-      const name = state.data.modulos.find((module) => module.codigo === code)?.nombre;
-      if (name) return name;
-    }
-    return code === 'clientes' ? 'Clientes' : code === 'cobros' ? 'Cobros' : code;
-  }
   dependencyLabels(module: ModuleEntry): string {
-    return module.dependencias.map((code) => this.dependencyLabel(code)).join(', ');
+    const state = this.view();
+    return moduleDependencyLabels(module, state.kind === 'ready' ? state.data.modulos : []);
   }
   readonly actionLabel = moduleActionLabel;
   readonly canConfigure = canConfigureAdmission;
@@ -142,46 +124,35 @@ export class ModulesComponent {
         )
           this.result.set({ tokens, organization, context, view });
       };
-      let lastRequest = 0;
       const subscription = untracked(() =>
-        merge(
-          of(true),
-          foregroundRefreshEvents().pipe(
-            filter(
-              () =>
-                !this.saving() &&
-                !this.confirming() &&
-                !this.conflictDraft() &&
-                this.session.tokens() === tokens &&
-                this.sameContext(organization, context, tokens.userId) &&
-                Date.now() - lastRequest >= 10_000,
-            ),
-          ),
-        )
-          .pipe(
-            exhaustMap(() => {
-              lastRequest = Date.now();
-              this.refreshing.set(true);
-              return this.api.current().pipe(
-                tap((data) =>
-                  setView(
-                    matchesModuleContext(data, organization, context)
-                      ? { kind: 'ready', data }
-                      : {
-                          kind: 'error',
-                          message: 'La respuesta no coincide con la organización actual.',
-                        },
-                  ),
+        foregroundReads(
+          () =>
+            !this.saving() &&
+            !this.confirming() &&
+            !this.conflictDraft() &&
+            this.session.tokens() === tokens &&
+            this.sameContext(organization, context, tokens.userId),
+          () => {
+            this.refreshing.set(true);
+            return this.api.current().pipe(
+              tap((data) =>
+                setView(
+                  matchesModuleContext(data, organization, context)
+                    ? { kind: 'ready', data }
+                    : {
+                        kind: 'error',
+                        message: 'La respuesta no coincide con la organización actual.',
+                      },
                 ),
-                catchError((error: unknown) => {
-                  setView({ kind: 'error', message: problemMessage(error) });
-                  return EMPTY;
-                }),
-                finalize(() => this.refreshing.set(false)),
-              );
-            }),
-          )
-          .subscribe(),
+              ),
+              catchError((error: unknown) => {
+                setView({ kind: 'error', message: problemMessage(error) });
+                return EMPTY;
+              }),
+              finalize(() => this.refreshing.set(false)),
+            );
+          },
+        ).subscribe(),
       );
       onCleanup(() => subscription.unsubscribe());
     });

@@ -8,7 +8,7 @@ import { CatalogSelectComponent } from './catalog-select.component';
 @Component({
   standalone: true,
   imports: [CatalogSelectComponent],
-  template: `<label>Tipo de identificación<app-catalog-select label="Tipo de identificación" [options]="options" [value]="value()" (valueChange)="change($event)"/></label>`,
+  template: `<label for="catalog-test-document">Tipo de identificación<app-catalog-select inputId="catalog-test-document" label="Tipo de identificación" [options]="options" [value]="value()" (valueChange)="change($event)"/></label>`,
 })
 class LabeledCatalogHost {
   readonly options = [
@@ -53,6 +53,8 @@ describe('Selector de catálogo', () => {
     const harness =
       await TestbedHarnessEnvironment.loader(fixture).getHarness(MatAutocompleteHarness);
     const field: HTMLInputElement = fixture.nativeElement.querySelector('input');
+    const label: HTMLLabelElement = fixture.nativeElement.querySelector('label');
+    expect(label.control).toBe(field);
     await harness.focus();
     const clickOption = async (text: string) => {
       const panel = document.getElementById(field.getAttribute('aria-controls') ?? '');

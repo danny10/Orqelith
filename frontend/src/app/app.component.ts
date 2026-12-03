@@ -23,20 +23,7 @@ import { SessionActivityMonitor } from './core/auth/session-activity-monitor.ser
     }
     <router-outlet />
   `,
-  styles: [
-    `
-    :host { display: block; }
-    .global-loading-bar {
-      position: fixed;
-      top: 0;
-      left: 0;
-      right: 0;
-      width: 100%;
-      z-index: 1100;
-      pointer-events: none;
-    }
-  `,
-  ],
+  styleUrl: './app.component.css',
 })
 export class AppComponent {
   readonly loading = inject(LoadingStore);

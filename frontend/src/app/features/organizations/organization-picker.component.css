@@ -1,0 +1,18 @@
+.organizations-table {
+  min-width: 580px;
+}
+.org-name {
+  font-weight: 650;
+}
+.organizations-table button {
+  white-space: nowrap;
+}
+.org-total {
+  color: var(--muted);
+  margin-top: 14px;
+}
+.mfa-help {
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: -9px;
+}

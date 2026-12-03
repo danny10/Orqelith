@@ -1,3 +1,4 @@
+import { Roles } from '../../core/auth/roles';
 import { PaginationComponent } from '../../shared/ui/pagination.component';
 import { readPageSize, validPageSize, writePageSize } from '../../shared/ui/page-preferences';
 import {
@@ -9,8 +10,8 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { catchError, EMPTY, exhaustMap, filter, merge, of, tap } from 'rxjs';
-import { foregroundRefreshEvents } from '../../shared/ui/foreground-refresh';
+import { catchError, EMPTY, tap } from 'rxjs';
+import { foregroundReads } from '../../shared/ui/foreground-refresh';
 import { MatButtonModule } from '@angular/material/button';
 import { SessionStore } from '../../core/auth/session.store';
 import { AuthTokens } from '../../core/api/contracts';
@@ -37,7 +38,7 @@ type View = { kind: 'ready'; data: OwnBranchesPage } | { kind: 'error'; message:
             @if (current.data.sucursales.length === 0) {
               <p role="status">No hay sucursales asignadas en esta página.</p>
             } @else {
-              <div class="table-wrap" tabindex="0"><table class="orq-data-table" aria-label="Sucursales asignadas"><thead><tr><th>Código</th><th>Nombre</th></tr></thead><tbody>@for(branch of current.data.sucursales;track branch.id){<tr><td>{{branch.codigo}}</td><td>{{branch.nombre}}</td></tr>}</tbody></table></div>
+              <div class="table-wrap" tabindex="0" role="region" aria-label="Sucursales asignadas"><table class="orq-data-table" aria-label="Sucursales asignadas"><thead><tr><th scope="col">Código</th><th scope="col">Nombre</th></tr></thead><tbody>@for(branch of current.data.sucursales;track branch.id){<tr><td>{{branch.codigo}}</td><td>{{branch.nombre}}</td></tr>}</tbody></table></div>
             }
             <app-pagination [page]="page()" [pages]="current.data.totalPaginas ?? (page() + (current.data.hayMas ? 1 : 0))" [total]="current.data.totalRegistros ?? null" [size]="pageSize()" [busy]="false" (pageChange)="go($event)" (sizeChange)="resize($event)"/>
           }
@@ -47,7 +48,7 @@ type View = { kind: 'ready'; data: OwnBranchesPage } | { kind: 'error'; message:
       </section>
     }
   `,
-  styles: [`.branch-panel { margin-block: 1.5rem; }`],
+  styleUrl: './own-branches.component.css',
 })
 export class OwnBranchesComponent {
   private readonly session = inject(SessionStore);
@@ -73,7 +74,7 @@ export class OwnBranchesComponent {
       !!this.session.contextId() &&
       !this.session.contextChanging() &&
       !this.session.passwordChangeRequired() &&
-      this.session.roles().some((role) => role === 'Operador' || role === 'Consulta'),
+      this.session.roles().some((role) => role === Roles.operator || role === Roles.consultation),
   );
   readonly pageSize = signal(readPageSize('own-branches'));
   resize(size: number): void {
@@ -123,44 +124,33 @@ export class OwnBranchesComponent {
         )
           this.result.set({ org, ctx, tokens, page, size, view });
       };
-      let lastRequest = 0;
       const sub = untracked(() =>
-        merge(
-          of(true),
-          foregroundRefreshEvents().pipe(
-            filter(
-              () =>
-                this.visible() &&
-                this.session.tokens() === tokens &&
-                this.session.organizationId() === org &&
-                this.session.contextId() === ctx &&
-                this.page() === page &&
-                Date.now() - lastRequest >= 10_000,
-            ),
-          ),
-        )
-          .pipe(
-            exhaustMap(() => {
-              lastRequest = Date.now();
-              return this.api.list(page, size).pipe(
-                tap((data) =>
-                  set(
-                    matchesOwnBranches(data, org, ctx, page, size)
-                      ? { kind: 'ready', data }
-                      : {
-                          kind: 'error',
-                          message: 'La respuesta no coincide con el contexto actual.',
-                        },
-                  ),
+        foregroundReads(
+          () =>
+            this.visible() &&
+            this.session.tokens() === tokens &&
+            this.session.organizationId() === org &&
+            this.session.contextId() === ctx &&
+            this.page() === page,
+          () => {
+            return this.api.list(page, size).pipe(
+              tap((data) =>
+                set(
+                  matchesOwnBranches(data, org, ctx, page, size)
+                    ? { kind: 'ready', data }
+                    : {
+                        kind: 'error',
+                        message: 'La respuesta no coincide con el contexto actual.',
+                      },
                 ),
-                catchError((error: unknown) => {
-                  set({ kind: 'error', message: problemMessage(error) });
-                  return EMPTY;
-                }),
-              );
-            }),
-          )
-          .subscribe(),
+              ),
+              catchError((error: unknown) => {
+                set({ kind: 'error', message: problemMessage(error) });
+                return EMPTY;
+              }),
+            );
+          },
+        ).subscribe(),
       );
       onCleanup(() => sub.unsubscribe());
     });

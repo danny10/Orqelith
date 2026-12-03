@@ -1,9 +1,8 @@
+using OrqelithCobros.Core;
+using OrqelithCommon.Helpers;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Security.Cryptography;
-using System.Text;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Data.SqlClient;
@@ -17,6 +16,7 @@ using OrqelithCommon.Contracts.Clientes;
 using OrqelithCommon.Exceptions;
 using OrqelithCommon.Contracts;
 using OrqelithCommon.Security;
+using OrqelithCommon.Dto;
 
 namespace OrqelithCobros.Modules.Cobros.Services;
 
@@ -26,29 +26,32 @@ public sealed class CobroService : ICobroService
     private readonly IIdempotencyRepository _idempotency;
     private readonly IClientesApiClient _clientes;
     private readonly IModuleAdmission _admission;
-    public CobroService(ICobroRepository cobros, IIdempotencyRepository idempotency, IClientesApiClient clientes, IModuleAdmission admission)
+    private readonly TimeProvider _clock;
+    public CobroService(ICobroRepository cobros, IIdempotencyRepository idempotency, IClientesApiClient clientes, IModuleAdmission admission, TimeProvider? clock = null)
     {
         _cobros = cobros;
         _idempotency = idempotency;
         _clientes = clientes;
         _admission = admission;
+        _clock = clock ?? TimeProvider.System;
     }
 
     public async Task<CobroResponseDto> CreateAsync(CreateCobroDto dto, Guid usuarioId, string idempotencyKey)
     {
         idempotencyKey = IdempotencyKey.Normalize(idempotencyKey);
         if (dto.PersonaId == Guid.Empty || dto.FechaVencimiento == default ||
-            dto.ValorTotal <= 0 || decimal.Round(dto.ValorTotal, 2) != dto.ValorTotal)
+            !FinancialAmounts.IsValid(dto.ValorTotal))
             throw new BusinessException("Verifique el cliente, el vencimiento y el valor (máximo dos decimales).");
-        if (string.IsNullOrWhiteSpace(dto.Descripcion) || !string.Equals(dto.Moneda, "COP", StringComparison.OrdinalIgnoreCase))
+        if (string.IsNullOrWhiteSpace(dto.Descripcion) || !string.Equals(dto.Moneda, Cobro.DefaultCurrency, StringComparison.OrdinalIgnoreCase))
             throw new BusinessException("La descripción es obligatoria y la moneda admitida en esta fase es COP.");
         if (dto.TipoCobro is not (TipoCobro.Individual or TipoCobro.Empresarial))
             throw new BusinessException("Tipo de cobro inválido.");
-        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(dto))));
+        // Canonical amount for new records; historical hashes remain valid for equivalent requests.
+        var hash = CobroRequestHash.Compute(dto);
         var existing = await _idempotency.GetAsync(usuarioId, idempotencyKey);
         if (existing is not null)
         {
-            if (existing.RequestHash != hash)
+            if (!CobroRequestHash.Matches(dto, hash, existing.RequestHash))
                 throw new ConflictException("La clave de idempotencia ya se utilizó con otro contenido.");
             return CobroMapper.ToResponse(existing.Cobro);
         }
@@ -61,10 +64,12 @@ public sealed class CobroService : ICobroService
         if (dto.TipoCobro != requiredType)
             throw new BusinessException("El tipo de cobro no coincide con el tipo de cliente.");
         var cobro = CobroMapper.ToEntity(dto, persona, usuarioId);
+        cobro.FechaCreacionUtc = _clock.GetUtcNow();
         await _cobros.AddAsync(cobro);
         await _idempotency.AddAsync(new IdempotencyRecord
         {
             UsuarioId = usuarioId,
+            FechaCreacionUtc = cobro.FechaCreacionUtc,
             Clave = idempotencyKey,
             RequestHash = hash,
             CobroId = cobro.Id,
@@ -72,73 +77,61 @@ public sealed class CobroService : ICobroService
         });
         try
         {
-            await _cobros.SaveChangesAsync();
+            if (await _cobros.SaveChangesAsync() == 0)
+                throw new InvalidOperationException("No se confirmaron cambios en la persistencia.");
         }
-        catch (DbUpdateException error) when (error.InnerException is SqlException sql && (sql.Number == 2601 || sql.Number == 2627))
+        catch (DbUpdateException error) when (error.InnerException is SqlException sql && SqlServerErrorCodes.IsUniqueViolation(sql.Number))
         {
-            // Una solicitud concurrente pudo haber confirmado primero el mismo cobro.
             var winner = await _idempotency.GetAsync(usuarioId, idempotencyKey);
-            if (winner is not null && winner.RequestHash == hash)
+            if (winner is not null && CobroRequestHash.Matches(dto, hash, winner.RequestHash))
                 return CobroMapper.ToResponse(winner.Cobro);
             throw new ConflictException("La clave de idempotencia ya se utilizó con otro contenido.");
+        }
+        catch (DbUpdateException error) when (error.InnerException is SqlException sql && SqlServerErrorCodes.IsConstraintViolation(sql.Number))
+        {
+            throw new ConflictException("El cobro no cumple las restricciones de integridad de datos.");
         }
         return CobroMapper.ToResponse(cobro);
     }
 
-    public Task<CobroResponseDto> GetByIdAsync(Guid id, Guid usuarioId, CancellationToken cancellationToken = default) =>
-        GetByIdAsync(id, usuarioId, false, cancellationToken);
-
-    public async Task<CobroResponseDto> GetByIdAsync(Guid id, Guid usuarioId, bool esAdministrador, CancellationToken cancellationToken = default) =>
-        CobroMapper.ToResponse((esAdministrador
-            ? await _cobros.GetByIdAsync(id, usuarioId, true, cancellationToken)
-            : await _cobros.GetByIdAsync(id, usuarioId, cancellationToken))
-            ?? throw new NotFoundException("Cobro no encontrado."));
-
-    public Task<IReadOnlyList<CobroResponseDto>> GetByPersonaAsync(Guid personaId, Guid usuarioId, CancellationToken cancellationToken = default) =>
-        GetByPersonaAsync(personaId, usuarioId, false, cancellationToken);
-
-    public async Task<IReadOnlyList<CobroResponseDto>> GetByPersonaAsync(Guid personaId, Guid usuarioId, bool esAdministrador, CancellationToken cancellationToken = default) =>
-        (esAdministrador
-            ? await _cobros.GetByPersonaAsync(personaId, usuarioId, true, cancellationToken)
-            : await _cobros.GetByPersonaAsync(personaId, usuarioId, cancellationToken))
-        .Select(CobroMapper.ToResponse).ToList();
-
-    public async Task<OrqelithCommon.Dto.PagedResponseDto<CobroResponseDto>> PageByPersonaAsync(
-        CobrosListRequestDto request, Guid usuarioId, bool esAdministrador, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<CobroResponseDto>> GetAsync(CobrosListRequestDto request,
+        Guid usuarioId, bool esAdministrador, CancellationToken cancellationToken = default)
     {
-        OrqelithCommon.Dto.PageBounds.Validate(request.Pagina, request.TamanoPagina);
-        var (total, items) = await _cobros.PageByPersonaAsync(request, usuarioId, esAdministrador, cancellationToken);
-        return OrqelithCommon.Dto.PagedResponseDto<CobroResponseDto>.Create(request.Pagina, request.TamanoPagina,
-            total, items.Select(CobroMapper.ToResponse).ToList());
+        var items = await _cobros.GetAsync(request, usuarioId, esAdministrador, cancellationToken);
+        if (request.Id.HasValue && items.Count == 0)
+            throw new NotFoundException("Cobro no encontrado.");
+        return items.Select(CobroMapper.ToResponse).ToList();
     }
 
-    public Task<CobroResponseDto> UpdateAsync(Guid id, UpdateCobroDto dto, Guid usuarioId) =>
-        UpdateAsync(id, dto, usuarioId, false);
+    public async Task<PagedResponseDto<CobroResponseDto>> PageAsync(CobrosListRequestDto request,
+        Guid usuarioId, bool esAdministrador, CancellationToken cancellationToken = default)
+    {
+        var (total, items) = await _cobros.PageAsync(request, usuarioId, esAdministrador, cancellationToken);
+        return PagedResponseDto<CobroResponseDto>.Create(request.Pagina, request.TamanoPagina,
+            total, items.Select(CobroMapper.ToResponse).ToList());
+    }
 
     public async Task<CobroResponseDto> UpdateAsync(Guid id, UpdateCobroDto dto,
         Guid usuarioId, bool esAdministrador)
     {
-        var cobro = (esAdministrador
-            ? await _cobros.GetByIdAsync(id, usuarioId, true)
-            : await _cobros.GetByIdAsync(id, usuarioId))
-            ?? throw new NotFoundException("Cobro no encontrado.");
+        var items = await _cobros.GetAsync(new CobrosListRequestDto { Id = id }, usuarioId, esAdministrador);
+        var cobro = items.SingleOrDefault() ?? throw new NotFoundException("Cobro no encontrado.");
         ConcurrencyVersion.RequireMatch(dto.RowVersion, cobro.RowVersion);
         if (cobro.Estado != EstadoCobro.Pendiente)
             throw new ConflictException("Solo se puede editar un cobro pendiente.");
-        if (dto.FechaVencimiento == default || string.IsNullOrWhiteSpace(dto.Descripcion))
+        if (!dto.Has(nameof(dto.Descripcion)) && !dto.Has(nameof(dto.FechaVencimiento)))
+            throw new BusinessException("Debe indicar al menos un campo para actualizar.");
+        var descripcion = dto.Has(nameof(dto.Descripcion)) ? dto.Descripcion?.Trim() : cobro.Descripcion;
+        var vencimiento = dto.Has(nameof(dto.FechaVencimiento)) ? dto.FechaVencimiento : cobro.FechaVencimiento;
+        // Validación del estado final combinado; no se modifica valor, saldo, moneda, cliente ni estado.
+        if (string.IsNullOrWhiteSpace(descripcion) || !vencimiento.HasValue || vencimiento.Value == default)
             throw new BusinessException("Descripción y fecha de vencimiento son obligatorias.");
-        var descripcion = dto.Descripcion.Trim();
         if (descripcion.Length > 500)
             throw new BusinessException("La descripción admite máximo 500 caracteres.");
-
-        var updated = esAdministrador
-            ? await _cobros.TryUpdatePendienteAsync(id, usuarioId,
-                cobro.RowVersion, descripcion, dto.FechaVencimiento, DateTimeOffset.UtcNow, true)
-            : await _cobros.TryUpdatePendienteAsync(id, usuarioId,
-                cobro.RowVersion, descripcion, dto.FechaVencimiento, DateTimeOffset.UtcNow);
+        var updated = await _cobros.TryUpdatePendienteAsync(id, usuarioId,
+            cobro.RowVersion, descripcion, vencimiento.Value, _clock.GetUtcNow(), esAdministrador);
         if (updated is null)
             throw new ConflictException(ConcurrencyVersion.ConflictMessage);
-
         return CobroMapper.ToResponse(updated);
     }
 }

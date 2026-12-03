@@ -97,7 +97,7 @@
           ><dt>Rol de organización</dt><dd>{{ organizationRole() }}</dd></div
         ></dl
       >
-      @if (!session.roles().includes('AdministradorGlobal')) {
+      @if (!session.roles().includes(roleIds.globalAdmin)) {
         <a
           mat-stroked-button
           routerLink="/organizaciones"

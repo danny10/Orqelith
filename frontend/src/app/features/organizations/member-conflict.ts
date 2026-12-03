@@ -1,6 +1,7 @@
 import { ManagedMember, MemberChange } from '../../core/api/organization-management.contracts';
 import { newPersonal, normalizePersonal, PersonalData } from '../../core/api/personal-data';
 import { MergeScalar, planMerge } from '../../shared/ui/concurrency-merge';
+import { memberKey } from './member-selection';
 
 export function accountFields(member: ManagedMember): PersonalData {
   const data = newPersonal(member.datosPersonales ?? null);
@@ -116,15 +117,20 @@ export function refreshMemberSelection(
   available: readonly ManagedMember[],
   accountMode: boolean,
 ): ManagedMember[] | null {
-  const identity = (member: ManagedMember) =>
-    accountMode ? member.usuarioId : `${member.organizacionId}:${member.usuarioId}`;
+  const identity = (member: ManagedMember) => (accountMode ? member.usuarioId : memberKey(member));
   const selected = new Set(original.map(identity));
   if (!original.length || selected.size !== original.length) return null;
+  // A duplicate is ambiguous even when both rows have the same version.
+  const indexed = new Map<string, ManagedMember | null>();
+  for (const row of available) {
+    const key = identity(row);
+    if (selected.has(key)) indexed.set(key, indexed.has(key) ? null : row);
+  }
   const result: ManagedMember[] = [];
   for (const row of original) {
-    const matches = available.filter((candidate) => identity(candidate) === identity(row));
-    if (matches.length !== 1) return null;
-    result.push(matches[0]);
+    const match = indexed.get(identity(row));
+    if (!match) return null;
+    result.push(match);
   }
   return result;
 }

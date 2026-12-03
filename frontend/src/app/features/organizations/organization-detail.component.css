@@ -29,7 +29,7 @@
   display: grid;
   place-items: center;
   border-radius: 16px;
-  background: #059669;
+  background: var(--brand-action);
   width: 58px;
   height: 58px;
   font-size: 28px;
@@ -50,8 +50,7 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
   gap: 20px;
 }
-.fields small,
-label {
+.fields small {
   display: grid;
   gap: 6px;
   color: var(--muted);
@@ -66,7 +65,7 @@ label {
 .fields input:not([type='checkbox']):not([type='radio']) {
   padding: 11px;
   border-radius: 8px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   background: var(--surface);
   color: var(--text);
   font: inherit;
@@ -113,7 +112,7 @@ input.ng-invalid.ng-touched {
 .fields select {
   padding: 11px;
   border-radius: 8px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   background: var(--surface);
   color: var(--text);
   font: inherit;

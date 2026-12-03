@@ -50,7 +50,7 @@ export { auditLabel, auditValue, auditChanges } from './audit-presentation';
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './organization-audit.component.html',
-  styleUrl: './organization-audit.component.css',
+  styleUrls: ['../../shared/ui/management-form.css', './organization-audit.component.css'],
 })
 export class OrganizationAuditComponent {
   private readonly api = inject(OrganizationManagementApi);

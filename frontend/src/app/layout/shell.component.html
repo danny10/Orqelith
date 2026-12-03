@@ -1,42 +1,60 @@
 <div class="shell">
-  <aside id="orqelith-main-sidebar" class="sidebar" [class.sidebar-open]="menuOpen()">
-    <a [routerLink]="auth.session.personalAccount()?'/mi-espacio':'/organizaciones'" class="brand"
+  <a class="orq-skip-link" href="#orq-main-content" (click)="skipToContent($event, mainContent)"
+    >Saltar al contenido</a
+  >
+  <aside #sidebar id="orqelith-main-sidebar" class="sidebar" [class.sidebar-open]="menuOpen()">
+    <a
+      [routerLink]="auth.session.personalAccount()?'/mi-espacio':'/organizaciones'"
+      class="brand"
+      (click)="navigateFromMenu(mainContent)"
       ><img class="brand-logo" src="tramavirel-symbol.png" alt="" width="38" height="38" />
       <span>Tramavirel<span class="brand-subtitle">ADMIN · EMERALD</span></span></a
     >
     <span class="nav-heading">MENÚ PRINCIPAL</span>
     <nav aria-label="Navegación principal">
       @if (!auth.session.personalAccount() && (isGlobal() || !auth.session.organizationId())) {
-        <a routerLink="/organizaciones" routerLinkActive="active" (click)="menuOpen.set(false)"
+        <a
+          routerLink="/organizaciones"
+          routerLinkActive="active"
+          (click)="navigateFromMenu(mainContent)"
           ><app-icon name="building" />Organizaciones</a
         >
       }
       @if (isGlobal() && !auth.session.organizationId()) {
-        <a routerLink="/cuentas-personales" routerLinkActive="active" (click)="menuOpen.set(false)"
+        <a
+          routerLink="/cuentas-personales"
+          routerLinkActive="active"
+          (click)="navigateFromMenu(mainContent)"
           ><app-icon name="users" />Cuentas personales</a
         >
       }
       @if (isGlobal()) {
-        <a routerLink="/usuarios" routerLinkActive="active" (click)="menuOpen.set(false)"
+        <a routerLink="/usuarios" routerLinkActive="active" (click)="navigateFromMenu(mainContent)"
           ><app-icon name="users" />Gestión de usuarios</a
-        ><a routerLink="/auditoria" routerLinkActive="active" (click)="menuOpen.set(false)"
+        ><a
+          routerLink="/auditoria"
+          routerLinkActive="active"
+          (click)="navigateFromMenu(mainContent)"
           ><app-icon name="info" />Historial de cambios</a
         >
       }
       @if (auth.session.organizationId() && !auth.session.contextChanging()) {
-        <a routerLink="/dashboard" routerLinkActive="active" (click)="menuOpen.set(false)"
+        <a routerLink="/dashboard" routerLinkActive="active" (click)="navigateFromMenu(mainContent)"
           ><app-icon name="dashboard" />Panel principal</a
         >
-        <a routerLink="/modulos" routerLinkActive="active" (click)="menuOpen.set(false)"
+        <a routerLink="/modulos" routerLinkActive="active" (click)="navigateFromMenu(mainContent)"
           ><app-icon name="dashboard" />Módulos</a
         >
         @if (canUseWorkflows()) {
-          <a routerLink="/flujos" routerLinkActive="active" (click)="menuOpen.set(false)"
+          <a routerLink="/flujos" routerLinkActive="active" (click)="navigateFromMenu(mainContent)"
             ><app-icon name="key" />Aprobaciones</a
           >
         }
         @if (isAdmin()) {
-          <a routerLink="/estructura" routerLinkActive="active" (click)="menuOpen.set(false)"
+          <a
+            routerLink="/estructura"
+            routerLinkActive="active"
+            (click)="navigateFromMenu(mainContent)"
             ><app-icon name="building" />Estructura empresarial</a
           >
         }
@@ -44,7 +62,7 @@
           <a
             [routerLink]="['/organizaciones',auth.session.organizationId(),'usuarios']"
             routerLinkActive="active"
-            (click)="menuOpen.set(false)"
+            (click)="navigateFromMenu(mainContent)"
             ><app-icon name="users" />Usuarios</a
           >
         }
@@ -64,23 +82,24 @@
           /></span>
         }
       }
-      <a routerLink="/mi-espacio" routerLinkActive="active" (click)="menuOpen.set(false)"
+      <a routerLink="/mi-espacio" routerLinkActive="active" (click)="navigateFromMenu(mainContent)"
         ><app-icon name="dashboard" />Mi espacio personal</a
       >
     </nav>
     <div class="sidebar-note">Gestión empresarial · Emerald</div>
   </aside>
-  <div class="main-area" (keydown.escape)="menuOpen.set(false)">
+  <div class="main-area">
     <header class="topbar">
       <div class="topbar-title"
         ><button
+          #menuToggle
           mat-icon-button
           type="button"
           class="menu-toggle"
           [attr.aria-label]="menuOpen() ? 'Cerrar menú' : 'Abrir menú'"
           [attr.aria-expanded]="menuOpen()"
           aria-controls="orqelith-main-sidebar"
-          (click)="menuOpen.update(v=>!v)"
+          (click)="toggleMenu(sidebar)"
           ><app-icon name="menu" /></button
         ><strong>Tramavirel Admin</strong></div
       >
@@ -289,6 +308,8 @@
     @if (contextError()) {
       <p class="form-error context-error" role="alert">{{contextError()}}</p>
     }
-    <router-outlet />
+    <main #mainContent id="orq-main-content" tabindex="-1">
+      <router-outlet (activate)="onRouteActivated(mainContent)" />
+    </main>
   </div>
 </div>

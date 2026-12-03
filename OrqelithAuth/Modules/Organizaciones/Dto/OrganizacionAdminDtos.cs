@@ -96,87 +96,60 @@ public sealed class DatosOrganizacionDto
     }
 }
 [System.Text.Json.Serialization.JsonUnmappedMemberHandlingAttribute(System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow)]
-public sealed class AltaUsuarioOrganizacionDto : IValidatableObject
-{
-    [Required, EmailAddress, StringLength(256)] public string Email { get; set; } = "";
-    [StringLength(180)]
-    public string? NombreCompleto
-    {
-        get; set;
-    }
-    // Usuario nuevo: contraseña elegida por el administrador o invitación sin contraseña.
-    [StringLength(128, MinimumLength = 12)]
-    public string? Password
-    {
-        get; set;
-    }
-    public DatosPersonalesDto? DatosPersonales
-    {
-        get; set;
-    }
-    [StringLength(128)]
-    public string? ConfirmarPassword
-    {
-        get; set;
-    }
-    public bool VincularExistente
-    {
-        get; set;
-    }
-    public bool EnviarInvitacion { get; set; } = true;
-
-    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
-    {
-        if (VincularExistente && (NombreCompleto is not null || Password is not null || ConfirmarPassword is not null || DatosPersonales is not null || EnviarInvitacion))
-            yield return new ValidationResult("Para vincular una cuenta existente solo se admite su correo, sin nombre, contraseña ni invitación.",
-                new[] {
-nameof(NombreCompleto),
-nameof(Password),
-nameof(EnviarInvitacion)
-});
-        if (!VincularExistente)
-        {
-            if (DatosPersonales is null)
-                yield return new ValidationResult("Completa los datos personales.", [nameof(DatosPersonales)]);
-            if (Password is null && !EnviarInvitacion)
-                yield return new ValidationResult("La contraseña es obligatoria sin invitación.", [nameof(Password)]);
-            if (!string.Equals(Password, ConfirmarPassword, StringComparison.Ordinal))
-                yield return new ValidationResult("Las contraseñas no coinciden.", [nameof(ConfirmarPassword)]);
-        }
-    }
-}
-[System.Text.Json.Serialization.JsonUnmappedMemberHandlingAttribute(System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow)]
 public sealed record AltaOrganizacionDto([param: Required] DatosOrganizacionDto Datos,
     [param: Required, MinLength(1), MaxLength(50)] AltaUsuarioOrganizacionDto[] Administradores, bool Activa = true);
 public sealed record AdministradorCreadoDto(Guid UsuarioId, bool? InvitacionEnviada);
-public sealed record ActualizarOrganizacionDto([param: Required] DatosOrganizacionDto Datos,
+[System.Text.Json.Serialization.JsonUnmappedMemberHandlingAttribute(System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow)]
+public sealed class DatosOrganizacionPatchDto : IValidatableObject
+{
+    private readonly HashSet<string> _present = new();
+    public bool Has(string name) => _present.Contains(name);
+    private string? _nombre;
+    [StringLength(180)] public string? Nombre { get => _nombre; set => PatchFields.Set(_present, ref _nombre, value); }
+    private string? _razonSocial;
+    [StringLength(250)] public string? RazonSocial { get => _razonSocial; set => PatchFields.Set(_present, ref _razonSocial, value); }
+    private string? _nombreComercial;
+    [StringLength(180)] public string? NombreComercial { get => _nombreComercial; set => PatchFields.Set(_present, ref _nombreComercial, value); }
+    private string? _tipoIdentificacion;
+    [StringLength(20)] public string? TipoIdentificacion { get => _tipoIdentificacion; set => PatchFields.Set(_present, ref _tipoIdentificacion, value); }
+    private string? _numeroIdentificacion;
+    [StringLength(50)] public string? NumeroIdentificacion { get => _numeroIdentificacion; set => PatchFields.Set(_present, ref _numeroIdentificacion, value); }
+    private string? _correoCorporativo;
+    [EmailAddress, StringLength(256)] public string? CorreoCorporativo { get => _correoCorporativo; set => PatchFields.Set(_present, ref _correoCorporativo, value); }
+    private string? _telefono;
+    [StringLength(30)] public string? Telefono { get => _telefono; set => PatchFields.Set(_present, ref _telefono, value); }
+    private string? _sitioWeb;
+    [StringLength(500)] public string? SitioWeb { get => _sitioWeb; set => PatchFields.Set(_present, ref _sitioWeb, value); }
+    private string? _pais;
+    [StringLength(2)] public string? Pais { get => _pais; set => PatchFields.Set(_present, ref _pais, value); }
+    private string? _departamento;
+    [StringLength(100)] public string? Departamento { get => _departamento; set => PatchFields.Set(_present, ref _departamento, value); }
+    private string? _ciudad;
+    [StringLength(100)] public string? Ciudad { get => _ciudad; set => PatchFields.Set(_present, ref _ciudad, value); }
+    private string? _direccion;
+    [StringLength(250)] public string? Direccion { get => _direccion; set => PatchFields.Set(_present, ref _direccion, value); }
+    private string? _codigoPostal;
+    [StringLength(20)] public string? CodigoPostal { get => _codigoPostal; set => PatchFields.Set(_present, ref _codigoPostal, value); }
+    private string? _representanteLegal;
+    [StringLength(180)] public string? RepresentanteLegal { get => _representanteLegal; set => PatchFields.Set(_present, ref _representanteLegal, value); }
+    private string? _logotipoUrl;
+    [StringLength(500)] public string? LogotipoUrl { get => _logotipoUrl; set => PatchFields.Set(_present, ref _logotipoUrl, value); }
+    private string? _moneda;
+    [StringLength(3)] public string? Moneda { get => _moneda; set => PatchFields.Set(_present, ref _moneda, value); }
+    private string? _zonaHoraria;
+    [StringLength(100)] public string? ZonaHoraria { get => _zonaHoraria; set => PatchFields.Set(_present, ref _zonaHoraria, value); }
+    private string? _idioma;
+    [StringLength(10)] public string? Idioma { get => _idioma; set => PatchFields.Set(_present, ref _idioma, value); }
+    public IEnumerable<ValidationResult> Validate(ValidationContext context) => PatchFields.Validate(_present, (nameof(Nombre), Nombre));
+}
+[System.Text.Json.Serialization.JsonUnmappedMemberHandlingAttribute(System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow)]
+public sealed record ActualizarOrganizacionDto([param: Required] DatosOrganizacionPatchDto Datos,
     [param: Required] string RowVersion);
 public sealed record EstadoOrganizacionDto(bool Activa,
     [param: Required, StringLength(500)] string Motivo, [param: Required] string RowVersion);
-public sealed record AltaMiembroDto([param: Required] AltaUsuarioOrganizacionDto Usuario,
-    [param: Required] string Rol, string[]? Permisos);
-public sealed record CambiarMiembroDto([param: Required] string Rol, string[]? Permisos, bool Activa, byte[]? MembresiaVersion = null);
-public sealed class MiembrosListRequestDto : ListRequestDto
-{
-    public string? Busqueda
-    {
-        get; set;
-    }
-    public string? Rol
-    {
-        get; set;
-    }
-    public bool? Activa
-    {
-        get; set;
-    }
-}
 public sealed record OrganizacionItem(Guid Id, string Nombre, bool Activa, string? RazonSocial,
     string? NumeroIdentificacion, string? CorreoCorporativo, string? Ciudad, string? Pais,
     string? Moneda, DateTimeOffset CreadaUtc, DateTimeOffset? ActualizadaUtc, int Usuarios, byte[] RowVersion);
-public sealed record MiembroItem(Guid UsuarioId, string NombreCompleto, string? Email, string Rol,
-    string Permisos, bool Activa, bool UsuarioActivo, bool EmailConfirmado, bool OrganizacionActiva = true, byte[]? MembresiaVersion = null);
-
 [System.Text.Json.Serialization.JsonDerivedType(typeof(OrganizacionAdministrativaDto))]
 public record OrganizacionPublicaDto(Guid Id, string Nombre, bool Activa, string? NombreComercial,
     string? CorreoCorporativo, string? Telefono, string? SitioWeb, string? Pais, string? Departamento,
@@ -198,9 +171,6 @@ public sealed record OrganizacionResumenDto(int Total, int Activas, int Inactiva
 public sealed record OrganizacionPaginaDto(int Pagina, int TamanoPagina, int TotalRegistros, int TotalPaginas,
     System.Collections.Generic.IReadOnlyList<OrganizacionItem> Registros, OrganizacionResumenDto Resumen);
 public sealed record AltaOrganizacionResultadoDto(Guid Id, string Nombre, IReadOnlyList<AdministradorCreadoDto> Administradores, bool? InvitacionEnviada);
-public sealed record AltaMiembroResultadoDto(Guid UsuarioId, bool? InvitacionEnviada);
-public sealed record InvitacionResultadoDto(bool? InvitacionEnviada);
-
 public sealed record OrganizacionSeleccionDto(Guid Id, [param: Required] string RowVersion);
 [System.Text.Json.Serialization.JsonUnmappedMemberHandlingAttribute(System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow)]
 public sealed record LoteOrganizacionesDto([param: Required, MinLength(1), MaxLength(100)] OrganizacionSeleccionDto[] Seleccion, bool Activa, [param: StringLength(500)] string? Motivo = null);

@@ -34,9 +34,7 @@ export type UiIcon = keyof typeof paths;
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path [attr.d]="paths[name()]"/></svg>`,
-  styles: [
-    `:host{display:inline-flex;align-items:center;justify-content:center;flex:none;width:1.25em;height:1.25em;vertical-align:middle}svg{width:100%;height:100%}`,
-  ],
+  styleUrl: './icon.component.css',
 })
 export class IconComponent {
   readonly name = input.required<UiIcon>();

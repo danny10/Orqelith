@@ -1,7 +1,8 @@
 using System;
 using System.Net;
+using System.Collections.Generic;
 using System.Net.Http;
-using System.Net.Http.Headers;
+using OrqelithCommon.Helpers;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
 using OrqelithCommon.Exceptions;
@@ -16,7 +17,6 @@ public static class BusinessModules
     public const string Cobros = "cobros";
     public const string Pagos = "pagos";
     public const string Flujos = "flujos-aprobacion";
-    public static bool SupportsAdmission(string code) => code is Clientes or Cobros or Flujos;
 }
 
 public interface IModuleAdmission
@@ -24,18 +24,18 @@ public interface IModuleAdmission
     Task RequireNewOperationAsync(string code);
 }
 
-public sealed class RemoteModuleAdmission(IHttpContextAccessor accessor, IHttpClientFactory clients) : IModuleAdmission
+public sealed class RemoteModuleAdmission(IHttpContextAccessor accessor, IHttpClientFactory clients,
+    IReadOnlySet<string> allowedCodes) : IModuleAdmission
 {
     public async Task RequireNewOperationAsync(string code)
     {
-        if (!BusinessModules.SupportsAdmission(code))
+        if (!allowedCodes.Contains(code))
             throw new InvalidOperationException("Módulo no configurable.");
         var http = accessor.HttpContext ?? throw new UnauthorizedAppException("Falta contexto autenticado.");
         var token = RealtimeTokenReader.Read(http.Request);
         if (string.IsNullOrWhiteSpace(token))
             throw new UnauthorizedAppException("Falta token Bearer.");
-        using var request = new HttpRequestMessage(HttpMethod.Get, $"api/modulos/admision/{code}");
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using var request = BearerRequest.Create(HttpMethod.Get, $"api/modulos/admision/{code}", token);
         try
         {
             using var response = await clients.CreateClient("orqelith-auth-sessions").SendAsync(request,

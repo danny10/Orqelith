@@ -11,7 +11,7 @@ namespace OrqelithClientes.Tests;
 
 public sealed class RemoteModuleAdmissionTests
 {
-    private sealed class Handler(HttpStatusCode status) : HttpMessageHandler
+    private sealed class Handler(HttpStatusCode status, string expectedPath = "/api/modulos/admision/clientes") : HttpMessageHandler
     {
         public int Calls
         {
@@ -21,23 +21,7 @@ public sealed class RemoteModuleAdmissionTests
         {
             Calls++;
             Assert.Equal(HttpMethod.Get, request.Method);
-            Assert.Equal("/api/modulos/admision/clientes", request.RequestUri!.AbsolutePath);
-            Assert.Equal("Bearer", request.Headers.Authorization?.Scheme);
-            Assert.Equal("test-token", request.Headers.Authorization?.Parameter);
-            return Task.FromResult(new HttpResponseMessage(status));
-        }
-    }
-    private sealed class BranchHandler(HttpStatusCode status, Guid branch) : HttpMessageHandler
-    {
-        public int Calls
-        {
-            get; private set;
-        }
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            Calls++;
-            Assert.Equal(HttpMethod.Get, request.Method);
-            Assert.Equal($"/api/estructura/sucursales/{branch:D}/asignaciones/propia", request.RequestUri!.AbsolutePath);
+            Assert.Equal(expectedPath, request.RequestUri!.AbsolutePath);
             Assert.Equal("Bearer", request.Headers.Authorization?.Scheme);
             Assert.Equal("test-token", request.Headers.Authorization?.Parameter);
             return Task.FromResult(new HttpResponseMessage(status));
@@ -63,7 +47,7 @@ public sealed class RemoteModuleAdmissionTests
     {
         using var handler = new Handler(HttpStatusCode.NoContent);
         using var client = new HttpClient(handler) { BaseAddress = new Uri("https://auth.example/") };
-        await new RemoteModuleAdmission(Context(), new Factory(client)).RequireNewOperationAsync(BusinessModules.Clientes);
+        await new RemoteModuleAdmission(Context(), new Factory(client), new HashSet<string>(StringComparer.Ordinal) { BusinessModules.Clientes }).RequireNewOperationAsync(BusinessModules.Clientes);
         Assert.Equal(1, handler.Calls);
     }
 
@@ -78,28 +62,46 @@ public sealed class RemoteModuleAdmissionTests
     {
         using var handler = new Handler(status);
         using var client = new HttpClient(handler) { BaseAddress = new Uri("https://auth.example/") };
-        await Assert.ThrowsAsync(exception, () => new RemoteModuleAdmission(Context(), new Factory(client))
+        await Assert.ThrowsAsync(exception, () => new RemoteModuleAdmission(Context(), new Factory(client), new HashSet<string>(StringComparer.Ordinal) { BusinessModules.Clientes })
             .RequireNewOperationAsync(BusinessModules.Clientes));
         Assert.Equal(1, handler.Calls);
     }
+    [Theory]
+    [InlineData(BusinessModules.Cobros)]
+    [InlineData(BusinessModules.Pagos)]
+    [InlineData(BusinessModules.Flujos)]
+    [InlineData("../session/validate")]
+    [InlineData("CLIENTES")]
+    public async Task ModuleOutsideConfiguredAdmissionIsRejectedWithoutRemoteCall(string module)
+    {
+        using var handler = new Handler(HttpStatusCode.NoContent);
+        using var client = new HttpClient(handler) { BaseAddress = new Uri("https://auth.example/") };
+        var admission = new RemoteModuleAdmission(Context(), new Factory(client),
+            new HashSet<string>(StringComparer.Ordinal) { BusinessModules.Clientes });
+        await Assert.ThrowsAsync<InvalidOperationException>(() => admission.RequireNewOperationAsync(module));
+        Assert.Equal(0, handler.Calls);
+    }
+
     private static HttpContextAccessor BranchContext(string role = Roles.Operador)
     {
         var accessor = Context();
         accessor.HttpContext!.User = new ClaimsPrincipal(new ClaimsIdentity(new[] {
             new Claim(ClaimTypes.Role, role),
-new Claim("org_id", Guid.NewGuid().ToString()),
+            new Claim("org_id", Guid.NewGuid().ToString()),
             new Claim("ctx", Guid.NewGuid().ToString())
-}, "test"));
+        }, "test"));
         return accessor;
     }
 
-    [Fact]
-    public async Task BranchScope_RequiresExplicitNoContent()
+    [Theory]
+    [InlineData(Roles.Operador)]
+    [InlineData(Roles.Consulta)]
+    public async Task BranchScope_RequiresExplicitNoContent(string role)
     {
         var branch = Guid.NewGuid();
-        using var handler = new BranchHandler(HttpStatusCode.NoContent, branch);
+        using var handler = new Handler(HttpStatusCode.NoContent, $"/api/estructura/sucursales/{branch:D}/asignaciones/propia");
         using var client = new HttpClient(handler) { BaseAddress = new Uri("https://auth.example/") };
-        await new RemoteBranchAssignmentScope(BranchContext(), new Factory(client)).RequireAssignmentAsync(branch);
+        await new RemoteBranchAssignmentScope(BranchContext(role), new Factory(client)).RequireAssignmentAsync(branch);
         Assert.Equal(1, handler.Calls);
     }
 
@@ -108,10 +110,11 @@ new Claim("org_id", Guid.NewGuid().ToString()),
     [InlineData(HttpStatusCode.Forbidden, typeof(ForbiddenAppException))]
     [InlineData(HttpStatusCode.OK, typeof(DependencyException))]
     [InlineData(HttpStatusCode.ServiceUnavailable, typeof(DependencyException))]
+    [InlineData(HttpStatusCode.InternalServerError, typeof(DependencyException))]
     public async Task BranchScope_OtherResponsesDeny(HttpStatusCode status, Type exception)
     {
         var branch = Guid.NewGuid();
-        using var handler = new BranchHandler(status, branch);
+        using var handler = new Handler(status, $"/api/estructura/sucursales/{branch:D}/asignaciones/propia");
         using var client = new HttpClient(handler) { BaseAddress = new Uri("https://auth.example/") };
         await Assert.ThrowsAsync(exception, () => new RemoteBranchAssignmentScope(BranchContext(), new Factory(client)).RequireAssignmentAsync(branch));
         Assert.Equal(1, handler.Calls);
@@ -121,7 +124,7 @@ new Claim("org_id", Guid.NewGuid().ToString()),
     public async Task BranchScope_DoesNotGrantImplicitAdminBypassOrEmptyId()
     {
         var branch = Guid.NewGuid();
-        using var handler = new BranchHandler(HttpStatusCode.NoContent, branch);
+        using var handler = new Handler(HttpStatusCode.NoContent, $"/api/estructura/sucursales/{branch:D}/asignaciones/propia");
         using var client = new HttpClient(handler) { BaseAddress = new Uri("https://auth.example/") };
         await Assert.ThrowsAsync<ForbiddenAppException>(() => new RemoteBranchAssignmentScope(BranchContext(Roles.AdministradorEmpresa), new Factory(client)).RequireAssignmentAsync(branch));
         await Assert.ThrowsAsync<ForbiddenAppException>(() => new RemoteBranchAssignmentScope(BranchContext(), new Factory(client)).RequireAssignmentAsync(Guid.Empty));

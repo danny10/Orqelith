@@ -117,6 +117,13 @@ namespace OrqelithClientes.Migrations
                         .HasColumnType("nvarchar(250)")
                         .HasColumnName("DIRECCION");
 
+                    b.Property<string>("DocumentoNormalizado")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("DOCUMENTO_NORMALIZADO")
+                        .HasComputedColumnSql("CONVERT(nvarchar(30), CASE WHEN UPPER([TIPO_DOCUMENTO] COLLATE Latin1_General_100_BIN2) IN (N'CC', N'CE', N'PPT', N'DNI', N'CURP', N'NIT') THEN UPPER(REPLACE(REPLACE(REPLACE([NUMERO_DOCUMENTO] COLLATE Latin1_General_100_BIN2, N' ', N''), N'.', N''), N'-', N'')) ELSE [NUMERO_DOCUMENTO] END) COLLATE DATABASE_DEFAULT", true);
+
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasMaxLength(256)
@@ -191,7 +198,12 @@ namespace OrqelithClientes.Migrations
                         .HasDatabaseName("IX_Persona_ORG_DOCUMENTO")
                         .HasFilter("[ORGANIZACION_ID] IS NOT NULL");
 
-                    b.ToTable("Persona");
+                    b.HasIndex("OrganizacionId", "TipoDocumento", "DocumentoNormalizado")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Persona_ORG_DOCUMENTO_NORMALIZADO")
+                        .HasFilter("[ORGANIZACION_ID] IS NOT NULL");
+
+                    b.ToTable("Persona", (string)null, t => t.HasCheckConstraint("CK_Persona_DOCUMENTO_NORMALIZADO", "NOT (UPPER([TIPO_DOCUMENTO] COLLATE Latin1_General_100_BIN2) IN (N'CC', N'CE', N'PPT', N'DNI', N'CURP', N'NIT')) OR (LEN([DOCUMENTO_NORMALIZADO]) BETWEEN 1 AND 30 AND [DOCUMENTO_NORMALIZADO] COLLATE Latin1_General_100_BIN2 NOT LIKE N'%[^A-Z0-9]%')"));
                 });
 
             modelBuilder.Entity("OrqelithClientes.Modules.Empresas.Entities.Empresa", b =>

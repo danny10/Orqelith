@@ -1,5 +1,79 @@
+// Corporate palette: effective Fase 5 values, not a new theme.
 $emerald: #059669;
 $emerald-hover: #047857;
-$background-light: #f8fafc;
-$background-dark: #0b1220;
+$background-light: #e6efea;
+$background-dark: #111827;
 $spacing-unit: 4px;
+
+@mixin light() {
+  --brand: #059669;
+  --brand-hover: #047857;
+  --brand-text: #047857;
+  --brand-action: #047857;
+  --control-border: #6b8178;
+  --focus-ring: #047857;
+  --background: #e6efea;
+  --surface: #eef6f2;
+  --field-surface: #f3f7f5;
+  --text: #132b28;
+  --muted: #536b65;
+  --border: #c5d5ce;
+  --danger: #a71919;
+  --header-background: #065f46;
+  --header-text: #ffffff;
+  --header-error-icon: #fecaca;
+  --mat-sys-body-large-font: 'Segoe UI', Arial, sans-serif;
+  --mat-sys-body-medium-font: 'Segoe UI', Arial, sans-serif;
+  --mat-sys-title-large-font: 'Segoe UI', Arial, sans-serif;
+  --mat-sys-title-medium-font: 'Segoe UI', Arial, sans-serif;
+  --mat-sys-label-large-font: 'Segoe UI', Arial, sans-serif;
+  --success-bg: #dff5e9;
+  --success-text: #065f46;
+  --hover-surface: #e1eee7;
+  --panel-shadow: 0 4px 18px #102e2709;
+  --mat-sys-primary: var(--brand-action);
+  --mat-sys-on-primary: #fff;
+  --mat-sys-surface: var(--surface);
+  --mat-sys-surface-container-low: var(--surface);
+  --mat-sys-on-surface: var(--text);
+  --mat-sys-on-surface-variant: var(--muted);
+  --field-height: 44px;
+  --warning-text: #925a08;
+}
+
+@mixin dark() {
+  --background: #111827;
+  --surface: #1b2534;
+  --text: #f1f5f9;
+  --muted: #a9b8ca;
+  --border: #334155;
+  --success-bg: #163e32;
+  --success-text: #a7f3d0;
+  --hover-surface: #253344;
+  --panel-shadow: 0 5px 22px #0003;
+  --danger: #fca5a5;
+  --brand-hover: #6ee7b7;
+  --brand-text: #6ee7b7;
+  --brand-action: #047857;
+  --control-border: #8392a4;
+  --focus-ring: #6ee7b7;
+  --warning-text: #facc75;
+  --field-surface: var(--surface);
+  --brand: #047857;
+  --mat-sys-primary: #6ee7b7;
+  --mat-sys-on-primary: #10251e;
+  --mat-sys-primary-container: #164338;
+  --mat-sys-on-primary-container: #a7f3d0;
+  --mat-sys-surface: #1b2534;
+  --mat-sys-surface-container: #222e3d;
+  --mat-sys-surface-container-low: #1b2534;
+  --mat-sys-surface-container-high: #263445;
+  --mat-sys-surface-container-highest: #334155;
+  --mat-sys-on-surface: #f1f5f9;
+  --mat-sys-on-surface-variant: #a9b8ca;
+  --mat-sys-outline: #8392a4;
+  --mat-sys-outline-variant: #334155;
+  --mat-sys-secondary-container: #334155;
+  --mat-sys-on-secondary-container: #f1f5f9;
+  --mat-sys-tertiary: #a7f3d0;
+}

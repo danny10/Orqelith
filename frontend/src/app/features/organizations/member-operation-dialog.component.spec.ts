@@ -14,7 +14,7 @@ const member = (id: string, active: boolean): ManagedMember => ({
   nombreCompleto: id,
   email: id + '@example.test',
   rol: 'Operador',
-  permisos: 'clientes.read',
+  permisos: 'cobros.read',
   activa: active,
   usuarioActivo: active,
   emailConfirmado: true,
@@ -124,7 +124,7 @@ describe('Resumen de operaciones de usuarios', () => {
   it('keeps existing permissions when the same role is selected again', () => {
     const { component } = create({ mode: 'edit', rows: [member('operator', true)], global: true });
     component.changeRole('Operador');
-    expect(component.permissions()).toEqual(['clientes.read']);
+    expect(component.permissions()).toEqual(['cobros.read']);
   });
 });
 

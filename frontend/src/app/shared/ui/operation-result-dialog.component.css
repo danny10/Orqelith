@@ -1,0 +1,14 @@
+h2 app-icon {
+  color: var(--success-text);
+  vertical-align: middle;
+}
+h2 app-icon.failed {
+  color: var(--danger);
+}
+p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.orq-conflict-content p + p {
+  margin-top: 16px;
+}

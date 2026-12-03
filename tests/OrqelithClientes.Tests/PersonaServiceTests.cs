@@ -18,6 +18,7 @@ public class PersonaServiceTests
 {
     private readonly Mock<IPersonaRepository> _repo = new();
     private readonly Guid _usuarioId = Guid.NewGuid();
+    public PersonaServiceTests() => _repo.Setup(x => x.SaveChangesAsync()).ReturnsAsync(1);
     private PersonaService SUT() => new(_repo.Object, new AllowModuleAdmissionForTest());
     private static CreatePersonaDto Natural() => new()
     {
@@ -51,8 +52,7 @@ public class PersonaServiceTests
     public async Task CrearPersona_DocumentoDuplicado_GeneraConflicto()
     {
         var dto = Natural();
-        _repo.Setup(x => x.GetByDocumentoAsync("CC", dto.NumeroDocumento, _usuarioId))
-            .ReturnsAsync(new Persona { Id = Guid.NewGuid() });
+        _repo.Setup(x => x.ExistsDocumentoAsync("CC", dto.NumeroDocumento, _usuarioId)).ReturnsAsync(true);
         await Assert.ThrowsAsync<ConflictException>(() => SUT().CreateAsync(dto, _usuarioId));
         _repo.Verify(x => x.AddAsync(It.IsAny<Persona>()), Times.Never);
     }
@@ -73,7 +73,9 @@ public class PersonaServiceTests
     [Fact]
     public async Task ConsultarPersona_Inexistente_GeneraNotFound()
     {
-        await Assert.ThrowsAsync<NotFoundException>(() => SUT().GetByIdAsync(Guid.NewGuid(), _usuarioId));
+        var id = Guid.NewGuid();
+        _repo.Setup(x => x.GetAsync(It.Is<PersonasListRequestDto>(q => q.Id == id), _usuarioId, false, false, CancellationToken.None)).ReturnsAsync(Array.Empty<Persona>());
+        await Assert.ThrowsAsync<NotFoundException>(() => SUT().GetAsync(new PersonasListRequestDto { Id = id }, _usuarioId, false));
     }
 
     [Fact]
@@ -88,7 +90,7 @@ public class PersonaServiceTests
             Nombres = "Ana",
             Apellidos = "López"
         };
-        _repo.Setup(x => x.GetByIdAsync(actual.Id, _usuarioId, CancellationToken.None)).ReturnsAsync(actual);
+        _repo.Setup(x => x.GetAsync(It.Is<PersonasListRequestDto>(q => q.Id == actual.Id), _usuarioId, false, true, CancellationToken.None)).ReturnsAsync(new[] { actual });
         var dto = new UpdatePersonaDto
         {
             RowVersion = actual.RowVersion,
@@ -96,7 +98,7 @@ public class PersonaServiceTests
             Apellidos = "",
             Email = "ana@test.local"
         };
-        await Assert.ThrowsAsync<BusinessException>(() => SUT().UpdateAsync(actual.Id, dto, _usuarioId));
+        await Assert.ThrowsAsync<BusinessException>(() => SUT().UpdateAsync(actual.Id, dto, _usuarioId, false));
         _repo.Verify(x => x.SaveChangesAsync(), Times.Never);
     }
 
@@ -114,7 +116,7 @@ public class PersonaServiceTests
             Nombres = "Ana",
             Apellidos = "López"
         };
-        _repo.Setup(x => x.GetByIdAsync(actual.Id, _usuarioId, CancellationToken.None)).ReturnsAsync(actual);
+        _repo.Setup(x => x.GetAsync(It.Is<PersonasListRequestDto>(q => q.Id == actual.Id), _usuarioId, false, true, CancellationToken.None)).ReturnsAsync(new[] { actual });
         var dto = new UpdatePersonaDto
         {
             RowVersion = actual.RowVersion,
@@ -122,7 +124,10 @@ public class PersonaServiceTests
             Apellidos = "Pérez",
             Email = "laura@test.local"
         };
-        var respuesta = await SUT().UpdateAsync(actual.Id, dto, _usuarioId);
+        var now = DateTimeOffset.Parse("2026-11-30T12:00:00Z");
+        var service = new PersonaService(_repo.Object, new AllowModuleAdmissionForTest(), new FixedClock(now));
+        var respuesta = await service.UpdateAsync(actual.Id, dto, _usuarioId, false);
+        Assert.Equal<DateTimeOffset?>(now, actual.FechaActualizacionUtc);
         Assert.Equal("Laura Pérez", respuesta.NombreDisplay);
         Assert.Equal("CC", actual.TipoDocumento);
         _repo.Verify(x => x.SaveChangesAsync(), Times.Once);
@@ -142,7 +147,10 @@ public class PersonaServiceTests
     {
         var identity = new ClaimsIdentity(new[] { new Claim(ClaimTypes.NameIdentifier, _usuarioId.ToString()) }, "Test");
         if (admin)
+        {
+            identity.AddClaim(new Claim(ClaimTypes.Role, OrqelithCommon.Constants.Roles.AdministradorEmpresa));
             identity.AddClaim(new Claim(Permissions.ClaimType, Permissions.ClientesRead));
+        }
         return new PersonasController(SUT())
         {
             ControllerContext = new ControllerContext
@@ -165,11 +173,11 @@ public class PersonaServiceTests
         var cancellationToken = source.Token;
         var id = Guid.NewGuid();
         if (admin)
-            _repo.Setup(x => x.GetByIdAsync(id, _usuarioId, true, cancellationToken)).ThrowsAsync(new OperationCanceledException(cancellationToken));
+            _repo.Setup(x => x.GetAsync(It.Is<PersonasListRequestDto>(q => q.Id == id), _usuarioId, true, false, cancellationToken)).ThrowsAsync(new OperationCanceledException(cancellationToken));
         else
-            _repo.Setup(x => x.GetByIdAsync(id, _usuarioId, cancellationToken)).ThrowsAsync(new OperationCanceledException(cancellationToken));
+            _repo.Setup(x => x.GetAsync(It.Is<PersonasListRequestDto>(q => q.Id == id), _usuarioId, false, false, cancellationToken)).ThrowsAsync(new OperationCanceledException(cancellationToken));
         var controller = ReadController(admin);
-        var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => controller.GetById(id, cancellationToken));
+        var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => controller.Get(new PersonasListRequestDto { Id = id }, cancellationToken));
         Assert.Equal(cancellationToken, error.CancellationToken);
     }
 
@@ -186,5 +194,9 @@ public class PersonaServiceTests
         var controller = ReadController(admin);
         var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => controller.List(request, cancellationToken));
         Assert.Equal(cancellationToken, error.CancellationToken);
+    }
+    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
     }
 }

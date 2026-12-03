@@ -36,7 +36,7 @@ public sealed class ClientConcurrencyTests
             RowVersion = Current
         };
         var repo = new Mock<IPersonaRepository>();
-        repo.Setup(r => r.GetByIdAsync(entity.Id, Owner, CancellationToken.None)).ReturnsAsync(entity);
+        repo.Setup(r => r.GetAsync(It.Is<PersonasListRequestDto>(q => q.Id == entity.Id), Owner, false, true, CancellationToken.None)).ReturnsAsync(new[] { entity });
         var dto = new UpdatePersonaDto
         {
             RowVersion = length.HasValue ? new byte[length.Value] : null,
@@ -45,7 +45,7 @@ public sealed class ClientConcurrencyTests
             Email = "demo@example.test"
         };
         Assert.False(Validator.TryValidateObject(dto, new ValidationContext(dto), new List<ValidationResult>(), true));
-        await Assert.ThrowsAsync<BusinessException>(() => new PersonaService(repo.Object, new AllowModuleAdmissionForTest()).UpdateAsync(entity.Id, dto, Owner));
+        await Assert.ThrowsAsync<BusinessException>(() => new PersonaService(repo.Object, new AllowModuleAdmissionForTest()).UpdateAsync(entity.Id, dto, Owner, false));
         Assert.Equal("Ana", entity.Nombres);
         repo.Verify(r => r.SaveChangesAsync(), Times.Never);
     }
@@ -60,7 +60,7 @@ public sealed class ClientConcurrencyTests
             RowVersion = Current
         };
         var repo = new Mock<IPersonaRepository>();
-        repo.Setup(r => r.GetByIdAsync(entity.Id, Owner, CancellationToken.None)).ReturnsAsync(entity);
+        repo.Setup(r => r.GetAsync(It.Is<PersonasListRequestDto>(q => q.Id == entity.Id), Owner, false, true, CancellationToken.None)).ReturnsAsync(new[] { entity });
         var dto = new UpdatePersonaDto
         {
             RowVersion = Old,
@@ -68,7 +68,7 @@ public sealed class ClientConcurrencyTests
             Apellidos = "Persona",
             Email = "demo@example.test"
         };
-        await Assert.ThrowsAsync<ConflictException>(() => new PersonaService(repo.Object, new AllowModuleAdmissionForTest()).UpdateAsync(entity.Id, dto, Owner));
+        await Assert.ThrowsAsync<ConflictException>(() => new PersonaService(repo.Object, new AllowModuleAdmissionForTest()).UpdateAsync(entity.Id, dto, Owner, false));
         Assert.Equal("Ana", entity.Nombres);
         repo.Verify(r => r.SaveChangesAsync(), Times.Never);
     }
@@ -82,7 +82,7 @@ public sealed class ClientConcurrencyTests
             RowVersion = Current
         };
         var repo = new Mock<IPersonaRepository>();
-        repo.Setup(r => r.GetByIdAsync(entity.Id, Owner, CancellationToken.None)).ReturnsAsync(entity);
+        repo.Setup(r => r.GetAsync(It.Is<PersonasListRequestDto>(q => q.Id == entity.Id), Owner, false, true, CancellationToken.None)).ReturnsAsync(new[] { entity });
         repo.Setup(r => r.SaveChangesAsync()).ThrowsAsync(new DbUpdateConcurrencyException());
         var dto = new UpdatePersonaDto
         {
@@ -91,7 +91,7 @@ public sealed class ClientConcurrencyTests
             Apellidos = "Persona",
             Email = "demo@example.test"
         };
-        await Assert.ThrowsAsync<ConflictException>(() => new PersonaService(repo.Object, new AllowModuleAdmissionForTest()).UpdateAsync(entity.Id, dto, Owner));
+        await Assert.ThrowsAsync<ConflictException>(() => new PersonaService(repo.Object, new AllowModuleAdmissionForTest()).UpdateAsync(entity.Id, dto, Owner, false));
     }
 
     [Theory]
@@ -112,8 +112,8 @@ public sealed class ClientConcurrencyTests
             RowVersion = Current
         };
         var repo = new Mock<IEmpresaRepository>();
-        repo.Setup(r => r.GetPersonaJuridicaAsync(person.Id, Owner, CancellationToken.None)).ReturnsAsync(person);
-        repo.Setup(r => r.GetDetalleAsync(person.Id, Owner, CancellationToken.None)).ReturnsAsync(company);
+        repo.Setup(r => r.GetAsync(It.Is<EmpresasListRequestDto>(q => q.Id == person.Id), Owner, false, true, CancellationToken.None)).ReturnsAsync(new[] { person });
+        repo.Setup(r => r.GetDetailsAsync(It.Is<IReadOnlyList<Guid>>(ids => ids.Count == 1 && ids[0] == person.Id), Owner, false, true, CancellationToken.None)).ReturnsAsync(new[] { company });
         var dto = new ActualizarEmpresaDto
         {
             RowVersion = stalePerson ? Old : Current,
@@ -122,7 +122,7 @@ public sealed class ClientConcurrencyTests
             NombreComercial = "Otra",
             Email = "demo@example.test"
         };
-        await Assert.ThrowsAsync<ConflictException>(() => new EmpresaService(repo.Object, new AllowModuleAdmissionForTest()).UpdateAsync(person.Id, dto, Owner));
+        await Assert.ThrowsAsync<ConflictException>(() => new EmpresaService(repo.Object, new AllowModuleAdmissionForTest()).UpdateAsync(person.Id, dto, Owner, false));
         Assert.Equal("Original", person.RazonSocial);
         Assert.Equal("Original", company.NombreComercial);
         repo.Verify(r => r.SaveChangesAsync(), Times.Never);

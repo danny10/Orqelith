@@ -3,7 +3,6 @@ using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 namespace OrqelithCommon.Auditing;
 
-[Microsoft.EntityFrameworkCore.Index(nameof(OrganizacionId), nameof(FechaUtc), nameof(Id), Name = "IX_AuditoriaOperaciones_ORG_FECHA_ID")]
 [Table("AuditoriaOperaciones")]
 public sealed class AuditRecord
 {
@@ -26,4 +25,14 @@ public sealed class AuditRecord
         get; set;
     }
     [Column("FECHA_UTC")] public DateTimeOffset FechaUtc { get; set; } = DateTimeOffset.UtcNow;
+    public static AuditRecord Create(Guid organizationId, Guid? actorId, string resourceType,
+        Guid resourceId, string operation, TimeProvider? clock = null) => new()
+    {
+        OrganizacionId = organizationId,
+        ActorId = actorId,
+        TipoRegistro = resourceType,
+        RegistroId = resourceId,
+        Operacion = operation,
+        FechaUtc = (clock ?? TimeProvider.System).GetUtcNow()
+    };
 }

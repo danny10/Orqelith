@@ -1,9 +1,10 @@
 using System;
+using OrqelithCommon.Dto;
 using OrqelithCommon.Contracts.Clientes;
 
 namespace OrqelithClientes.Modules.Personas.Dto;
 
-public sealed class PersonaResponseDto
+public sealed class PersonaResponseDto : IResourceResponse
 {
     public byte[] RowVersion { get; set; } = Array.Empty<byte>();
     public Guid Id

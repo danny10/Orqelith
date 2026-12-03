@@ -11,6 +11,14 @@ namespace OrqelithCommon.Security;
 
 public static class ApiRateLimitExtensions
 {
+    public static string ClientPartitionKey(HttpContext http)
+    {
+        var ip = http.Connection.RemoteIpAddress;
+        if (ip?.IsIPv4MappedToIPv6 == true)
+            ip = ip.MapToIPv4();
+        return ip?.ToString() ?? "unknown";
+    }
+
     // Runs before JWT validation, limiting load on both this API and remote Auth.
     // A trusted reverse proxy must be configured before this middleware.
     public static IServiceCollection AddOrqelithApiRateLimit(this IServiceCollection services,
@@ -27,10 +35,7 @@ public static class ApiRateLimitExtensions
             if (enabled)
                 options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(http =>
             {
-                var ip = http.Connection.RemoteIpAddress;
-                if (ip?.IsIPv4MappedToIPv6 == true)
-                    ip = ip.MapToIPv4();
-                return RateLimitPartition.GetFixedWindowLimiter(ip?.ToString() ?? "unknown", _ => new()
+                return RateLimitPartition.GetFixedWindowLimiter(ClientPartitionKey(http), _ => new()
                 {
                     PermitLimit = limit,
                     Window = TimeSpan.FromSeconds(seconds),

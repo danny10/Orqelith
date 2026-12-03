@@ -1,3 +1,6 @@
+using Orqelith.Tests.Shared;
+using OrqelithAuth.Modules.Modulos.Repository;
+using OrqelithAuth.Modules.Flujos.Repository;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using OrqelithAuth.Core;
@@ -18,11 +21,7 @@ public sealed class SqlServerWorkflowTests
     [AuthSqlServerFact, Trait("Category", "SqlServer")]
     public async Task Workflow_PreservesSnapshot_Idempotency_Separation_Tenant_AndAudit()
     {
-        var cs = new SqlConnectionStringBuilder(Environment.GetEnvironmentVariable("ORQELITH_TEST_SQL_CONNECTION") ?? throw new InvalidOperationException("Falta conexión de prueba"));
-        var host = cs.DataSource.Trim().ToLowerInvariant();
-        if (!(host is "localhost" or "." or "(local)" or "127.0.0.1" || host.StartsWith("localhost\\") || host.StartsWith(".\\")))
-            throw new InvalidOperationException("Solo SQL Server local");
-        cs.InitialCatalog = "OrqelithAuthTests_" + Guid.NewGuid().ToString("N");
+        var cs = SqlTestDatabase.Create(Environment.GetEnvironmentVariable("ORQELITH_TEST_SQL_CONNECTION") ?? throw new InvalidOperationException("Falta conexión de prueba"), "OrqelithAuthTests_", SqlTestHost.LocalInstance);
         var opts = new DbContextOptionsBuilder<AuthDbContext>().UseSqlServer(cs.ConnectionString).Options;
         await using var db = new AuthDbContext(opts);
         try
@@ -75,10 +74,10 @@ public sealed class SqlServerWorkflowTests
                     Permisos = Permissions.FlujosResolver
                 });
             await db.SaveChangesAsync();
-            var s = new FlujosService(db);
+            var s = new FlujosService(new FlujosRepository(db));
             var ctx = Guid.NewGuid();
             var ct = CancellationToken.None;
-            GuardarReglaDto Rule(Guid who, Guid? version = null, string name = "Aprobación administrativa", bool active = true) => new(a.Id, ctx, "TEST", name, who, active, version, "Configuración de prueba");
+            GuardarReglaDto Rule(Guid who, Guid? version = null, string name = "Aprobación administrativa", bool active = true, Guid? second = null) => new() { OrganizacionId = a.Id, ContextoId = ctx, Codigo = "TEST", Nombre = name, ResponsableId = who, Activa = active, Version = version, Motivo = "Configuración de prueba", SegundoResponsableId = second };
             await Assert.ThrowsAsync<ConflictException>(() => s.Guardar(a.Id, requester.Id, Rule(other.Id), "t", ct));
             var rule = await s.Guardar(a.Id, requester.Id, Rule(reviewer.Id), "t", ct);
             Assert.Empty((await s.Reglas(b.Id, ctx, 1, true, ct)).Items);
@@ -93,7 +92,7 @@ public sealed class SqlServerWorkflowTests
             var create = new CrearSolicitudDto(a.Id, ctx, Guid.NewGuid(), rule.Codigo, rule.Version, "Solicitud administrativa", "Motivo de prueba");
             await Assert.ThrowsAsync<ConflictException>(() => s.Crear(a.Id, reviewer.Id, create, "t", ct));
             var req = await s.Crear(a.Id, requester.Id, create, "t", ct);
-            var config = new ModuleConfiguration(db);
+            var config = new ModuleConfiguration(new ModuleConfigurationRepository(db));
             Assert.True((await s.Reglas(a.Id, ctx, 1, true, ct)).AdmiteSolicitudes == true);
             await config.SetAsync(a.Id, requester.Id, BusinessModules.Flujos, new(a.Id, ctx, false, null, "Pausa de solicitudes"), "pause", ct);
             Assert.Equal<bool?>(false, (await s.Reglas(a.Id, ctx, 1, true, ct)).AdmiteSolicitudes);
@@ -135,12 +134,9 @@ public sealed class SqlServerWorkflowTests
             // A second stage is optional; earlier single-stage requests keep their behavior.
             m1.Permisos = Permissions.FlujosResolver;
             await db.SaveChangesAsync();
-            var twoStageRule = Rule(reviewer.Id, changed.Version, "Dos etapas") with
-            {
-                SegundoResponsableId = reviewer2.Id
-            };
-            await Assert.ThrowsAsync<ConflictException>(() => s.Guardar(a.Id, requester.Id, twoStageRule with { SegundoResponsableId = reviewer.Id }, "two", ct));
-            await Assert.ThrowsAsync<ConflictException>(() => s.Guardar(a.Id, requester.Id, twoStageRule with { SegundoResponsableId = other.Id }, "two", ct));
+            var twoStageRule = Rule(reviewer.Id, changed.Version, "Dos etapas", second: reviewer2.Id);
+            await Assert.ThrowsAsync<ConflictException>(() => s.Guardar(a.Id, requester.Id, Rule(reviewer.Id, changed.Version, "Dos etapas", second: reviewer.Id), "two", ct));
+            await Assert.ThrowsAsync<ConflictException>(() => s.Guardar(a.Id, requester.Id, Rule(reviewer.Id, changed.Version, "Dos etapas", second: other.Id), "two", ct));
             var two = await s.Guardar(a.Id, requester.Id, twoStageRule, "two", ct);
             Assert.Equal<Guid?>(reviewer2.Id, two.SegundoResponsableId);
             var input = create with

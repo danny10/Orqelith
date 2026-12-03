@@ -24,7 +24,6 @@ public static class Permissions
     public const string ClaimType = "orq_permission";
     public static readonly string[] OperatorAllowlist =
         {
-ClientesRead,
 CobrosRead,
 CobrosWrite,
 PagosRead,
@@ -37,7 +36,6 @@ FlujosSolicitar,
 FlujosResolver
 };
     public static readonly string[] ConsultaAllowlist = {
-ClientesRead,
 CobrosRead,
 PagosRead
 };
@@ -71,9 +69,11 @@ AuditoriaRead
         policy == FlujosAccess ? (principal.HasPolicyGrant(FlujosSolicitar) || principal.HasPolicyGrant(FlujosResolver)) :
         principal.HasPermission(policy) ||
         ((policy is FlujosSolicitar or FlujosResolver) && principal.HasPermission(UsuariosManage) &&
-         (principal.IsInRole(global::OrqelithCommon.Constants.Roles.AdministradorEmpresa) || principal.IsInRole(global::OrqelithCommon.Constants.Roles.AdministradorGlobal))) ||
+         principal.HasAdministrativeRole()) ||
         (LegacyGrantForAction(policy) is string legacy && principal.HasPermission(legacy));
 
     public static bool HasPermission(this ClaimsPrincipal principal, string permission) =>
-        principal.HasClaim(ClaimType, permission);
+        principal.HasClaim(ClaimType, permission) &&
+        (permission is not (ClientesRead or ClientesWrite) ||
+         principal.HasAdministrativeRole());
 }

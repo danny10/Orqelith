@@ -1,0 +1,49 @@
+.mfa-card {
+  max-width: 540px;
+  background: var(--surface);
+  color: var(--text);
+}
+.mfa-heading {
+  text-align: center;
+  padding: 4px 12px 20px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 20px;
+}
+.security-icon {
+  display: inline-flex;
+  color: var(--brand-text);
+  font-size: 32px;
+}
+.mfa-heading h1 {
+  font-size: 26px;
+  margin: 12px 0 6px;
+}
+.mfa-heading p {
+  color: var(--muted);
+  margin: 0;
+}
+.mfa-card mat-card-content > p {
+  line-height: 1.55;
+}
+.password-input {
+  min-width: 0;
+}
+.password-input button {
+  flex: none;
+  min-width: 44px;
+  color: var(--muted);
+}
+.mfa-secret {
+  display: block;
+  overflow-wrap: anywhere;
+  user-select: all;
+  padding: 12px;
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.logout {
+  display: block;
+  margin: 12px auto 0;
+  color: var(--muted);
+}

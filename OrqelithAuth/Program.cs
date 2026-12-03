@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.DataProtection;
 using System.Security.Claims;
 using Microsoft.Extensions.Options;
 using System.Threading.RateLimiting;
@@ -28,9 +29,16 @@ using Serilog;
 var builder = WebApplication.CreateBuilder(args);
 builder.Host.UseSerilog((context, configuration) =>
 {
-    configuration.ReadFrom.Configuration(context.Configuration).WriteTo.Console();
-    if (args.Contains("--bootstrap-global", StringComparer.OrdinalIgnoreCase))
-        configuration.MinimumLevel.Override("Microsoft.EntityFrameworkCore.Database.Command", Serilog.Events.LogEventLevel.Warning);
+    configuration.ReadFrom.Configuration(context.Configuration)
+        .MinimumLevel.Override("Microsoft.AspNetCore.Hosting.Diagnostics", Serilog.Events.LogEventLevel.Warning)
+        .MinimumLevel.Override("Microsoft.AspNetCore.HttpLogging", Serilog.Events.LogEventLevel.Warning)
+        .MinimumLevel.Override("Microsoft.EntityFrameworkCore.Database.Command", Serilog.Events.LogEventLevel.Warning)
+        .Filter.ByExcluding(entry =>
+        OrqelithCommon.Realtime.RealtimeLogSafety.ContainsCredentialMarker(entry.RenderMessage()) ||
+        OrqelithCommon.Realtime.RealtimeLogSafety.ContainsCredentialMarker(entry.Exception?.ToString()) ||
+        entry.Properties.Any(property => OrqelithCommon.Realtime.RealtimeLogSafety.IsCredentialProperty(property.Key) ||
+            OrqelithCommon.Realtime.RealtimeLogSafety.ContainsCredentialMarker(property.Value.ToString())))
+    .WriteTo.Console();
 });
 
 var connection = Environment.GetEnvironmentVariable("AUTH_DB_CONNECTION_STRING")
@@ -53,13 +61,20 @@ builder.Services.AddIdentityCore<Usuario>(options =>
     options.Tokens.PasswordResetTokenProvider = RecoveryTokenProvider.ProviderName;
 }).AddRoles<IdentityRole<Guid>>().AddEntityFrameworkStores<AuthDbContext>().AddDefaultTokenProviders()
     .AddTokenProvider<RecoveryTokenProvider>(RecoveryTokenProvider.ProviderName);
+// Preserve the existing Identity provider, default directory and application discriminator.
+// Explicit certificate configuration encrypts newly generated keys for both Auth rings.
+if (!string.IsNullOrWhiteSpace(builder.Configuration["Security:DataProtectionCertificatePath"]) ||
+    (!OperatingSystem.IsWindows() && !builder.Environment.IsDevelopment()))
+    MfaSecretProtector.ApplyKeyProtection(builder.Services.AddDataProtection(), builder.Configuration, builder.Environment);
 // Preserve the existing confirmation provider and its keys; explicitly set 24 hours.
 builder.Services.Configure<DataProtectionTokenProviderOptions>(options => options.TokenLifespan = TimeSpan.FromHours(24));
-builder.Services.AddSingleton(sp => MfaSecretProtector.Create(builder.Configuration, builder.Environment));
+builder.Services.AddSingleton(_ => new AuthSecretKeyRing(MfaSecretProtector.CreateKeyRing(builder.Configuration, builder.Environment)));
+builder.Services.AddSingleton(sp => new MfaSecretProtector(sp.GetRequiredService<AuthSecretKeyRing>().Provider));
 builder.Services.AddScoped<IUserStore<Usuario>, ProtectedIdentityUserStore>();
 builder.Services.AddScoped<MfaSecretMigration>();
-builder.Services.AddOrqelithJwt(builder.Configuration);
-builder.Services.AddHealthChecks().AddCheck<SqlReadinessCheck<AuthDbContext>>("sql_server");
+builder.Services.AddOrqelithJwt(builder.Configuration, isIssuer: true);
+builder.Services.AddHealthChecks().AddOrqelithSqlReadiness((services, ct) =>
+    services.GetRequiredService<AuthDbContext>().Database.CanConnectAsync(ct));
 // Auth también valida en SQL la sesión y los permisos de CADA JWT.
 // Sin esto, un JWT revocado podría crear una sesión nueva en /contexto.
 builder.Services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
@@ -83,7 +98,7 @@ builder.Services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.Authenticatio
             if (!await auth.ValidateClaimsAsync(userId, sid, org,
                 principal.FindAll(ClaimTypes.Role).Select(x => x.Value),
                 principal.FindAll(Permissions.ClaimType).Select(x => x.Value), mfa, mfaTs,
-                Guid.TryParse(principal.FindFirst("ctx")?.Value, out var contextId) ? contextId : null))
+                Guid.TryParse(principal.FindFirst("ctx")?.Value, out var contextId) ? contextId : null, context.HttpContext.RequestAborted))
                 context.Fail("Sesión revocada o permisos desactualizados.");
         }
     };
@@ -91,16 +106,63 @@ builder.Services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.Authenticatio
 builder.Services.AddScoped<IUsuarioRepository, UsuarioRepository>();
 builder.Services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
 builder.Services.AddScoped<IUsuarioService, UsuarioService>();
+builder.Services.AddScoped<IAuthRepository, AuthRepository>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<BrowserSessionTransport>();
 builder.Services.AddScoped<OrqelithAuth.Modules.Modulos.Services.IModuleConfiguration, OrqelithAuth.Modules.Modulos.Services.ModuleConfiguration>();
 builder.Services.AddScoped<OrqelithAuth.Modules.Organizaciones.Services.OrganizacionesService>();
+builder.Services.AddScoped<OrqelithAuth.Modules.Organizaciones.Services.IOrganizacionesService>(sp => sp.GetRequiredService<OrqelithAuth.Modules.Organizaciones.Services.OrganizacionesService>());
+builder.Services.AddScoped<OrqelithAuth.Modules.MFA.Repository.MfaRepository>();
+builder.Services.AddScoped<OrqelithAuth.Modules.MFA.Services.MfaService>();
+builder.Services.AddScoped<OrqelithAuth.Modules.MFA.Services.IMfaService>(sp => sp.GetRequiredService<OrqelithAuth.Modules.MFA.Services.MfaService>());
+builder.Services.AddScoped<OrqelithAuth.Modules.Password.Repository.PasswordRepository>();
+builder.Services.AddScoped<OrqelithAuth.Modules.Password.Services.PasswordService>();
+builder.Services.AddScoped<OrqelithAuth.Modules.Password.Services.IPasswordService>(sp => sp.GetRequiredService<OrqelithAuth.Modules.Password.Services.PasswordService>());
+builder.Services.AddScoped<OrqelithAuth.Modules.EmailSecurity.Services.IPasswordRecoveryQueue>(sp =>
+    new OrqelithAuth.Modules.EmailSecurity.Services.PasswordRecoveryQueue(
+        sp.GetRequiredService<AuthDbContext>(),
+        sp.GetRequiredService<AuthSecretKeyRing>().Provider,
+        sp.GetRequiredService<TimeProvider>()));
+builder.Services.AddHostedService<OrqelithAuth.Modules.EmailSecurity.Services.PasswordRecoveryWorker>();
+builder.Services.AddScoped<OrqelithAuth.Modules.EmailSecurity.Repository.EmailSecurityRepository>();
+builder.Services.AddScoped<OrqelithAuth.Modules.EmailSecurity.Services.EmailSecurityService>();
+builder.Services.AddScoped<OrqelithAuth.Modules.EmailSecurity.Services.IEmailSecurityService>(sp => sp.GetRequiredService<OrqelithAuth.Modules.EmailSecurity.Services.EmailSecurityService>());
+builder.Services.AddScoped<OrqelithAuth.Modules.Organizaciones.Repository.OrganizacionesRepository>();
+builder.Services.AddScoped<OrqelithAuth.Modules.Membresias.Repository.MembresiasRepository>();
+builder.Services.AddScoped<OrqelithAuth.Modules.Membresias.Services.MembresiasService>();
+builder.Services.AddScoped<OrqelithAuth.Modules.Membresias.Services.IMembresiasService>(sp => sp.GetRequiredService<OrqelithAuth.Modules.Membresias.Services.MembresiasService>());
+builder.Services.AddScoped<OrqelithAuth.Modules.GestionUsuarios.Repository.GestionUsuariosRepository>();
+builder.Services.AddScoped<OrqelithAuth.Modules.GestionUsuarios.Services.GestionUsuariosService>();
+builder.Services.AddScoped<OrqelithAuth.Modules.GestionUsuarios.Services.IGestionUsuariosService>(sp => sp.GetRequiredService<OrqelithAuth.Modules.GestionUsuarios.Services.GestionUsuariosService>());
+builder.Services.AddScoped<OrqelithAuth.Modules.Personal.Repository.CuentasPersonalesRepository>();
+builder.Services.AddScoped<OrqelithAuth.Modules.Personal.Services.CuentasPersonalesService>();
+builder.Services.AddScoped<OrqelithAuth.Modules.Personal.Services.ICuentasPersonalesService>(sp => sp.GetRequiredService<OrqelithAuth.Modules.Personal.Services.CuentasPersonalesService>());
+builder.Services.AddScoped<OrqelithAuth.Modules.Users.Repository.AccountProvisioningRepository>();
+builder.Services.AddScoped<OrqelithAuth.Modules.Users.Services.AccountProvisioningService>();
+builder.Services.AddScoped<OrqelithAuth.Modules.Auditoria.Repository.AuditoriaRepository>();
+builder.Services.AddScoped<OrqelithAuth.Modules.Auditoria.Services.AuditoriaService>();
+builder.Services.AddScoped<OrqelithAuth.Modules.Auditoria.Services.IAuditoriaService>(sp => sp.GetRequiredService<OrqelithAuth.Modules.Auditoria.Services.AuditoriaService>());
 builder.Services.AddScoped<OrqelithAuth.Modules.Estructura.Services.EstructuraService>();
+builder.Services.AddScoped<OrqelithAuth.Modules.Estructura.Services.IEstructuraService>(sp => sp.GetRequiredService<OrqelithAuth.Modules.Estructura.Services.EstructuraService>());
 builder.Services.AddScoped<OrqelithAuth.Modules.Estructura.Services.AsignacionSucursalService>();
+builder.Services.AddScoped<OrqelithAuth.Modules.Estructura.Services.IAsignacionSucursalService>(sp => sp.GetRequiredService<OrqelithAuth.Modules.Estructura.Services.AsignacionSucursalService>());
 builder.Services.AddScoped<OrqelithAuth.Modules.Personal.Services.EspacioPersonalService>();
+builder.Services.AddScoped<OrqelithAuth.Modules.Personal.Services.IEspacioPersonalService>(sp => sp.GetRequiredService<OrqelithAuth.Modules.Personal.Services.EspacioPersonalService>());
+builder.Services.AddScoped<OrqelithAuth.Modules.Flujos.Repository.FlujosRepository>();
 builder.Services.AddScoped<OrqelithAuth.Modules.Flujos.Services.FlujosService>();
+builder.Services.AddScoped<OrqelithAuth.Modules.Flujos.Services.IFlujosService>(sp => sp.GetRequiredService<OrqelithAuth.Modules.Flujos.Services.FlujosService>());
+builder.Services.AddOptions<SecurityMailOptions>().Bind(builder.Configuration.GetSection("Mail"));
 builder.Services.AddScoped<ISecurityEmailDelivery, SmtpEmailDelivery>();
+builder.Services.AddScoped<OrqelithAuth.Modules.EspacioPersonal.Repository.EspacioPersonalRepository>();
+builder.Services.AddScoped<OrqelithAuth.Modules.Estructura.Repository.EstructuraRepository>();
+builder.Services.AddScoped<OrqelithAuth.Modules.Asignaciones.Repository.AsignacionSucursalRepository>();
+builder.Services.AddScoped<OrqelithAuth.Modules.Modulos.Repository.ModuleConfigurationRepository>();
+builder.Services.AddScoped<OrqelithAuth.Modules.Modulos.Services.ModuleCatalogService>();
+builder.Services.AddScoped<OrqelithAuth.Modules.Modulos.Services.IModuleCatalogService>(sp => sp.GetRequiredService<OrqelithAuth.Modules.Modulos.Services.ModuleCatalogService>());
+builder.Services.AddScoped<OrqelithAuth.Modules.Roles.Repository.RolRepository>();
 builder.Services.AddScoped<IRolService, RolService>();
+builder.Services.AddScoped<OrqelithAuth.Modules.Geography.Services.GeographyService>();
+builder.Services.AddScoped<OrqelithAuth.Modules.Geography.Services.IGeographyService>(sp => sp.GetRequiredService<OrqelithAuth.Modules.Geography.Services.GeographyService>());
 builder.Services.AddScoped<JwtFunctions>();
 // Limita los intentos en endpoints públicos de autenticación por dirección IP.
 // Si se usa un proxy inverso, configurar primero el tratamiento de IPs confiables.
@@ -116,7 +178,7 @@ builder.Services.AddRateLimiter(options =>
     void AddLimit(string name, int limit)
     {
         options.AddPolicy(name, context => RateLimitPartition.GetFixedWindowLimiter(
-            partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "sin-ip",
+            partitionKey: ApiRateLimitExtensions.ClientPartitionKey(context),
             factory: _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = limit,
@@ -144,11 +206,7 @@ app.UseOrqelithTrace();
 app.UseSerilogRequestLogging(options =>
     options.EnrichDiagnosticContext = (diagnostic, http) =>
         diagnostic.Set("TraceId", http.TraceIdentifier));
-app.UseOrqelithErrors();
-app.UseRouting();
-app.UseRateLimiter();
-app.UseAuthentication();
-app.Use(async (context, next) =>
+app.UseOrqelithProtectedApi(useAngularCors: false, afterAuthentication: pipeline => pipeline.Use(async (context, next) =>
 {
     if (PasswordChangeRestriction.IsRequired(context.User) &&
         !PasswordChangeRestriction.AllowsAuthRequest(context.Request.Method, context.Request.Path.Value))
@@ -157,8 +215,7 @@ app.Use(async (context, next) =>
         return;
     }
     await next(context);
-});
-app.UseAuthorization();
+}));
 app.MapControllers();
 app.MapHealthChecks("/health/ready").AllowAnonymous();
 app.MapGet("/health", () => Results.Ok(new
@@ -167,122 +224,7 @@ app.MapGet("/health", () => Results.Ok(new
     service = "OrqelithAuth"
 })).AllowAnonymous();
 
-// Offline data migration; never expose it via HTTP or run automatically on startup.
-if (args.Contains("--protect-mfa-secrets", StringComparer.OrdinalIgnoreCase) ||
-    args.Contains("--verify-mfa-secrets", StringComparer.OrdinalIgnoreCase))
-{
-    if (!app.Environment.IsDevelopment())
-        throw new InvalidOperationException("Comando MFA solo permitido en Development.");
-    var apply = args.Contains("--protect-mfa-secrets", StringComparer.OrdinalIgnoreCase);
-    var expected = Environment.GetEnvironmentVariable("ORQ_MFA_MIGRATION_DATABASE");
-    await using var scope = app.Services.CreateAsyncScope();
-    var db = scope.ServiceProvider.GetRequiredService<AuthDbContext>();
-    var migrationConnection = new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(connection);
-    var migrationHost = migrationConnection.DataSource.Trim().ToLowerInvariant();
-    var isLocal = migrationHost is "localhost" or "." or "(local)" or "127.0.0.1" ||
-        migrationHost.StartsWith("localhost\\", StringComparison.Ordinal) || migrationHost.StartsWith(".\\", StringComparison.Ordinal);
-    if (!isLocal || string.IsNullOrWhiteSpace(expected) || !expected.StartsWith("OrqelithAuth", StringComparison.OrdinalIgnoreCase) ||
-        !string.Equals(expected, db.Database.GetDbConnection().Database, StringComparison.OrdinalIgnoreCase))
-        throw new InvalidOperationException("Confirme SQL local y una base OrqelithAuth en ORQ_MFA_MIGRATION_DATABASE.");
-    var result = await scope.ServiceProvider.GetRequiredService<MfaSecretMigration>().RunAsync(apply);
-    Console.WriteLine($"MFA: protegidos={result.Protected}; verificados={result.AlreadyProtected}; pendientes={result.Pending}");
-    if (result.Pending != 0)
-        Environment.ExitCode = 2;
+if (await AuthOfflineCommands.RunIfRequestedAsync(app, args, connection))
     return;
-}
-
-// Solo consola local y ambiente Development: verificación manual tras comprobar titularidad
-// fuera de banda. NO hay endpoint HTTP ni esta opción en Production.
-if (args.Contains("--dev-confirm-email", StringComparer.OrdinalIgnoreCase))
-{
-    if (!app.Environment.IsDevelopment())
-        throw new InvalidOperationException("Comando solo permitido en Development.");
-    var email = Environment.GetEnvironmentVariable("ORQ_DEV_CONFIRM_EMAIL")?.Trim();
-    if (string.IsNullOrWhiteSpace(email))
-        throw new InvalidOperationException("Configure ORQ_DEV_CONFIRM_EMAIL.");
-    await using var scope = app.Services.CreateAsyncScope();
-    var manager = scope.ServiceProvider.GetRequiredService<UserManager<Usuario>>();
-    var db = scope.ServiceProvider.GetRequiredService<AuthDbContext>();
-    var user = await manager.FindByEmailAsync(email)
-        ?? throw new InvalidOperationException("Usuario no encontrado.");
-    user.EmailConfirmed = true;
-    var result = await manager.UpdateAsync(user);
-    if (!result.Succeeded)
-        throw new InvalidOperationException("No se pudo confirmar email.");
-    db.EventosAuditoria.Add(new OrqelithAuth.Modules.Auditoria.Entities.AuditEvent
-    {
-        ActorId = user.Id,
-        Accion = "VERIFICACION_MANUAL_DEV"
-    });
-    await db.SaveChangesAsync();
-    Console.WriteLine("Confirmación local de desarrollo registrada.");
-    return;
-}
-if (args.Contains("--bootstrap-global", StringComparer.OrdinalIgnoreCase))
-{
-    var email = Environment.GetEnvironmentVariable("ORQ_BOOTSTRAP_EMAIL")?.Trim();
-    var password = Environment.GetEnvironmentVariable("ORQ_BOOTSTRAP_PASSWORD");
-    if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
-        throw new InvalidOperationException("Bootstrap requiere ORQ_BOOTSTRAP_EMAIL y ORQ_BOOTSTRAP_PASSWORD.");
-    await using var scope = app.Services.CreateAsyncScope();
-    var db = scope.ServiceProvider.GetRequiredService<AuthDbContext>();
-    var um = scope.ServiceProvider.GetRequiredService<UserManager<Usuario>>();
-    await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
-    var role = await db.Roles.SingleOrDefaultAsync(r => r.NormalizedName == "ADMINISTRADORGLOBAL")
-        ?? throw new InvalidOperationException("Aplique antes la migración de Auth.");
-    if (await db.UserRoles.AnyAsync(u => u.RoleId == role.Id))
-        throw new InvalidOperationException("Ya existe un administrador global. Bootstrap cancelado.");
-    if (await um.FindByEmailAsync(email) is not null)
-        throw new InvalidOperationException("Bootstrap exige un correo todavía no registrado.");
-    var admin = new Usuario
-    {
-        Id = Guid.NewGuid(),
-        UserName = email,
-        Email = email,
-        EmailConfirmed = true,
-        NombreCompleto = "Administrador Global",
-        Activo = true,
-        LockoutEnabled = true
-    };
-    var created = await um.CreateAsync(admin, password);
-    if (!created.Succeeded)
-    {
-        var passwordErrors = created.Errors.Select(e => e.Code switch
-        {
-            "PasswordTooShort" => "Debe tener al menos 12 caracteres.",
-            "PasswordRequiresDigit" => "Debe incluir al menos un numero.",
-            "PasswordRequiresLower" => "Debe incluir al menos una minuscula.",
-            "PasswordRequiresUpper" => "Debe incluir al menos una mayuscula.",
-            "PasswordRequiresNonAlphanumeric" => "Debe incluir un caracter no alfanumerico.",
-            "PasswordRequiresUniqueChars" => "Debe incluir al menos cuatro caracteres diferentes.",
-            _ => null
-        }).ToArray();
-        if (passwordErrors.Length > 0 && passwordErrors.All(message => message is not null))
-        {
-            Console.WriteLine("No se pudo crear el Administrador Global: la contrasena no cumple la politica de seguridad.");
-            foreach (var message in passwordErrors)
-                Console.WriteLine($" - {message}");
-            Environment.ExitCode = 2;
-            return;
-        }
-
-        throw new InvalidOperationException("No se pudo crear el administrador global. Identity: " +
-            string.Join(" | ", created.Errors.Select(e => $"{e.Code}: {e.Description}")));
-    }
-    var assigned = await um.AddToRoleAsync(admin, OrqelithCommon.Constants.Roles.AdministradorGlobal);
-    if (!assigned.Succeeded)
-        throw new InvalidOperationException("No se pudo asignar el rol global. Identity: " +
-            string.Join(" | ", assigned.Errors.Select(e => $"{e.Code}: {e.Description}")));
-    db.EventosAuditoria.Add(new OrqelithAuth.Modules.Auditoria.Entities.AuditEvent
-    {
-        ActorId = admin.Id,
-        Accion = "BOOTSTRAP_GLOBAL"
-    });
-    await db.SaveChangesAsync();
-    await tx.CommitAsync();
-    Environment.SetEnvironmentVariable("ORQ_BOOTSTRAP_PASSWORD", null);
-    Console.WriteLine("Administrador Global creado. Active MFA antes de administrar organizaciones.");
-    return;
-}
 
 app.Run();

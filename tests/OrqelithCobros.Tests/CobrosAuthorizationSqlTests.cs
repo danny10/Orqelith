@@ -1,3 +1,5 @@
+using Orqelith.Tests.Shared;
+using OrqelithCobros.Modules.Cobros.Dto;
 using System;
 using System.Threading.Tasks;
 using Microsoft.Data.SqlClient;
@@ -6,6 +8,8 @@ using OrqelithCobros.Core;
 using OrqelithCobros.Modules.Cobros.Entities;
 using OrqelithCobros.Modules.Cobros.Repository;
 using OrqelithCobros.Modules.Pagos.Repository;
+using OrqelithCobros.Modules.Pagos.Dto;
+using OrqelithCobros.Modules.Pagos.Services;
 using OrqelithCobros.Modules.Pagos.Entities;
 using OrqelithCommon.Exceptions;
 using Xunit;
@@ -20,17 +24,7 @@ public class CobrosAuthorizationSqlTests
     {
         var raw = Environment.GetEnvironmentVariable("ORQELITH_TEST_SQL_CONNECTION")
             ?? throw new InvalidOperationException("Falta ORQELITH_TEST_SQL_CONNECTION.");
-        var csb = new SqlConnectionStringBuilder(raw);
-        var host = csb.DataSource.Trim();
-        var local = host.Equals("localhost", StringComparison.OrdinalIgnoreCase) ||
-                    host.Equals(".", StringComparison.OrdinalIgnoreCase) ||
-                    host.Equals("(local)", StringComparison.OrdinalIgnoreCase) ||
-                    host.Equals("127.0.0.1", StringComparison.OrdinalIgnoreCase) ||
-                    host.StartsWith(".\\", StringComparison.OrdinalIgnoreCase) ||
-                    host.StartsWith("localhost\\", StringComparison.OrdinalIgnoreCase);
-        if (!local)
-            throw new InvalidOperationException("Solo SQL local para las pruebas.");
-        csb.InitialCatalog = "OrqelithCobrosTests_" + Guid.NewGuid().ToString("N");
+        var csb = SqlTestDatabase.Create(raw, "OrqelithCobrosTests_", SqlTestHost.LocalInstance);
         csb.ApplicationName = "Orqelith_Cobros_xUnit";
         var options = new DbContextOptionsBuilder<CobrosDbContext>().UseSqlServer(csb.ConnectionString).Options;
         var userId = Guid.NewGuid();
@@ -69,20 +63,20 @@ public class CobrosAuthorizationSqlTests
             await using (var db = new CobrosDbContext(options, TenantTestScope.Default))
             {
                 var repo = new CobroRepository(db);
-                Assert.Null(await repo.GetByIdAsync(cobroId, otroUsuario));
-                Assert.Empty(await repo.GetByPersonaAsync(personaId, otroUsuario));
-                var current = await repo.GetByIdAsync(cobroId, userId);
+                Assert.Empty(await repo.GetAsync(new CobrosListRequestDto { Id = cobroId }, otroUsuario, false));
+                Assert.Empty(await repo.GetAsync(new CobrosListRequestDto { PersonaId = personaId }, otroUsuario, false));
+                var current = (await repo.GetAsync(new CobrosListRequestDto { Id = cobroId }, userId, false)).Single();
                 Assert.NotNull(current);
                 Assert.Null(await repo.TryUpdatePendienteAsync(cobroId, otroUsuario, current!.RowVersion,
-                    "Intento ajeno", DateOnly.FromDateTime(DateTime.UtcNow.AddDays(7)), DateTimeOffset.UtcNow));
-                Assert.NotNull(await repo.GetByIdAsync(cobroId, userId));
+                    "Intento ajeno", DateOnly.FromDateTime(DateTime.UtcNow.AddDays(7)), DateTimeOffset.UtcNow, false));
+                Assert.Single(await repo.GetAsync(new CobrosListRequestDto { Id = cobroId }, userId, false));
                 // El Administrador del sistema tiene acceso global, pero debe utilizar un JWT con ese rol.
-                Assert.NotNull(await repo.GetByIdAsync(cobroId, otroUsuario, true));
-                Assert.Single(await repo.GetByPersonaAsync(personaId, otroUsuario, true));
+                Assert.Single(await repo.GetAsync(new CobrosListRequestDto { Id = cobroId }, otroUsuario, true));
+                Assert.Single(await repo.GetAsync(new CobrosListRequestDto { PersonaId = personaId }, otroUsuario, true));
                 Assert.NotNull(await repo.TryUpdatePendienteAsync(cobroId, otroUsuario, current.RowVersion,
                     "Modificado por administrador", DateOnly.FromDateTime(DateTime.UtcNow.AddDays(7)), DateTimeOffset.UtcNow, true));
                 var pagos = new PagoRepository(db);
-                await Assert.ThrowsAsync<NotFoundException>(() => pagos.ObtenerCobroAutorizadoAsync(cobroId, otroUsuario));
+                await Assert.ThrowsAsync<NotFoundException>(() => pagos.ObtenerCobroAutorizadoAsync(cobroId, otroUsuario, false));
                 Assert.NotNull(await pagos.ObtenerCobroAutorizadoAsync(cobroId, otroUsuario, true));
                 await Assert.ThrowsAsync<NotFoundException>(() => pagos.RegistrarAsync(new Pago
                 {
@@ -92,19 +86,18 @@ public class CobrosAuthorizationSqlTests
                     RequestHash = new string('A', 64),
                     Monto = 10000m,
                     MetodoPago = "EFECTIVO"
-                }, false, otroUsuario));
+                }, false, otroUsuario, false));
                 Assert.Equal(0, await db.Pagos.CountAsync());
                 // Como administrador sí puede registrar un abono sobre un cobro ajeno.
-                var abonoAdmin = new Pago
-                {
-                    CobroId = cobroId,
-                    UsuarioId = otroUsuario,
-                    ClaveIdempotencia = Guid.NewGuid().ToString(),
-                    RequestHash = new string('B', 64),
-                    Monto = 10000m,
-                    MetodoPago = "EFECTIVO"
-                };
-                await pagos.RegistrarAsync(abonoAdmin, false, otroUsuario, true);
+                var paymentService = new PagoService(pagos);
+                var key = Guid.NewGuid().ToString("D");
+                var request = new RegistrarPagoDto { Monto = 10000m, MetodoPago = "EFECTIVO" };
+                var abonoAdmin = await paymentService.RegistrarAsync(cobroId, request, otroUsuario, key, false, true);
+                var replay = await paymentService.RegistrarAsync(cobroId, request, otroUsuario, key, false, true);
+                Assert.Equal(abonoAdmin.Id, replay.Id);
+                // Same actor, same organization and same key, but no longer an administrator.
+                await Assert.ThrowsAsync<NotFoundException>(() => paymentService.RegistrarAsync(cobroId, request, otroUsuario, key, false, false));
+                Assert.Single(await db.Pagos.AsNoTracking().ToListAsync());
                 Assert.Equal(90000m, (await db.Cobros.AsNoTracking().SingleAsync(c => c.Id == cobroId)).SaldoPendiente);
             }
         }

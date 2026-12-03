@@ -1,3 +1,6 @@
+using Orqelith.Tests.Shared;
+using OrqelithAuth.Modules.Users.Services;
+using OrqelithAuth.Modules.MFA.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -19,13 +22,17 @@ namespace OrqelithAuth.Tests;
 public sealed class SqlServerLoginConcurrencyTests
 {
     [AuthSqlServerFact, Trait("Category", "SqlServer")]
-    public async Task FiveConcurrentWrongPasswords_LockExactlyOnce()
+    public Task FiveConcurrentWrongPasswords_LockExactlyOnce() => VerifyConcurrentLoginAsync(false);
+
+    [AuthSqlServerFact, Trait("Category", "SqlServer")]
+    public Task RecoveryCode_ConcurrentLogin_IssuesExactlyOneSession() => VerifyConcurrentLoginAsync(true);
+
+    [AuthSqlServerFact, Trait("Category", "SqlServer")]
+    public Task RecoveryCode_AuditFailure_RollsBackConsumptionAndSession() => VerifyConcurrentLoginAsync(true, true);
+
+    private static async Task VerifyConcurrentLoginAsync(bool recovery, bool rejectAudit = false)
     {
-        var cs = new SqlConnectionStringBuilder(Environment.GetEnvironmentVariable("ORQELITH_TEST_SQL_CONNECTION") ?? throw new InvalidOperationException("Falta conexión SQL de prueba."));
-        var host = cs.DataSource.Trim().ToLowerInvariant();
-        if (!(host is "localhost" or "." or "(local)" or "127.0.0.1" || host.StartsWith("localhost\\") || host.StartsWith(".\\")))
-            throw new InvalidOperationException("Solo SQL local.");
-        cs.InitialCatalog = "OrqelithAuthTests_" + Guid.NewGuid().ToString("N");
+        var cs = SqlTestDatabase.Create(Environment.GetEnvironmentVariable("ORQELITH_TEST_SQL_CONNECTION") ?? throw new InvalidOperationException("Falta conexión SQL de prueba."), "OrqelithAuthTests_", SqlTestHost.LocalInstance);
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddDbContext<AuthDbContext>(o => o.UseSqlServer(cs.ConnectionString));
@@ -39,6 +46,8 @@ public sealed class SqlServerLoginConcurrencyTests
         services.AddScoped<IUsuarioRepository, UsuarioRepository>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
         services.AddScoped<AuthService>();
+        services.AddScoped<IAuthRepository, AuthRepository>();
+        services.AddScoped<IUsuarioService, UsuarioService>();
         services.AddSingleton(new JwtFunctions(Options.Create(new JwtOptions
         {
             Issuer = "test",
@@ -59,9 +68,62 @@ public sealed class SqlServerLoginConcurrencyTests
                 NombreCompleto = "Concurrent test",
                 Activo = true,
                 EmailConfirmed = true,
-                LockoutEnabled = true
+                LockoutEnabled = true,
+                CuentaPersonal = recovery,
+                TwoFactorEnabled = recovery
             };
-            Assert.True((await setup.ServiceProvider.GetRequiredService<UserManager<Usuario>>().CreateAsync(user, "TestPassword123!")).Succeeded);
+            var manager = setup.ServiceProvider.GetRequiredService<UserManager<Usuario>>();
+            Assert.True((await manager.CreateAsync(user, "TestPassword123!")).Succeeded);
+            if (recovery)
+            {
+                var codes = await MfaCredentialService.GenerateRecoveryCodesAsync(manager, user);
+                if (rejectAudit)
+                {
+                    // Only this disposable database receives the synthetic audit-write failure.
+                    await db.Database.ExecuteSqlRawAsync("ALTER TABLE [AuditoriaAuth] ADD CONSTRAINT [CK_Test_RejectRecoveryAudit] CHECK ([ACCION] <> 'MFA_RECOVERY_CODE_USED')");
+                    await using (var scope = provider.CreateAsyncScope())
+                    {
+                        var auth = scope.ServiceProvider.GetRequiredService<AuthService>();
+                        await Assert.ThrowsAsync<DbUpdateException>(() => auth.LoginAsync(new LoginDto
+                        { Email = email, Password = "TestPassword123!", CodigoMfa = codes[0] }, "audit-failure"));
+                    }
+                    db.ChangeTracker.Clear();
+                    Assert.Empty(await db.RefreshTokens.ToListAsync());
+                    Assert.Empty(await db.EventosAuditoria.ToListAsync());
+                    Assert.Equal(10, (await db.Users.SingleAsync(x => x.Id == user.Id)).MfaRecoveryHashes!.Split(',').Length);
+                    return;
+                }
+                async Task<bool> TryRecovery()
+                {
+                    await using var scope = provider.CreateAsyncScope();
+                    try
+                    {
+                        await scope.ServiceProvider.GetRequiredService<AuthService>().LoginAsync(new LoginDto
+                        { Email = email, Password = "TestPassword123!", CodigoMfa = codes[0] }, "recovery-concurrency");
+                        return true;
+                    }
+                    catch (UnauthorizedAppException) { return false; }
+                }
+                var logins = await Task.WhenAll(TryRecovery(), TryRecovery());
+                Assert.Single(logins, x => x);
+                db.ChangeTracker.Clear();
+                Assert.Single(await db.RefreshTokens.ToListAsync());
+                var updated = await db.Users.SingleAsync(x => x.Id == user.Id);
+                Assert.Equal(9, updated.MfaRecoveryHashes!.Split(',').Length);
+                var audit = Assert.Single(await db.EventosAuditoria.ToListAsync());
+                Assert.Equal("MFA_RECOVERY_CODE_USED", audit.Accion);
+                Assert.Equal(user.Id, audit.ActorId);
+                Assert.Equal("recovery-concurrency", audit.TransactionId);
+                Assert.Null(audit.OrganizacionId);
+                Assert.Null(audit.Referencia);
+                Assert.Null(audit.Entidad);
+                Assert.Null(audit.EntidadId);
+                Assert.Null(audit.ValoresAnteriores);
+                Assert.Null(audit.ValoresNuevos);
+                Assert.Null(audit.CamposModificados);
+                Assert.Null(audit.Motivo);
+                return;
+            }
             async Task<string> Attempt()
             {
                 await using var scope = provider.CreateAsyncScope();
@@ -74,13 +136,13 @@ public sealed class SqlServerLoginConcurrencyTests
                 return ex.Message;
             }
             var results = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => Attempt()));
-            Assert.Equal(4, results.Count(x => x == "Credenciales inválidas."));
-            Assert.Single(results, x => x.StartsWith("Cuenta temporalmente bloqueada", StringComparison.Ordinal));
+            Assert.All(results, x => Assert.Equal("Credenciales inválidas.", x));
             db.ChangeTracker.Clear();
             var actual = await db.Users.SingleAsync(x => x.Id == user.Id);
             Assert.Equal(0, actual.AccessFailedCount);
             Assert.True(actual.LockoutEnd > DateTimeOffset.UtcNow);
             Assert.Empty(await db.RefreshTokens.ToListAsync());
+            Assert.Empty(await db.EventosAuditoria.ToListAsync());
         }
         finally
         {

@@ -19,14 +19,14 @@ public sealed class StructureTests
     public void TypesAreExplicit(string? type, bool valid) => Assert.Equal(valid, EstructuraService.TipoValido(type));
 
     [Fact]
-    public void CodeIsCanonical() => Assert.Equal("BOD_01-A", EstructuraService.NormalizarCodigo(" bod_01-a "));
+    public void CodeIsCanonical() => Assert.Equal("BOD_01-A", OrqelithCommon.Helpers.CodeNormalizer.Normalize(" bod_01-a "));
 
     [Theory]
     [InlineData("")]
     [InlineData("#ABC")]
     [InlineData("A B")]
     [InlineData("ñ")]
-    public void InvalidCodeIsRejected(string code) => Assert.Throws<BusinessException>(() => EstructuraService.NormalizarCodigo(code));
+    public void InvalidCodeIsRejected(string code) => Assert.Throws<BusinessException>(() => OrqelithCommon.Helpers.CodeNormalizer.Normalize(code));
 
     [Fact]
     public void AllEndpointsRequireAdministratorAndManagementPolicy()

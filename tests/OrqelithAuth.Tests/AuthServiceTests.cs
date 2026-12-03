@@ -1,3 +1,7 @@
+using Microsoft.EntityFrameworkCore.Storage;
+using OrqelithAuth.Modules.MFA.Services;
+using OrqelithAuth.Modules.Organizaciones.Entities;
+using OrqelithAuth.Modules.Users.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using Moq;
@@ -15,19 +19,70 @@ namespace OrqelithAuth.Tests;
 
 public class AuthServiceTests
 {
-    private readonly Mock<IUsuarioRepository> _usuarios = new();
+    private sealed class FixedTestClock : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => new(2026, 11, 30, 12, 0, 0, TimeSpan.Zero);
+    }
+
+    private readonly TimeProvider _clock = new FixedTestClock();
+    private readonly Mock<IUsuarioService> _usuarios = new();
     private readonly Mock<IRefreshTokenRepository> _refresh = new();
     private readonly Mock<UserManager<Usuario>> _manager = new(
         Mock.Of<IUserStore<Usuario>>(), null!, null!, null!, null!, null!, null!, null!, null!);
 
-    private AuthService SUT() => new(_manager.Object, _usuarios.Object, _refresh.Object,
-        new JwtFunctions(Options.Create(new JwtOptions
+    private readonly Mock<IAuthRepository> _security = new(MockBehavior.Strict);
+    public AuthServiceTests()
+    {
+        _security.Setup(x => x.BeginAsync()).ReturnsAsync(Mock.Of<IDbContextTransaction>());
+        _security.Setup(x => x.LockAccountAsync(It.IsAny<string>())).Returns(Task.CompletedTask);
+        _security.Setup(x => x.LockRefreshAsync(It.IsAny<string>())).Returns(Task.CompletedTask);
+    }
+
+    private void AllowMembership(Usuario user)
+    {
+        user.ActivacionAdministrativa = true;
+        _security.Setup(x => x.UserActiveAsync(user.Id, It.IsAny<System.Threading.CancellationToken>())).ReturnsAsync(user.Activo);
+        _security.Setup(x => x.HasActiveMembershipAsync(user.Id, It.IsAny<System.Threading.CancellationToken>())).ReturnsAsync(true);
+        _security.Setup(x => x.MembershipStatesAsync(user.Id)).ReturnsAsync(new List<MembershipState> { new(true, true) });
+        _security.Setup(x => x.ActiveMembershipsAsync(user.Id, It.IsAny<System.Threading.CancellationToken>())).ReturnsAsync(new List<Membresia>
+        {
+            new() { UsuarioId = user.Id, OrganizacionId = Guid.NewGuid(), Activa = true, Rol = "Operador" },
+            new() { UsuarioId = user.Id, OrganizacionId = Guid.NewGuid(), Activa = true, Rol = "Operador" }
+        });
+    }
+
+    private AuthService SUT(JwtOptions? jwt = null) => new(_manager.Object, _usuarios.Object, _refresh.Object,
+        new JwtFunctions(Options.Create(jwt ?? new JwtOptions
         {
             Issuer = "Orqelith.Tests",
             Audience = "Orqelith.Tests.Api",
             Key = "ClaveLocalSoloParaPruebasDeXunit1234567890ABCDEF",
             AccessTokenMinutes = 30
-        })));
+        }), _clock), _security.Object, clock: _clock);
+
+    [Fact]
+    public async Task ValidateClaims_CancelledBeforeRead_DoesNotQuerySession()
+    {
+        using var cancellation = new System.Threading.CancellationTokenSource();
+        cancellation.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => SUT().ValidateClaimsAsync(
+            Guid.NewGuid(), Guid.NewGuid(), null, Array.Empty<string>(), Array.Empty<string>(),
+            false, null, Guid.NewGuid(), cancellation.Token));
+        _refresh.Verify(x => x.IsSessionActiveAsync(It.IsAny<Guid>(), It.IsAny<Guid>(),
+            It.IsAny<System.Threading.CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task ValidateClaims_ForwardsTokenToSessionRead()
+    {
+        using var cancellation = new System.Threading.CancellationTokenSource();
+        var userId = Guid.NewGuid();
+        var sessionId = Guid.NewGuid();
+        _refresh.Setup(x => x.IsSessionActiveAsync(userId, sessionId, cancellation.Token)).ReturnsAsync(false);
+        Assert.False(await SUT().ValidateClaimsAsync(userId, sessionId, null, Array.Empty<string>(),
+            Array.Empty<string>(), false, null, Guid.NewGuid(), cancellation.Token));
+        _refresh.Verify(x => x.IsSessionActiveAsync(userId, sessionId, cancellation.Token), Times.Once);
+    }
 
     [Theory]
     [InlineData("existente@test.local")]
@@ -95,6 +150,8 @@ public class AuthServiceTests
         }));
         Assert.Equal("MFA_REQUIRED", mfa.Code);
         _manager.Setup(x => x.VerifyTwoFactorTokenAsync(user, TokenOptions.DefaultAuthenticatorProvider, "123456")).ReturnsAsync(true);
+        _manager.Setup(x => x.GetAuthenticatorKeyAsync(user)).ReturnsAsync("SYNTHETICKEY");
+        _manager.Setup(x => x.UpdateAsync(user)).ReturnsAsync(IdentityResult.Success);
         var verified = await Assert.ThrowsAsync<UnauthorizedAppException>(() => SUT().LoginAsync(new LoginDto
         {
             Email = user.Email!,
@@ -134,6 +191,7 @@ public class AuthServiceTests
         _usuarios.Setup(x => x.FindByEmailAsync(usuario.Email!)).ReturnsAsync(usuario);
         _manager.Setup(x => x.CheckPasswordAsync(usuario, "Clave#2026")).ReturnsAsync(true);
         _manager.Setup(x => x.GetRolesAsync(usuario)).ReturnsAsync(new List<string> { "Operador" });
+        AllowMembership(usuario);
         var resultado = await SUT().LoginAsync(new LoginDto
         {
             Email = usuario.Email!,
@@ -158,7 +216,7 @@ public class AuthServiceTests
         {
             Usuario = usuario,
             TokenHash = JwtFunctions.Hash("viejo"),
-            ExpiraUtc = DateTimeOffset.UtcNow.AddDays(-1),
+            ExpiraUtc = _clock.GetUtcNow().AddDays(-1),
             SesionId = Guid.NewGuid()
         };
         _refresh.Setup(x => x.FindByHashAsync(expirado.TokenHash)).ReturnsAsync(expirado);
@@ -167,8 +225,8 @@ public class AuthServiceTests
         {
             Usuario = usuario,
             TokenHash = JwtFunctions.Hash("usado"),
-            ExpiraUtc = DateTimeOffset.UtcNow.AddDays(1),
-            RevocadoUtc = DateTimeOffset.UtcNow,
+            ExpiraUtc = _clock.GetUtcNow().AddDays(1),
+            RevocadoUtc = _clock.GetUtcNow(),
             SesionId = Guid.NewGuid()
         };
         _refresh.Setup(x => x.FindByHashAsync(revocado.TokenHash)).ReturnsAsync(revocado);
@@ -183,7 +241,7 @@ public class AuthServiceTests
             Id = Guid.NewGuid(),
             Activo = true
         };
-        var now = DateTimeOffset.UtcNow;
+        var now = _clock.GetUtcNow();
         var token = new RefreshToken
         {
             Usuario = user,
@@ -212,16 +270,18 @@ public class AuthServiceTests
         {
             Usuario = usuario,
             UsuarioId = usuario.Id,
+            ContextoId = Guid.NewGuid(),
             TokenHash = JwtFunctions.Hash("refresh-inicial"),
-            ExpiraUtc = DateTimeOffset.UtcNow.AddHours(8),
+            ExpiraUtc = _clock.GetUtcNow().AddHours(8),
             SesionId = Guid.NewGuid(),
-            InicioSesionUtc = DateTimeOffset.UtcNow,
-            UltimaActividadUtc = DateTimeOffset.UtcNow
+            InicioSesionUtc = _clock.GetUtcNow(),
+            UltimaActividadUtc = _clock.GetUtcNow()
         };
         _refresh.Setup(x => x.FindByHashAsync(actual.TokenHash)).ReturnsAsync(actual);
         _manager.Setup(x => x.GetRolesAsync(usuario)).ReturnsAsync(new List<string> { "Operador" });
+        AllowMembership(usuario);
         _refresh.Setup(x => x.TryRotateAsync(actual.Id, It.IsAny<RefreshToken>()))
-            .Callback<Guid, RefreshToken>((_, token) => actual.RevocadoUtc = DateTimeOffset.UtcNow)
+            .Callback<Guid, RefreshToken>((_, token) => actual.RevocadoUtc = _clock.GetUtcNow())
             .ReturnsAsync(true);
         var primero = await SUT().RefreshAsync(new RefreshTokenDto { RefreshToken = "refresh-inicial" });
         Assert.NotNull(actual.RevocadoUtc);
@@ -236,6 +296,8 @@ public class AuthServiceTests
 
     [Theory]
     [InlineData("same", true)]
+    [InlineData("new-delivery-key", true)]
+    [InlineData("new-delivery-key-late", false)]
     [InlineData("different-attempt", false)]
     [InlineData("different-proof", false)]
     [InlineData("different-handle", false)]
@@ -259,7 +321,7 @@ public class AuthServiceTests
             Email = "user@example.test",
             Activo = true
         };
-        var now = DateTimeOffset.UtcNow;
+        var now = _clock.GetUtcNow();
         var original = new RefreshToken
         {
             Usuario = user,
@@ -275,11 +337,12 @@ public class AuthServiceTests
         var rows = new Dictionary<string, RefreshToken> { [original.TokenHash] = original };
         _refresh.Setup(x => x.FindByHashAsync(It.IsAny<string>())).ReturnsAsync((string h) => rows.GetValueOrDefault(h));
         _manager.Setup(x => x.GetRolesAsync(user)).ReturnsAsync(new List<string> { "Operador" });
+        AllowMembership(user);
         RefreshToken? successor = null;
         _refresh.Setup(x => x.TryRotateAsync(original.Id, It.IsAny<RefreshToken>()))
             .Callback<Guid, RefreshToken>((_, replacement) =>
             {
-                original.RevocadoUtc = DateTimeOffset.UtcNow;
+                original.RevocadoUtc = _clock.GetUtcNow();
                 replacement.Usuario = user;
                 rows.Add(replacement.TokenHash, replacement);
                 successor = replacement;
@@ -301,13 +364,13 @@ public class AuthServiceTests
             _ => proof
         };
         if (scenario == "late")
-            original.RevocadoUtc = DateTimeOffset.UtcNow.AddSeconds(-16);
+            original.RevocadoUtc = _clock.GetUtcNow().AddSeconds(-16);
         if (scenario == "revoked-successor")
-            successor!.RevocadoUtc = DateTimeOffset.UtcNow;
+            successor!.RevocadoUtc = _clock.GetUtcNow();
         if (scenario == "expired-successor")
-            successor!.ExpiraUtc = DateTimeOffset.UtcNow.AddSeconds(-1);
+            successor!.ExpiraUtc = _clock.GetUtcNow().AddSeconds(-1);
         if (scenario == "idle-successor")
-            successor!.UltimaActividadUtc = DateTimeOffset.UtcNow.AddMinutes(-31);
+            successor!.UltimaActividadUtc = _clock.GetUtcNow().AddMinutes(-31);
         if (scenario == "different-context")
             successor!.ContextoId = Guid.NewGuid();
         if (scenario == "different-session")
@@ -330,6 +393,17 @@ public class AuthServiceTests
             RefreshToken = "initial-test-cookie",
             BrowserAttempt = retryProof
         };
+        if (scenario is "new-delivery-key" or "new-delivery-key-late")
+        {
+            service = SUT(new JwtOptions
+            {
+                Issuer = "Orqelith.Tests", Audience = "Orqelith.Tests.Api",
+                Key = "ClaveLocalSoloParaPruebasDeXunit1234567890ABCDEF",
+                RefreshDeliveryKey = "synthetic-new-delivery-key-for-tests-only",
+                AcceptLegacyUntilUtc = _clock.GetUtcNow().AddMinutes(10)
+            });
+            if (scenario == "new-delivery-key-late") original.RevocadoUtc = now.AddSeconds(-16);
+        }
         if (recover)
         {
             var retry = await service.RefreshAsync(request);
@@ -356,14 +430,16 @@ public class AuthServiceTests
         {
             Usuario = usuario,
             UsuarioId = usuario.Id,
+            ContextoId = Guid.NewGuid(),
             TokenHash = JwtFunctions.Hash("simultaneo"),
-            ExpiraUtc = DateTimeOffset.UtcNow.AddHours(8),
+            ExpiraUtc = _clock.GetUtcNow().AddHours(8),
             SesionId = Guid.NewGuid(),
-            InicioSesionUtc = DateTimeOffset.UtcNow,
-            UltimaActividadUtc = DateTimeOffset.UtcNow
+            InicioSesionUtc = _clock.GetUtcNow(),
+            UltimaActividadUtc = _clock.GetUtcNow()
         };
         _refresh.Setup(x => x.FindByHashAsync(actual.TokenHash)).ReturnsAsync(actual);
         _manager.Setup(x => x.GetRolesAsync(usuario)).ReturnsAsync(new List<string> { "Operador" });
+        AllowMembership(usuario);
         _refresh.Setup(x => x.TryRotateAsync(actual.Id, It.IsAny<RefreshToken>())).ReturnsAsync(false);
         await Assert.ThrowsAsync<UnauthorizedAppException>(() =>
             SUT().RefreshAsync(new RefreshTokenDto { RefreshToken = "simultaneo" }));
@@ -439,9 +515,9 @@ public class AuthServiceTests
             Usuario = user,
             SesionId = Guid.NewGuid(),
             TokenHash = JwtFunctions.Hash("sin-actividad"),
-            InicioSesionUtc = DateTimeOffset.UtcNow.AddHours(-1),
-            UltimaActividadUtc = DateTimeOffset.UtcNow.AddMinutes(-31),
-            ExpiraUtc = DateTimeOffset.UtcNow.AddHours(7)
+            InicioSesionUtc = _clock.GetUtcNow().AddHours(-1),
+            UltimaActividadUtc = _clock.GetUtcNow().AddMinutes(-31),
+            ExpiraUtc = _clock.GetUtcNow().AddHours(7)
         };
         _refresh.Setup(x => x.FindByHashAsync(token.TokenHash)).ReturnsAsync(token);
         await Assert.ThrowsAsync<UnauthorizedAppException>(() => SUT().RefreshAsync(new RefreshTokenDto
@@ -465,9 +541,9 @@ public class AuthServiceTests
             Usuario = user,
             SesionId = Guid.NewGuid(),
             TokenHash = JwtFunctions.Hash("mas-de-ocho-horas"),
-            InicioSesionUtc = DateTimeOffset.UtcNow.AddHours(-8).AddMinutes(-1),
-            UltimaActividadUtc = DateTimeOffset.UtcNow.AddMinutes(-2),
-            ExpiraUtc = DateTimeOffset.UtcNow.AddHours(1)
+            InicioSesionUtc = _clock.GetUtcNow().AddHours(-8).AddMinutes(-1),
+            UltimaActividadUtc = _clock.GetUtcNow().AddMinutes(-2),
+            ExpiraUtc = _clock.GetUtcNow().AddHours(1)
         };
         _refresh.Setup(x => x.FindByHashAsync(token.TokenHash)).ReturnsAsync(token);
         await Assert.ThrowsAsync<UnauthorizedAppException>(() => SUT().RefreshAsync(new RefreshTokenDto
@@ -475,6 +551,66 @@ public class AuthServiceTests
             RefreshToken = "mas-de-ocho-horas"
         }));
         _refresh.Verify(x => x.TryRotateAsync(It.IsAny<Guid>(), It.IsAny<RefreshToken>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData("recovery")]
+    [InlineData("totp")]
+    [InlineData("invalid")]
+    [InlineData("replay")]
+    [InlineData("disabled")]
+    [InlineData("audit-failure")]
+    public async Task Login_RecoveryCodeAudit_RecordsOnlyConsumedCredentials(string scenario)
+    {
+        var user = new Usuario
+        {
+            Id = Guid.NewGuid(), Email = "audit@example.test", Activo = scenario != "disabled",
+            TwoFactorEnabled = true
+        };
+        _usuarios.Setup(x => x.FindByEmailAsync(user.Email!)).ReturnsAsync(user);
+        _manager.Setup(x => x.CheckPasswordAsync(user, "test-password")).ReturnsAsync(true);
+        _manager.Setup(x => x.UpdateAsync(user)).ReturnsAsync(IdentityResult.Success);
+        _manager.Setup(x => x.GetRolesAsync(user)).ReturnsAsync(new List<string> { "Operador" });
+        AllowMembership(user);
+        var codes = await MfaCredentialService.GenerateRecoveryCodesAsync(_manager.Object, user);
+        var trace = "recovery-audit-test";
+        _security.Setup(x => x.RecordRecoveryCodeUseAsync(user.Id, trace)).Returns(Task.CompletedTask);
+        var dto = new LoginDto { Email = user.Email!, Password = "test-password", CodigoMfa = codes[0] };
+        var transaction = new Mock<IDbContextTransaction>();
+        transaction.Setup(x => x.CommitAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+        transaction.Setup(x => x.DisposeAsync()).Returns(ValueTask.CompletedTask);
+        _security.Setup(x => x.BeginAsync()).ReturnsAsync(transaction.Object);
+        if (scenario == "totp")
+        {
+            dto.CodigoMfa = "123456";
+            _manager.Setup(x => x.VerifyTwoFactorTokenAsync(user, TokenOptions.DefaultAuthenticatorProvider, dto.CodigoMfa)).ReturnsAsync(true);
+            _manager.Setup(x => x.GetAuthenticatorKeyAsync(user)).ReturnsAsync("SYNTHETICKEY");
+        }
+        if (scenario == "invalid") dto.CodigoMfa = "not-a-valid-code";
+        if (scenario == "audit-failure")
+            _security.Setup(x => x.RecordRecoveryCodeUseAsync(user.Id, trace)).ThrowsAsync(new InvalidOperationException("Synthetic audit failure"));
+
+        var service = SUT();
+        if (scenario == "audit-failure")
+        {
+            await Assert.ThrowsAsync<InvalidOperationException>(() => service.LoginAsync(dto, trace));
+            transaction.Verify(x => x.CommitAsync(It.IsAny<CancellationToken>()), Times.Never);
+        }
+        else if (scenario is "disabled" or "invalid")
+        {
+            await Assert.ThrowsAsync<UnauthorizedAppException>(() => service.LoginAsync(dto, trace));
+            transaction.Verify(x => x.CommitAsync(It.IsAny<CancellationToken>()), Times.Once);
+        }
+        else
+        {
+            Assert.False(string.IsNullOrEmpty((await service.LoginAsync(dto, trace)).AccessToken));
+            if (scenario == "replay")
+                await Assert.ThrowsAsync<UnauthorizedAppException>(() => service.LoginAsync(dto, trace));
+        }
+        _security.Verify(x => x.RecordRecoveryCodeUseAsync(It.IsAny<Guid>(), It.IsAny<string>()),
+            scenario is "totp" or "invalid" ? Times.Never() : Times.Once());
+        _refresh.Verify(x => x.AddAsync(It.IsAny<RefreshToken>()),
+            scenario is "recovery" or "replay" or "totp" ? Times.Once() : Times.Never());
     }
 
     [Fact]
@@ -532,7 +668,7 @@ public class AuthServiceTests
         {
             var error = await Assert.ThrowsAsync<UnauthorizedAppException>(() => SUT().LoginAsync(dto));
             Assert.Equal(i, failures);
-            Assert.Equal(i == 5, error.Message.StartsWith("Cuenta temporalmente bloqueada."));
+            Assert.Equal("Credenciales inválidas.", error.Message);
         }
         await Assert.ThrowsAsync<UnauthorizedAppException>(() => SUT().LoginAsync(dto));
         _manager.Verify(x => x.AccessFailedAsync(user), Times.Exactly(5));

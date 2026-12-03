@@ -1,16 +1,53 @@
-# y Gitleaks del código limpio E5 aprobados; original actualizado, 34/34 migraciones y arranque local confirmado. Las cifras anteriores son históricas. CI remoto, historial Git, CodeQL, pruebas SQL aisladas, instalación limpia y producción pendientes.
+# Pruebas de software
 
-## Resultados por ejecución
+## Resultados de validación local
 
-En el commit `a92d7e3` (PR #25), Backend CI, Frontend CI y Security finalizaron correctamente: restore, formato, Release, xUnit sin SQL, build Angular, Vitest, ESLint, auditorías NuGet/npm y Gitleaks. En esa ejecución, SQL integration y CodeQL se omitieron. Los resultados anteriores se conservan como evidencia histórica, sin sumar ejecuciones repetidas.
+Corte: 2 de diciembre de 2026 (Colombia). Validación local de TRAMAVIREL; no certificación de producción. Los resultados corresponden a dos revisiones técnicas identificadas por el SHA-256 del inventario canónico de 899 archivos (no a un commit Git):
 
-La validación local del 29/11/2026 registró 551/551 pruebas automatizadas no SQL y 40/40 solicitudes de regresión P01–P03 (12/12 bloques). Las 40 corresponden a clientes, cobros y aislamiento de esa campaña específica, no al total de la colección. Consulta el [acta](VALIDACION-E1-R9.es.md) y la [aceptación anterior](ACCEPTANCE-2026-11-25.es.md).
+- Fase 3, anterior a PF-04/AF-01: `f05ea135b7cd488ee219ae35299b672f9bd51673a0005d0fe580853e41242b58`.
+- Tras PF-04/AF-01: `956e6786659b804412915318ab40fb1f986dfd87a412f4c0fd1cc7d1686cb24c`. La consolidación exclusivamente documental posterior no altera el código ejecutable de esta revisión.
 
-> **Corte técnico 27/11/2026:** Fase 3 integrada en `main` (`e136197`, PR #10 y #11). Seis correcciones de endurecimiento validadas localmente y publicadas en la rama `fase4/endurecimiento-preproduccion` hasta `62e08ff`; integración final pendiente al redactar este registro. [Cierre técnico de Fase 4](ENDURECIMIENTO-FASE4.es.md). Las cifras anteriores son históricas.
+| Suite de fase 3 | Aprobadas |
+|---|---:|
+| xUnit sin SQL (Auth 260, Clientes 130, Cobros 146) | 536 |
+| SQL Server real (Auth 20, Clientes 8, Cobros 14) | 42 |
+| Vitest 4.1.12 (106 archivos) | 384 |
+| Playwright con API sintética | 6 |
+| Playwright con APIs reales aisladas | 4 |
+| **Total de fase 3** | **972** |
 
-> **Actualización de seguridad vigente:** [Guía de seguridad y aceptación](SECURITY-HARDENING.es.md). Incluye rate limit general, CSP, recuperación de 30 min, confirmación de correo de 24 h, migración de secretos MFA, Gitleaks, CodeQL y evidencia CI. Las instrucciones anteriores que contradigan esta guía quedan sustituidas.
+Fuente: `RESULTADO_REANUDADO_380987d0.json` y `vitest.log`. Backend: 578/578, cero fallidas y cero no ejecutadas; navegador real: 4/4, cero fallidas, omitidas o flaky. El resumen de navegador sintético no desglosa omisiones. Build y lint del candidato aprobados. Se verificaron 65 contratos estructurales OpenAPI sin incidencias (no equivalencia semántica completa) y 61 controles contractuales de instalación (no instalación limpia nueva). No sumar fases, controles, solicitudes Postman ni repeticiones como casos únicos.
 
-# Pruebas automatizadas
+### Regresión específica posterior: PF-04 y AF-01
+
+`RESULTADO_PF04_AF01.json` (2026-12-02, 20:02 UTC): 29/29 xUnit seleccionadas, incluidas SQL reales de concurrencia y rollback; 7/7 Vitest; cero fallos y cero omitidas. SDK 10.0.401, Node 26.13.1, restauración, formato y build Angular de producción aprobados. Se aplicaron 11/11 archivos y se verificaron 899/899 hashes finales. Estas 36 ejecuciones se registran por separado: **no son 36 pruebas únicas adicionales ni una nueva ejecución integral de las 972**. El workflow frontend exige ahora `npm run build -- --configuration production`; GitHub Actions remoto de esta revisión sigue sin ejecutarse. No se modificaron dependencias ni migraciones en PF-04/AF-01.
+
+### Cobertura medida en fase 3
+
+| Componente | Líneas funcionales |
+|---|---:|
+| Auth | 3.697/5.495 (67,28 %) |
+| Clientes | 1.124/1.549 (72,56 %) |
+| Cobros | 1.147/1.671 (68,64 %) |
+| Angular | 57,12 % |
+
+Backend: unión de líneas únicas (ensamblado, archivo relativo, línea) de xUnit y SQL, excluyendo migraciones y archivos generados identificados. Vitest V8: sentencias 49,42 %, ramas 52,57 %, funciones 53,60 %. No se infiere unión de ramas backend, no se suman porcentajes entre proyectos y no se impone un nuevo umbral. No se volvió a medir cobertura tras PF-04/AF-01.
+
+### Verificaciones complementarias
+
+- Postman vigente: 115 solicitudes, 22 carpetas y 105 variables de ejemplo; 112 aprobadas manualmente, 3 no aplicables por MFA Global ya configurado. Validación manual aceptada por el propietario, sin informe Runner. No ejecutar toda la colección automáticamente ni repetir casos aprobados sin motivo.
+- Migraciones: Auth 20, Clientes 8, Cobros 10 (38 total), verificadas en Validación según registro previo y en bases temporales según los informes. PF-07 verificó rechazo atómico de datos incompatibles; no incorpora un preflight nuevo.
+- PF-01: 24 mediciones locales, dispersión de medianas 4,59 ms; mensajes genéricos, no certificación de tiempo constante. PF-02: TOTP concurrente 200/401 y una sesión. PF-05: 134 líneas activas examinadas sin coincidencias de credenciales sintéticas; no certifica logs externos.
+- PF-03: recuperación por SMTP local con correo recibido, token de uso único, revocación de sesión y nueva contraseña; expiración 30 min respaldada por prueba histórica. No se probó STARTTLS ni proveedor externo. Correo externo aplazado; no es requisito de instalación ni del MFA.
+- PF-06: HTTPS local con certificado efímero validado, cookies Secure/HttpOnly/SameSite Strict y revocación. PF-08: restauración de tres respaldos SQL, CHECKDB, conteos y MFA con DPAPI de la misma cuenta Windows. No acredita otro equipo, producción o proxy externo.
+- PF-09: transición HS256/Dual/Final aislada, renovación y revocación en tres APIs; activación RS256 real aplazada.
+- SE-17: informes npm/NuGet del 2 de diciembre, cero vulnerabilidades conocidas reportadas (735 dependencias npm y 7 proyectos .NET; NuGet incluyó transitivas, restauración en modo bloqueado). Los manifiestos de dependencias no cambiaron en PF-04/AF-01. No es garantía de ausencia de vulnerabilidades desconocidas ni sustituye auditorías futuras.
+
+Fuentes privadas adicionales: `RESULTADO_PF01_PF05_PF11.json`, `RESULTADO_PF02_PF03_PF06_PF07_PF08.json`, `TRAMAVIREL_NPM_Audit.json` y el informe NuGet corregido. Se conserva la evidencia fuera del repositorio; no se publican logs, secretos, bases ni rutas personales. Revisión independiente de los 19 parciales pendiente (sobre la fase 3); Docker, SMTP externo, activación RS256 real, publicador Outbox, SignalR distribuido, eliminación automática de registros y despliegue productivo/CD diferidos. No hay certificación de rendimiento o seguridad de producción.
+
+## Reproducción y alcance de las pruebas
+
+Las tres fases anteriores tuvieron ejecuciones independientes; no deben sumarse. Para consolidar cobertura: `node scripts/consolidate-coverage.mjs <directorio-evidencia> <informe-nuevo.json>` (seis carpetas por proyecto/modo con Cobertura y `vitest.log`). E2E real usa cuentas y bases SQL temporales aisladas; no usar bases existentes. No repetir las suites sin un cambio relevante. `scripts/TEST_LOCAL_SETUP.ps1` comprueba contratos del instalador sin reinstalar; la instalación limpia desde el repositorio actualizado debe validarse tras su integración autorizada.
 
 ## Proyectos presentes
 
@@ -20,7 +57,6 @@ La solución incluye tres proyectos xUnit:
 - `tests/OrqelithClientes.Tests`: reglas de persona/empresa, validación DTO y autorización.
 - `tests/OrqelithCobros.Tests`: servicios de cobros/pagos, acceso por propietario, cliente HTTP de Clientes, saldo y concurrencia SQL.
 
-
 ## Pruebas no SQL
 
 Desde la raíz:
@@ -29,11 +65,11 @@ Desde la raíz:
 dotnet test Orqelith.sln --filter "Category!=SqlServer"
 ```
 
-GitHub Actions ejecuta restore, build Release y pruebas xUnit no SQL con `Category!=SqlServer`. Las pruebas SQL requieren activación explícita y una instancia local, por lo que no se ejecutan en este workflow.
+GitHub Actions conserva el job `verify` para restore, build Release y pruebas xUnit con `Category!=SqlServer`. El job separado `sql-integration` se activa automáticamente en `push` y `pull_request`; en `workflow_dispatch` requiere seleccionar `sql_tests=true`. Usa SQL Server 2022 Developer descartable en el runner, sin conexión a las bases de trabajo.
 
-## Integración SQL: habilitación explícita
+## Integración SQL: ejecución local con habilitación explícita
 
-**ORQ-AUD-007:** las pruebas de integración de Clientes y Cobros crean el esquema temporal con `MigrateAsync()` en lugar de `EnsureCreatedAsync()`. Comprueban que el modelo no tenga cambios pendientes, que haya migraciones registradas, que no queden migraciones pendientes y que el historial aplicado coincida con las migraciones disponibles. Se conserva la prueba de actualización y reversión de ORQ-AUD-004. Auth y los workflows CI no cambian. La ejecución sigue siendo explícita y aislada.
+Las pruebas de integración de Clientes y Cobros crean el esquema temporal con `MigrateAsync()` en lugar de `EnsureCreatedAsync()`. Comprueban que el modelo no tenga cambios pendientes, que haya migraciones registradas, que no queden migraciones pendientes y que el historial aplicado coincida con las migraciones disponibles. También se incluyen verificaciones de actualización y reversión de migraciones. La ejecución es explícita y aislada.
 
 Las pruebas usan `[Trait("Category", "SqlServer")]` y atributos especiales que las omiten salvo `ORQELITH_ENABLE_SQL_TESTS=1`. Requieren `ORQELITH_TEST_SQL_CONNECTION` apuntando a una instancia **local controlada**. Generan bases temporales con prefijos `OrqelithAuthTests_*`, `OrqelithClientesTests_*` o `OrqelithCobrosTests_*` y las eliminan al finalizar.
 
@@ -49,34 +85,68 @@ dotnet test Orqelith.sln --filter "Category=SqlServer"
 
 Limpiar variables de entorno después. No incluir contraseñas en ejemplos o capturas. Para afirmar resultados nuevos, conservar comando, fecha, entorno y resumen real de ejecución.
 
-## Evidencia local — 27/11/2026
+## Frontend y comprobaciones estáticas
 
-| Comprobación | Resultado |
-|---|---|
-| xUnit sin SQL: Auth / Clientes / Cobros | 170 / 43 / 47 = 260 aprobadas |
-| Vitest | 29 archivos; 104 aprobadas |
-| Compilaciones | Release .NET y Angular correctas |
-| Prettier y ESLint | Correctos |
-| Traslado de fuentes a validación | 450/450 hashes coincidentes |
+Desde la carpeta `frontend`, con las dependencias instaladas según la [guía de instalación](SETUP.es.md):
 
-Total: 364 pruebas aprobadas, cero fallidas. El aviso experimental de `localStorage` no impidió el éxito. El 26/11 constan 24/24 pruebas SQL aisladas (15 Auth, 2 Clientes, 7 Cobros), 30 migraciones verificadas y casos manuales 001–109. Son ejecuciones anteriores, no se suman a las 364. Casos 110–112 sin evidencia específica. Ver [aceptación histórica](ACCEPTANCE-2026-11-25.es.md). No repetir por defecto. El CI y escaneo final se confirmaron después; ver cierre a continuación. La auditoría de dependencias y la aceptación local del original fueron satisfactorias. No se afirma producción certificada.
+```powershell
+npm.cmd run format:check
+npm.cmd run lint
+npm.cmd run build -- --configuration production
+npm.cmd test
+npm.cmd test -- --coverage
+```
 
-Para desarrollo: `npm.cmd run format:check`, `npm.cmd run lint`, `npm.cmd run build`, `npm.cmd test` en frontend. Las auditorías NuGet/npm se registran por fecha, no se hereda un resultado anterior.
+## Pruebas funcionales y de integración
 
-## Evidencia adicional del 27/11/2026
+Consulta la [guía Postman](POSTMAN.es.md) y el [índice de solicitudes](../postman/TESTING-GUIDE.es.md). Reproduce solo los escenarios necesarios con datos ficticios y bases aisladas.
 
-- Restriccion explicita de JWT a HS256: 4/4 pruebas nuevas.
-- Regresion focalizada de seguridad: 49/49 aprobadas.
-- 368 pruebas aprobadas acumuladas, no en una sola ejecucion.
-- Auditorias NuGet y npm: cero vulnerabilidades conocidas detectadas.
-- Traslado al original: 386 archivos verificados.
-- Migraciones originales: Auth 17/17, Clientes 6/6, Cobros 7/7.
-- Aceptacion funcional local del original confirmada.
-- Las 49 pruebas de regresion no se suman como casos nuevos.
-- CI remoto ejecutado y escaneo definitivo aprobados; controles productivos pendientes.
+La verificación de una instalación local incluye creación de bases, migraciones, arranque de las tres APIs y Angular, endpoints de salud y configuración del Administrador Global con MFA. Sigue los pasos de [instalación](SETUP.es.md).
 
+## Integración continua
 
-## Cierre PR #10
+GitHub Actions ejecuta controles de compilación, formato, pruebas automatizadas, auditorías de dependencias y detección de secretos. Consulta las ejecuciones asociadas al commit que se esté verificando. El job `sql-integration` usa credenciales aleatorias de la ejecución, acceso por loopback, comprobación de disponibilidad y bases temporales. Exige TRX válido con pruebas aprobadas, sin fallos ni omitidas, en cada uno de los tres proyectos. El contenedor y sus volúmenes anónimos se retiran al terminar; la evidencia se conserva como artefacto durante 14 días. En ejecución local sigue siendo necesario habilitar SQL explícitamente. Un job omitido no equivale a una prueba aprobada. La ejecución real de CI debe comprobarse después de integrar el workflow autorizado.
 
-> **Corte: 27/11/2026, Fase 3 integrada en `main` mediante PR #10 (`400adab`).** 368 pruebas acumuladas y 49 regresiones focalizadas aprobadas; 30/30 migraciones del original. CI ejecutado aprobado; SQL/CodeQL omitidos. Revisión documental estática; instalación limpia y colección nueva pendientes de ejecución. [Evidencia](TESTING.es.md).
-No sumar 49 regresiones a los 368 casos acumulados. Casos manuales 110–112 sin evidencia específica; prueba de restauración SQL, CodeQL omitido, ejecución limpia de Postman y controles de producción pendientes.
+## Registro de pruebas
+
+Para cada ejecución registra la revisión de código, entorno, comandos y resultados reales en el registro técnico de validación. No repitas escrituras financieras a ciegas ni publiques secretos. La validación local no equivale a una certificación de producción.
+
+## Índices y verificación SQL
+
+## ¿Hay índices?
+Sí. EF Core e Identity configuran índices de identidad y refresh tokens. `Persona` incorpora dos índices únicos filtrados por `ORGANIZACION_ID IS NOT NULL`: `IX_Persona_ORG_DOCUMENTO` sobre `(ORGANIZACION_ID, TIPO_DOCUMENTO, NUMERO_DOCUMENTO)` y `IX_Persona_ORG_DOCUMENTO_NORMALIZADO` sobre `(ORGANIZACION_ID, TIPO_DOCUMENTO, DOCUMENTO_NORMALIZADO)`. La columna calculada persistida `DOCUMENTO_NORMALIZADO` elimina espacios, puntos y guiones y convierte a mayúsculas para CC, CE, PPT, DNI, CURP y NIT; para otros tipos conserva el número original. `CK_Persona_DOCUMENTO_NORMALIZADO` exige de 1 a 30 caracteres ASCII alfanuméricos en mayúsculas para los tipos normalizados. Consulta [modelo de datos](DATA-MODEL.es.md). `Pago` e `IdempotencyRecord` incorporan índices únicos por `(ORGANIZACION_ID, USUARIO_ID, CLAVE...)`; el historial de pagos usa `(COBRO_ID, FECHA_CREACION_UTC)`. `Cobro` cuenta con índices individuales para `PERSONA_ID` y `USUARIO_ID`. `Membresia` tiene índice por `USUARIO_ID` y clave primaria `(ORGANIZACION_ID, USUARIO_ID)`.
+
+Estos índices son **una base válida**, no garantía de rendimiento: la base de datos elige los planes según volumen, estadísticas, distribución y parámetros. No se añaden índices arbitrarios por apariencia profesional.
+
+## Verificar índices reales en SSMS
+Ejecutar `scripts/DIAGNOSTICAR_INDICES_SQL.sql` contra una copia local de prueba; es **solo lectura**. Para consultas lentas, capturar planes de ejecución reales y evaluar índices compuestos que comiencen por `ORGANIZACION_ID` según filtros y ordenaciones. Prestar atención a `AuditoriaOperaciones`, listados `Persona`, `Cobro` y `Pago`.
+
+## Pruebas SQL ya implementadas
+Por seguridad las pruebas SQL están desactivadas hasta pasar `-Run`. Requieren SQL Server local con Windows Authentication y permisos `CREATE DATABASE`/`DROP DATABASE`. Generan nombres aleatorios de bases de prueba, no utilizan ni deben eliminar las bases `Orqelith*Db`.
+
+```powershell
+dotnet restore Orqelith.sln
+powershell -ExecutionPolicy Bypass -File .\scripts\EJECUTAR_PRUEBAS_SQL_AISLADAS.ps1 -Run
+```
+
+Para validar la **historia de migraciones** (independiente de la creación directa de esquemas):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\VALIDAR_MIGRACIONES_SQL_AISLADAS.ps1 -Run
+```
+
+Este segundo script genera tres nuevas bases con sufijo aleatorio, aplica migraciones EF y las deja disponibles para inspección. **No las borra automáticamente**. Identifica y elimina únicamente las bases temporales generadas después de revisar el resultado; nunca bases de trabajo.
+
+## Cobertura adicional sugerida
+- Comparar el esquema generado por `EnsureCreated` frente a las migraciones y medir índices reales.
+- Escenarios concurrentes (abono simultáneo, misma idempotency key en dos solicitudes).
+- Aislamiento en UPDATE y DELETE, SQL de auditoría, transacciones con fallos simulados.
+- Medir rendimiento usando datos sintéticos, `SET STATISTICS IO/TIME` y planes reales, antes de nuevas migraciones de índices.
+
+Los comandos permiten reproducir las verificaciones en Windows; los resultados registrados se indican al inicio.
+
+## Escenarios de concurrencia
+
+Verifica conflictos de personas, empresas, cobros y membresías; versiones ausentes o antiguas, ABA, lotes duplicados, transacciones, auditoría y revocación. Un pago concurrente puede invalidar la edición del cobro. Comprueba que no se guardan cambios parciales ni se reintenta con una versión nueva automáticamente. Utiliza [Postman](POSTMAN.es.md) y los tests SQL aislados.
+
+Las pruebas reales de navegador requieren APIs y bases temporales aisladas; usar `playwright.real.config.ts` exclusivamente con el entorno aislado confirmado. Consulta los resultados registrados; la ejecución real de navegador es una comprobación separada.

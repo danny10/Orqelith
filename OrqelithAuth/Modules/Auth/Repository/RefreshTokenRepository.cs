@@ -1,3 +1,5 @@
+using OrqelithCommon.Helpers;
+using System.Threading;
 using System;
 using System.Linq;
 using System.Threading.Tasks;
@@ -6,30 +8,31 @@ using OrqelithAuth.Core;
 using OrqelithAuth.Modules.Auth.Entities;
 using OrqelithAuth.Modules.Auth.Dto;
 using OrqelithCommon.Dto;
+using OrqelithCommon.Security;
 using System.Collections.Generic;
 
 namespace OrqelithAuth.Modules.Auth.Repository;
 
 public sealed class RefreshTokenRepository : IRefreshTokenRepository
 {
-    private static readonly TimeSpan IdleLimit = TimeSpan.FromMinutes(30);
-    private static readonly TimeSpan AbsoluteLimit = TimeSpan.FromHours(8);
     private readonly AuthDbContext _db;
-    public RefreshTokenRepository(AuthDbContext db) => _db = db;
+    private readonly TimeProvider _clock;
+    public RefreshTokenRepository(AuthDbContext db, TimeProvider? clock = null)
+    {
+        _db = db;
+        _clock = clock ?? TimeProvider.System;
+    }
 
     // Validacion uniforme: el login original no se extiende mediante refresh/contexto.
     private static bool IsWithinLifetime(RefreshToken r, DateTimeOffset now) =>
-        r.InicioSesionUtc.HasValue && r.UltimaActividadUtc.HasValue &&
-        r.InicioSesionUtc.Value <= now && r.InicioSesionUtc.Value > now - AbsoluteLimit &&
-        r.UltimaActividadUtc.Value <= now && r.UltimaActividadUtc.Value > now - IdleLimit &&
-        r.ExpiraUtc > now;
+        SessionPolicy.IsWithinLifetime(r.InicioSesionUtc, r.UltimaActividadUtc, r.ExpiraUtc, now);
 
     public Task<RefreshToken?> FindByHashAsync(string hash) =>
         _db.RefreshTokens.Include(x => x.Usuario).SingleOrDefaultAsync(x => x.TokenHash == hash);
 
     public async Task<RefreshToken?> FindActiveSessionAsync(Guid usuarioId, Guid sesionId)
     {
-        var now = DateTimeOffset.UtcNow;
+        var now = _clock.GetUtcNow();
         var r = await _db.RefreshTokens.AsNoTracking().Include(x => x.Usuario)
             .SingleOrDefaultAsync(x => x.UsuarioId == usuarioId && x.SesionId == sesionId &&
                 x.RevocadoUtc == null && x.ExpiraUtc > now && x.Usuario.Activo &&
@@ -40,12 +43,12 @@ public sealed class RefreshTokenRepository : IRefreshTokenRepository
     // Solo se invoca ante eventos reales del usuario; validate, listados y refresh NO actualizan actividad.
     public async Task<bool> TouchSessionAsync(Guid usuarioId, Guid sesionId)
     {
-        var now = DateTimeOffset.UtcNow;
+        var now = _clock.GetUtcNow();
         return await _db.RefreshTokens.Where(r => r.UsuarioId == usuarioId && r.SesionId == sesionId &&
                 r.RevocadoUtc == null && r.ExpiraUtc > now && r.Usuario.Activo &&
                 (r.Usuario.LockoutEnd == null || r.Usuario.LockoutEnd <= now) &&
-                r.InicioSesionUtc.HasValue && r.InicioSesionUtc <= now && r.InicioSesionUtc > now - AbsoluteLimit &&
-                r.UltimaActividadUtc.HasValue && r.UltimaActividadUtc <= now && r.UltimaActividadUtc > now - IdleLimit)
+                r.InicioSesionUtc.HasValue && r.InicioSesionUtc <= now && r.InicioSesionUtc > now - SessionPolicy.AbsoluteLimit &&
+                r.UltimaActividadUtc.HasValue && r.UltimaActividadUtc <= now && r.UltimaActividadUtc > now - SessionPolicy.IdleLimit)
             .ExecuteUpdateAsync(x => x.SetProperty(r => r.UltimaActividadUtc, (DateTimeOffset?)now)) == 1;
     }
 
@@ -55,12 +58,12 @@ public sealed class RefreshTokenRepository : IRefreshTokenRepository
         await using var tx = _db.Database.CurrentTransaction is null ? await _db.Database.BeginTransactionAsync() : null;
         try
         {
-            var now = DateTimeOffset.UtcNow;
+            var now = _clock.GetUtcNow();
             var affected = await _db.RefreshTokens
                 .Where(r => r.Id == tokenId && r.RevocadoUtc == null && r.ExpiraUtc > now &&
                     r.Usuario.Activo && r.SesionId == replacement.SesionId && r.SesionId != null &&
-                    r.InicioSesionUtc.HasValue && r.InicioSesionUtc <= now && r.InicioSesionUtc > now - AbsoluteLimit &&
-                    r.UltimaActividadUtc.HasValue && r.UltimaActividadUtc <= now && r.UltimaActividadUtc > now - IdleLimit &&
+                    r.InicioSesionUtc.HasValue && r.InicioSesionUtc <= now && r.InicioSesionUtc > now - SessionPolicy.AbsoluteLimit &&
+                    r.UltimaActividadUtc.HasValue && r.UltimaActividadUtc <= now && r.UltimaActividadUtc > now - SessionPolicy.IdleLimit &&
                     (r.Usuario.LockoutEnd == null || r.Usuario.LockoutEnd <= now))
                 .ExecuteUpdateAsync(x => x.SetProperty(r => r.RevocadoUtc, (DateTimeOffset?)now));
             if (affected != 1)
@@ -80,7 +83,7 @@ public sealed class RefreshTokenRepository : IRefreshTokenRepository
             replacement.UltimaActividadUtc = replacement.UltimaActividadUtc.HasValue &&
                 replacement.UltimaActividadUtc.Value > original.UltimaActividadUtc
                 ? now : original.UltimaActividadUtc;
-            replacement.ExpiraUtc = original.InicioSesionUtc!.Value.Add(AbsoluteLimit);
+            replacement.ExpiraUtc = original.InicioSesionUtc!.Value.Add(SessionPolicy.AbsoluteLimit);
             await _db.RefreshTokens.AddAsync(replacement);
             await _db.SaveChangesAsync();
             if (tx != null)
@@ -95,64 +98,59 @@ public sealed class RefreshTokenRepository : IRefreshTokenRepository
         }
     }
 
-    public Task<bool> IsSessionActiveAsync(Guid usuarioId, Guid sesionId)
+    public Task<bool> IsSessionActiveAsync(Guid usuarioId, Guid sesionId, CancellationToken ct = default)
     {
-        var now = DateTimeOffset.UtcNow;
+        var now = _clock.GetUtcNow();
         return _db.RefreshTokens.AsNoTracking().AnyAsync(r => r.UsuarioId == usuarioId &&
             r.SesionId == sesionId && r.RevocadoUtc == null && r.ExpiraUtc > now &&
-            r.InicioSesionUtc.HasValue && r.InicioSesionUtc <= now && r.InicioSesionUtc > now - AbsoluteLimit &&
-            r.UltimaActividadUtc.HasValue && r.UltimaActividadUtc <= now && r.UltimaActividadUtc > now - IdleLimit &&
-            r.Usuario.Activo && (r.Usuario.LockoutEnd == null || r.Usuario.LockoutEnd <= now));
+            r.InicioSesionUtc.HasValue && r.InicioSesionUtc <= now && r.InicioSesionUtc > now - SessionPolicy.AbsoluteLimit &&
+            r.UltimaActividadUtc.HasValue && r.UltimaActividadUtc <= now && r.UltimaActividadUtc > now - SessionPolicy.IdleLimit &&
+            r.Usuario.Activo && (r.Usuario.LockoutEnd == null || r.Usuario.LockoutEnd <= now), ct);
     }
 
-    public async Task<IReadOnlyList<SesionDto>> ListSessionsAsync(Guid usuarioId)
+    private IOrderedQueryable<RefreshToken> OrderedSessions(Guid usuarioId, SesionesListRequestDto request)
     {
-        var now = DateTimeOffset.UtcNow;
-        var active = await _db.RefreshTokens.AsNoTracking()
-            .Where(r => r.UsuarioId == usuarioId && r.SesionId != null && r.ContextoId != null && r.RevocadoUtc == null &&
-                r.ExpiraUtc > now && r.InicioSesionUtc.HasValue && r.InicioSesionUtc <= now &&
-                r.InicioSesionUtc > now - AbsoluteLimit && r.UltimaActividadUtc.HasValue &&
-                r.UltimaActividadUtc <= now && r.UltimaActividadUtc > now - IdleLimit)
-            .OrderByDescending(r => r.FechaCreacionUtc).Take(200)
-            .Select(r => new
-            {
-                r.SesionId,
-                r.FechaCreacionUtc,
-                r.ExpiraUtc
-            }).ToListAsync();
-        return active.Where(r => r.SesionId.HasValue)
-            .Select(r => new SesionDto(r.SesionId!.Value, r.FechaCreacionUtc, r.ExpiraUtc)).ToArray();
-    }
-
-    public async Task<PagedResponseDto<SesionDto>> PageSessionsAsync(Guid usuarioId,
-        SesionesListRequestDto request)
-    {
-        var (campo, asc) = ListRules.Validate(request, "fechacreacionutc", "fechaCreacionUtc", "expiraUtc");
+        var (campo, asc) = ListRules.ValidateSort(request, "fechacreacionutc", "fechaCreacionUtc", "expiraUtc");
         ListRules.Dates(request.DesdeUtc, request.HastaUtc);
-        var now = DateTimeOffset.UtcNow;
+        var now = _clock.GetUtcNow();
         var query = _db.RefreshTokens.AsNoTracking().Where(r =>
             r.UsuarioId == usuarioId && r.SesionId != null && r.ContextoId != null && r.RevocadoUtc == null && r.ExpiraUtc > now &&
-            r.InicioSesionUtc.HasValue && r.InicioSesionUtc <= now && r.InicioSesionUtc > now - AbsoluteLimit &&
-            r.UltimaActividadUtc.HasValue && r.UltimaActividadUtc <= now && r.UltimaActividadUtc > now - IdleLimit &&
+            r.InicioSesionUtc.HasValue && r.InicioSesionUtc <= now && r.InicioSesionUtc > now - SessionPolicy.AbsoluteLimit &&
+            r.UltimaActividadUtc.HasValue && r.UltimaActividadUtc <= now && r.UltimaActividadUtc > now - SessionPolicy.IdleLimit &&
+            (!request.SesionId.HasValue || r.SesionId == request.SesionId.Value) &&
             (!request.DesdeUtc.HasValue || r.FechaCreacionUtc >= request.DesdeUtc.Value) &&
             (!request.HastaUtc.HasValue || r.FechaCreacionUtc <= request.HastaUtc.Value));
-        var total = await query.CountAsync();
         var ordered = campo == "expirautc"
             ? (asc ? query.OrderBy(r => r.ExpiraUtc) : query.OrderByDescending(r => r.ExpiraUtc))
             : (asc ? query.OrderBy(r => r.FechaCreacionUtc) : query.OrderByDescending(r => r.FechaCreacionUtc));
-        var items = await ordered.ThenBy(r => r.Id).Skip((request.Pagina - 1) * request.TamanoPagina)
-            .Take(request.TamanoPagina)
-            .Select(r => new SesionDto(r.SesionId!.Value, r.FechaCreacionUtc, r.ExpiraUtc)).ToListAsync();
+        return ordered.ThenBy(r => r.Id);
+    }
+
+    public async Task<IReadOnlyList<SesionDto>> GetSessionsAsync(Guid usuarioId, SesionesListRequestDto request, System.Threading.CancellationToken ct) =>
+        await OrderedSessions(usuarioId, request).Take(PageBounds.MaximumSize).Select(r => new SesionDto(r.SesionId!.Value, r.FechaCreacionUtc, r.ExpiraUtc)).ToListAsync(ct);
+
+    public async Task<PagedResponseDto<SesionDto>> PageSessionsAsync(Guid usuarioId, SesionesListRequestDto request, System.Threading.CancellationToken ct = default)
+    {
+        PageBounds.Validate(request.Pagina, request.TamanoPagina);
+        var query = OrderedSessions(usuarioId, request);
+        var window = OrderedQueryPage.SelectPage(query, request.Pagina, request.TamanoPagina);
+        var total = await query.CountAsync(ct);
+        var items = await window.Select(r => new SesionDto(r.SesionId!.Value, r.FechaCreacionUtc, r.ExpiraUtc)).ToListAsync(ct);
         return PagedResponseDto<SesionDto>.Create(request.Pagina, request.TamanoPagina, total, items);
     }
 
-    public Task<int> RevokeSessionAsync(Guid usuarioId, Guid sesionId) =>
-        _db.RefreshTokens.Where(r => r.UsuarioId == usuarioId && r.SesionId == sesionId && r.RevocadoUtc == null)
-            .ExecuteUpdateAsync(x => x.SetProperty(r => r.RevocadoUtc, (DateTimeOffset?)DateTimeOffset.UtcNow));
+    public Task<int> RevokeSessionAsync(Guid usuarioId, Guid sesionId) => RevokeAsync(usuarioId, sesionId);
 
-    public Task<int> RevokeAllSessionsAsync(Guid usuarioId) =>
-        _db.RefreshTokens.Where(r => r.UsuarioId == usuarioId && r.RevocadoUtc == null)
-            .ExecuteUpdateAsync(x => x.SetProperty(r => r.RevocadoUtc, (DateTimeOffset?)DateTimeOffset.UtcNow));
+    public Task<int> RevokeAllSessionsAsync(Guid usuarioId) => RevokeAsync(usuarioId, null);
+
+    private Task<int> RevokeAsync(Guid usuarioId, Guid? sesionId)
+    {
+        var now = _clock.GetUtcNow();
+        var query = _db.RefreshTokens.Where(r => r.UsuarioId == usuarioId && r.RevocadoUtc == null);
+        if (sesionId.HasValue)
+            query = query.Where(r => r.SesionId == sesionId.Value);
+        return query.ExecuteUpdateAsync(x => x.SetProperty(r => r.RevocadoUtc, (DateTimeOffset?)now));
+    }
 
     public async Task AddAsync(RefreshToken token) => await _db.RefreshTokens.AddAsync(token);
     public async Task SaveChangesAsync() => await _db.SaveChangesAsync();

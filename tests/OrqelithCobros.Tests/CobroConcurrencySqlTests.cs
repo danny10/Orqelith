@@ -1,3 +1,5 @@
+using Orqelith.Tests.Shared;
+using OrqelithCobros.Modules.Cobros.Dto;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -15,12 +17,8 @@ public sealed class CobroConcurrencySqlTests
 {
     private static DbContextOptions<CobrosDbContext> Options()
     {
-        var cs = new SqlConnectionStringBuilder(Environment.GetEnvironmentVariable("ORQELITH_TEST_SQL_CONNECTION")
-            ?? throw new InvalidOperationException("Falta ORQELITH_TEST_SQL_CONNECTION."));
-        var host = cs.DataSource.Trim().ToLowerInvariant();
-        if (!(host is "localhost" or "." or "(local)" or "127.0.0.1" || host.StartsWith("localhost\\") || host.StartsWith(".\\")))
-            throw new InvalidOperationException("Solo SQL local aislado para pruebas.");
-        cs.InitialCatalog = "OrqelithCobrosTests_" + Guid.NewGuid().ToString("N");
+        var cs = SqlTestDatabase.Create(Environment.GetEnvironmentVariable("ORQELITH_TEST_SQL_CONNECTION")
+            ?? throw new InvalidOperationException("Falta ORQELITH_TEST_SQL_CONNECTION."), "OrqelithCobrosTests_", SqlTestHost.LocalInstance);
         cs.ApplicationName = "Orqelith_Cobros_Concurrencia_xUnit";
         return new DbContextOptionsBuilder<CobrosDbContext>().UseSqlServer(cs.ConnectionString).Options;
     }
@@ -61,8 +59,8 @@ public sealed class CobroConcurrencySqlTests
             await using var second = new CobrosDbContext(options, TenantTestScope.Default);
             var a = new CobroRepository(first);
             var b = new CobroRepository(second);
-            var oldA = (await a.GetByIdAsync(charge.Id, owner))!.RowVersion;
-            var oldB = (await b.GetByIdAsync(charge.Id, owner))!.RowVersion;
+            var oldA = (await a.GetAsync(new CobrosListRequestDto { Id = charge.Id }, owner, false)).Single().RowVersion;
+            var oldB = (await b.GetAsync(new CobrosListRequestDto { Id = charge.Id }, owner, false)).Single().RowVersion;
             Assert.Equal(oldA, oldB);
             await using (var foreign = new CobrosDbContext(options, new TenantTestScope(Guid.NewGuid(), true)))
             {
@@ -70,8 +68,8 @@ public sealed class CobroConcurrencySqlTests
                     "Intruso", charge.FechaVencimiento, DateTimeOffset.UtcNow, true));
             }
             var results = await Task.WhenAll(
-                a.TryUpdatePendienteAsync(charge.Id, owner, oldA, "Usuario A", charge.FechaVencimiento, DateTimeOffset.UtcNow),
-                b.TryUpdatePendienteAsync(charge.Id, owner, oldB, "Usuario B", charge.FechaVencimiento, DateTimeOffset.UtcNow));
+                a.TryUpdatePendienteAsync(charge.Id, owner, oldA, "Usuario A", charge.FechaVencimiento, DateTimeOffset.UtcNow, false),
+                b.TryUpdatePendienteAsync(charge.Id, owner, oldB, "Usuario B", charge.FechaVencimiento, DateTimeOffset.UtcNow, false));
             var winner = Assert.Single(results.OfType<Cobro>());
             Assert.False(oldA.SequenceEqual(winner.RowVersion));
             await using var verify = new CobrosDbContext(options, TenantTestScope.Default);
@@ -101,7 +99,7 @@ public sealed class CobroConcurrencySqlTests
             await setup.SaveChangesAsync();
             await using var editor = new CobrosDbContext(options, TenantTestScope.Default);
             var repo = new CobroRepository(editor);
-            var old = (await repo.GetByIdAsync(charge.Id, owner))!.RowVersion;
+            var old = (await repo.GetAsync(new CobrosListRequestDto { Id = charge.Id }, owner, false)).Single().RowVersion;
             await using (var payments = new CobrosDbContext(options, TenantTestScope.Default))
             {
                 await new PagoRepository(payments).RegistrarAsync(new Pago
@@ -112,9 +110,9 @@ public sealed class CobroConcurrencySqlTests
                     RequestHash = new string('A', 64),
                     Monto = 10m,
                     MetodoPago = "EFECTIVO"
-                }, false, owner);
+                }, false, owner, false);
             }
-            Assert.Null(await repo.TryUpdatePendienteAsync(charge.Id, owner, old, "No guardar", charge.FechaVencimiento, DateTimeOffset.UtcNow));
+            Assert.Null(await repo.TryUpdatePendienteAsync(charge.Id, owner, old, "No guardar", charge.FechaVencimiento, DateTimeOffset.UtcNow, false));
             await using (var verify = new CobrosDbContext(options, TenantTestScope.Default))
             {
                 var paid = await verify.Cobros.AsNoTracking().SingleAsync(c => c.Id == charge.Id);

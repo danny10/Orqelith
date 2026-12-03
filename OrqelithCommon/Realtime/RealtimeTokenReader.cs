@@ -11,18 +11,20 @@ public static class RealtimeTokenReader
         var authorization = request.Headers.Authorization.ToString();
         if (authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
             return authorization[7..].Trim();
-        if (request.Path.StartsWithSegments("/hubs/tenant", StringComparison.OrdinalIgnoreCase) &&
-            request.Query.TryGetValue("access_token", out var query) && query.Count == 1 &&
-            !string.IsNullOrWhiteSpace(query[0]))
-            return query[0];
-        return null;
+        return ReadHubQuery(request);
     }
+    private static string? ReadHubQuery(HttpRequest request) =>
+        (string.Equals(request.Path.Value, "/hubs/tenant", StringComparison.OrdinalIgnoreCase) ||
+         string.Equals(request.Path.Value, "/hubs/tenant/negotiate", StringComparison.OrdinalIgnoreCase)) &&
+        request.Query.TryGetValue("access_token", out var query) && query.Count == 1 &&
+        !string.IsNullOrWhiteSpace(query[0]) ? query[0] : null;
+
     public static System.Threading.Tasks.Task OnMessageReceived(MessageReceivedContext context)
     {
-        if (context.HttpContext.Request.Path.StartsWithSegments("/hubs/tenant", StringComparison.OrdinalIgnoreCase) &&
-            context.HttpContext.Request.Query.TryGetValue("access_token", out var query) &&
-            query.Count == 1 && !string.IsNullOrWhiteSpace(query[0]))
-            context.Token = query[0];
+        // Use precisely the same credential as remote session validation and the hub registry.
+        var token = Read(context.HttpContext.Request);
+        if (token is not null)
+            context.Token = token;
         return System.Threading.Tasks.Task.CompletedTask;
     }
 }

@@ -10,15 +10,17 @@
     <a mat-stroked-button [routerLink]="['/organizaciones',id]">Volver a la organización</a>
   }
   <form class="orq-filter-panel filters" (ngSubmit)="apply()"
-    ><label
+    ><label for="org-audit-action"
       >Acción<app-catalog-select
+        inputId="org-audit-action"
         label="Acción"
         emptyLabel="Todas"
         [options]="actions"
         [value]="action"
         (valueChange)="action=$event" /></label
-    ><label
+    ><label for="org-audit-entity"
       >Entidad<app-catalog-select
+        inputId="org-audit-entity"
         label="Entidad"
         emptyLabel="Todas"
         [options]="entities"
@@ -32,16 +34,18 @@
         maxlength="180" /></label
     ><div class="audit-dates"
       ><div class="audit-date"
-        ><label
+        ><label for="org-audit-from"
           >Desde<app-birth-date
+            inputId="org-audit-from"
             label="Fecha desde"
             [allowFuture]="true"
             [value]="from"
             (valueChange)="from=$event" /></label
         ><label>Hora desde<input name="fromTime" type="time" [(ngModel)]="fromTime" /></label></div
       ><div class="audit-date"
-        ><label
+        ><label for="org-audit-to"
           >Hasta<app-birth-date
+            inputId="org-audit-to"
             label="Fecha hasta"
             [allowFuture]="true"
             [value]="to"
@@ -57,11 +61,12 @@
     <p class="form-error" role="alert">{{error()}}</p>
   }
   @if (data(); as p) {
-    <div class="table-wrap" tabindex="0" aria-label="Historial de cambios"
-      ><table class="orq-data-table"
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Historial de cambios"
+      ><table class="orq-data-table" aria-label="Historial de cambios"
         ><thead
           ><tr
             ><th
+              scope="col"
               [attr.aria-sort]="sort==='creadaUtc'?(direction==='asc'?'ascending':'descending'):'none'"
               ><app-sort-header
                 label="Fecha"
@@ -69,8 +74,9 @@
                 [active]="sort==='creadaUtc'"
                 [direction]="direction"
                 (sortChange)="sortBy($event)" /></th
-            ><th>Responsable</th><th>Organización</th
+            ><th scope="col">Responsable</th><th scope="col">Organización</th
             ><th
+              scope="col"
               [attr.aria-sort]="sort==='accion'?(direction==='asc'?'ascending':'descending'):'none'"
               ><app-sort-header
                 label="Acción"
@@ -78,7 +84,7 @@
                 [active]="sort==='accion'"
                 [direction]="direction"
                 (sortChange)="sortBy($event)" /></th
-            ><th>Entidad</th><th>Detalle</th></tr
+            ><th scope="col">Entidad</th><th scope="col">Detalle</th></tr
           ></thead
         ><tbody>
           @for (entry of p.registros; track entry.id) {

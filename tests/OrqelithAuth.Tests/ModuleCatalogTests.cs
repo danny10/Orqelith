@@ -51,13 +51,19 @@ new("ctx", Guid.NewGuid().ToString())
             claims.Add(new(PasswordChangeRestriction.Claim, "true"));
         claims.AddRange(permissions.Select(p => new Claim(Permissions.ClaimType, p)));
         var configuration = new Mock<IModuleConfiguration>();
-        configuration.Setup(x => x.ReadAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(state is null ? new Dictionary<string, ModuleAdmissionState>() : new Dictionary<string, ModuleAdmissionState>
+        IReadOnlyDictionary<string, ModuleAdmissionState> states = state is null
+            ? new Dictionary<string, ModuleAdmissionState>()
+            : new Dictionary<string, ModuleAdmissionState>
             {
                 [BusinessModules.Cobros] = state,
                 [BusinessModules.Flujos] = state
-            });
-        return new ModulosController(provider.GetRequiredService<IAuthorizationService>(), configuration.Object)
+            };
+        configuration.Setup(x => x.ReadAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>(), It.IsAny<string?>()))
+            .Returns((Guid organization, CancellationToken ct, string? code) =>
+                Task.FromResult<IReadOnlyDictionary<string, ModuleAdmissionState>>(
+                    code is null ? states : states.Where(pair => pair.Key == code)
+                        .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal)));
+        return new ModulosController(provider.GetRequiredService<IAuthorizationService>(), configuration.Object, new ModuleCatalogService(provider.GetRequiredService<IAuthorizationService>(), configuration.Object))
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity(claims, "test")) } }
         };
@@ -112,7 +118,11 @@ new("ctx", Guid.NewGuid().ToString())
         using var provider = BuildProvider();
         var result = await Read(Controller(provider, Roles.Consulta, true, false, false, Permissions.ConsultaAllowlist));
         Assert.False(result.PuedeVerPlanificacion);
-        Assert.Equal(3, result.Modulos.Count);
+        Assert.Equal(new[] { Permissions.CobrosRead, Permissions.PagosRead },
+            Permissions.ConsultaAllowlist.OrderBy(permission => permission, StringComparer.Ordinal).ToArray());
+        Assert.Equal(new[] { "cobros", "pagos" },
+            result.Modulos.Select(module => module.Codigo).OrderBy(code => code, StringComparer.Ordinal).ToArray());
+        Assert.DoesNotContain(result.Modulos, module => module.Codigo == "clientes");
         Assert.All(result.Modulos, m =>
         {
             Assert.True(m.PuedeConsultar);

@@ -1,6 +1,6 @@
 # TRAMAVIREL — instalación desde cero en Windows
 
-[English](SETUP.md) · [Inicio](../README.es.md) · [Índice](INDEX.es.md)
+[English](SETUP.md) · [Inicio](../README.es.md)
 
 Esta guía instala TRAMAVIREL en Windows x64 con una instancia SQL nueva. Para actualizar una instalación existente, consulta [respaldo y recuperación](BACKUP-RECOVERY.es.md).
 
@@ -164,7 +164,7 @@ Abre Inicio → Windows PowerShell. Pulsa el icono de copiar del bloque de GitHu
     if (Test-Path -LiteralPath '.\TRAMAVIREL') {
         throw 'La carpeta TRAMAVIREL ya existe. No sobrescribir.'
     }
-    git clone --branch fix/instalacion-limpia-tramavirel --single-branch https://github.com/danny10/Orqelith.git TRAMAVIREL
+    git clone --branch main --single-branch https://github.com/danny10/Orqelith.git TRAMAVIREL
     if ($LASTEXITCODE -ne 0) { throw 'No se pudo descargar TRAMAVIREL.' }
     Set-Location -LiteralPath '.\TRAMAVIREL'
     git --no-pager log -1 --oneline
@@ -176,7 +176,7 @@ Si Git solicita autenticación, inicia sesión en el navegador con tu cuenta Git
 
 ### 2.2 Alternativa: ZIP de GitHub
 
-En el [repositorio de esta versión](https://github.com/danny10/Orqelith/tree/fix/instalacion-limpia-tramavirel), pulsa **Code → Download ZIP**. Clic derecho sobre el ZIP → Extraer todo. Mueve o renombra la carpeta extraída a `TRAMAVIREL` dentro de tu carpeta de usuario; no sobrescribas una existente. La raíz debe contener `Orqelith.sln`, `scripts`, `frontend` y `docs`.
+En el [repositorio de esta versión](https://github.com/danny10/Orqelith/tree/main), pulsa **Code → Download ZIP**. Clic derecho sobre el ZIP → Extraer todo. Mueve o renombra la carpeta extraída a `TRAMAVIREL` dentro de tu carpeta de usuario; no sobrescribas una existente. La raíz debe contener `Orqelith.sln`, `scripts`, `frontend` y `docs`.
 
 ### 2.3 Verificar la carpeta
 
@@ -217,10 +217,10 @@ El permiso de ejecución se limita al proceso PowerShell invocado, no cambia la 
 
 | Variable de entorno (solo proceso de cada API o EF) | Base de datos nueva | Migraciones esperadas |
 |---|---|---:|
-| `AUTH_DB_CONNECTION_STRING` | `TramavirelAuthDb` | 18 |
-| `CLIENTES_DB_CONNECTION_STRING` | `TramavirelClientesDb` | 7 |
-| `COBROS_DB_CONNECTION_STRING` | `TramavirelCobrosDb` | 9 |
-| Total | | 34 |
+| `AUTH_DB_CONNECTION_STRING` | `TramavirelAuthDb` | 20 |
+| `CLIENTES_DB_CONNECTION_STRING` | `TramavirelClientesDb` | 8 |
+| `COBROS_DB_CONNECTION_STRING` | `TramavirelCobrosDb` | 10 |
+| Total | | 38 |
 
 **No tienes que ejecutar las variables manualmente.** Se generan automáticamente con autenticación de Windows. El siguiente bloque es la referencia exacta lista para copiar únicamente si un técnico necesita usar EF manualmente en una consola separada de esta instalación, después de verificar el destino. No lo ejecutes antes del asistente ni dejes esa consola abierta para arrancar: el lanzador nuevo rechaza overrides ajenos. Las factories de EF no leen los JSON privados y pueden usar un destino histórico si faltan estas variables.
 
@@ -236,7 +236,7 @@ foreach ($name in 'AUTH_DB_CONNECTION_STRING','CLIENTES_DB_CONNECTION_STRING','C
 
 Para instancia predeterminada cambia `localhost\SQLEXPRESS` por `localhost` en las tres líneas. No configures variables de usuario/sistema ni `ConnectionStrings__DefaultConnection` común. Cierra esta consola al terminar. `TrustServerCertificate=True` se limita a esta conexión local de desarrollo; no usar en producción.
 
-El instalador espera 18, 7 y 9 migraciones, y muestra `TRAMAVIREL setup complete` solo después de finalizar. En SSMS, conectado a la misma instancia SQL utilizada por el instalador, actualiza Bases de datos. Abre Nueva consulta, selecciona `master` y copia este código; pulsa F5:
+El instalador espera 19, 7 y 10 migraciones, y muestra `TRAMAVIREL setup complete` solo después de finalizar. En SSMS, conectado a la misma instancia SQL utilizada por el instalador, actualiza Bases de datos. Abre Nueva consulta, selecciona `master` y copia este código; pulsa F5:
 
 ```sql
 SELECT N'Auth' AS Service, COUNT(*) AS Migrations FROM TramavirelAuthDb.dbo.__EFMigrationsHistory
@@ -244,7 +244,7 @@ UNION ALL SELECT N'Clientes', COUNT(*) FROM TramavirelClientesDb.dbo.__EFMigrati
 UNION ALL SELECT N'Cobros', COUNT(*) FROM TramavirelCobrosDb.dbo.__EFMigrationsHistory;
 ```
 
-Resultado esperado: `Auth 18`, `Clientes 7`, `Cobros 9`. Comprueba los identificadores en cada `__EFMigrationsHistory`: últimas migraciones Auth `20261128020000_ConcurrenciaMembresias`, Clientes `20261128010000_ConcurrenciaClientes`, Cobros `20261128010100_ConcurrenciaCobros`. No crees una migración inicial ni tablas a mano. Si falla la instalación, puede haber archivos privados o bases parciales; no borres ni repitas a ciegas. Conserva el error sin información sensible y solicita revisión.
+Resultado esperado: `Auth 20`, `Clientes 8`, `Cobros 10`. Comprueba los identificadores en cada `__EFMigrationsHistory`: últimas migraciones Auth `20261201100000_DurablePasswordRecovery`, Clientes `20261201110000_CanonicalDocumentIdentity`, Cobros `20261130230000_FinancialIntegrityConstraints`. No crees una migración inicial ni tablas a mano. Si falla la instalación, puede haber archivos privados o bases parciales; no borres ni repitas a ciegas. Conserva el error sin información sensible y solicita revisión.
 
 **Configuración privada:** los tres `appsettings.Development.json` contienen las conexiones y no se versionan; `secrets.tramavirel.json` (en la raíz, excluido de Git y Docker) almacena únicamente la clave JWT cifrada mediante DPAPI, que se descifra en el proceso local de cada API. No copies ese archivo a otro usuario/equipo. El directorio MFA es único bajo `%LOCALAPPDATA%\TRAMAVIREL`; no lo borres ni lo compartas. Los identificadores JWT, namespaces y bases preexistentes se conservan. No mezcles User Secrets de otra instalación. Si el asistente detecta variables o User Secrets de otra copia, detente y usa una cuenta Windows limpia; no los borres.
 
@@ -328,7 +328,7 @@ Alternativa de activación: Postman, solicitudes 01.01–01.04 de la [guía](../
 
 En Postman Desktop pulsa Import y selecciona los dos archivos de la carpeta `postman` dentro de `TRAMAVIREL` en tu carpeta de usuario de Windows: `Orqelith.postman_collection.json` y `Orqelith.postman_environment.example.json`. Selecciona el entorno importado en el selector superior. Configura localmente `adminEmail`, `adminPassword`, `adminCodigoMfa` (código vigente, no secreto), `authUrl=http://localhost:5101`, `clientesUrl=http://localhost:5102`, `cobrosUrl=http://localhost:5103`. No exportes ni sincronices las credenciales o tokens.
 
-Ejecuta 00.01–00.06, luego 01.04 si MFA ya está habilitado, 01.05, 01.06 y 01.07 (espera los códigos indicados en el índice). Si MFA no está activo, sigue el flujo 01.01–01.04. Para envíos con escritura, configura `confirmarValidacion=BD_AISLADA_VERIFICADA` solo tras comprobar los tres destinos reales; no es una verificación automática del servidor. Sigue [guía Postman](POSTMAN.es.md) e [índice de solicitudes](../postman/TESTING-GUIDE.es.md). No ejecutes el Runner global ni repitas cobros/pagos a ciegas.
+Ejecuta 00.04–00.06, luego 01.04 si MFA ya está habilitado, 01.08 (espera los códigos indicados en el índice). Si MFA no está activo, sigue el flujo 01.01–01.04. Antes de cualquier solicitud, configura `confirmarValidacion=BD_AISLADA_VERIFICADA` solo tras comprobar los tres destinos reales; no es una verificación automática del servidor. Sigue [guía Postman](POSTMAN.es.md) e [índice de solicitudes](../postman/TESTING-GUIDE.es.md). No ejecutes el Runner global ni repitas cobros/pagos a ciegas.
 
 ## 8. Uso diario: detener y volver a iniciar
 
@@ -362,14 +362,26 @@ Abre `http://localhost:4200`. No repitas el comando 1 ni el 2, no reinstales dep
 | SQL no conecta | Comprueba `MSSQL$SQLEXPRESS`, servidor/instancia, usuario de Windows y permisos. No habilites acceso remoto. |
 | Error `DataSource` | El nuevo script usa claves canónicas de `SqlConnectionStringBuilder`; si reaparece, verifica la versión descargada y registra el error exacto. |
 | Base/configuración ya existe | No sobrescribir, eliminar o ejecutar `-AllowExisting`. Revisa el destino y usa la ruta de actualización. |
-| Overrides/User Secrets detectados | Usa una cuenta Windows limpia. No borres los secretos del proyecto laboral. |
+| Overrides/User Secrets detectados | Usa una cuenta Windows limpia. No borres la configuración privada de otras aplicaciones. |
 | Puerto ocupado | Cierra solo tu instancia de TRAMAVIREL o pide ayuda para identificar el proceso. No mates procesos automáticamente. |
 | JWT/MFA inválido | Mantén la misma cuenta Windows y archivos privados; no sustituyas la clave ni desactives MFA. La rotación explícita de JWT usa `ROTAR_JWT_LOCAL_SEGURO.ps1` con APIs detenidas y confirmación; invalida JWT anteriores y puede requerir nuevo login. |
 | 401/403/404/409/429 | Revisa autenticación, permisos, alcance, conflicto o límite temporal. Identity bloquea tras 5 intentos por 15 minutos; no repitas login agresivamente. |
 | Error `CS2012` / DLL bloqueada | Detén únicamente las terminales de TRAMAVIREL con Ctrl+C. El lanzador compila las APIs de forma secuencial y las inicia sin recompilar. Si persiste, revisa qué proceso mantiene el archivo abierto; no desactives el antivirus ni borres bases de datos. |
 | Error compilación/migración | Detén el flujo y conserva el primer error sin datos sensibles. No generes migraciones ni elimines bases para resolverlo. |
+| No aparece `/swagger` | Confirma entorno `Development` y puertos `5101/5102/5103`. |
+| `401` con token presente en Postman | Puede estar vencido/revocado; haz login/contexto nuevamente. Tener variable no garantiza JWT válido. |
+| `403` para administrador | Comprueba rol, permisos, `org_id` y requisitos de MFA de la sesión vigente (máximo absoluto 8 h). El Administrador Global debe completar MFA antes de administrar organizaciones. |
+| `404` al acceder a persona de otra empresa | Puede ser resultado **esperado** por aislamiento tenant. |
+| `409` en idempotencia/sobrepago | Puede ser una prueba negativa **aprobada**; revisa el Test Results. |
+| Correo pendiente | Deshabilitado por defecto: usar activación administrativa sin invitación. |
+| Reset contraseña invalida token | Recuperación puede revocar sesiones; vuelve a iniciar sesión con credenciales actualizadas. |
+| Instalar Docker consume recursos | Docker es opcional; SQL Server local + `dotnet run` no requieren WSL 2. |
+| Revocar una sesión devuelve `204` sin efecto visible | `DELETE /api/auth/sessions/{sid}` limita la operación a las sesiones propias. Con un JWT válido y un GUID no vacío, devuelve `204` incluso si no encuentra una sesión revocable. Comprueba el identificador con `POST /api/auth/sessions` usando otra sesión vigente de la misma cuenta y verifica que el JWT revocado devuelve `401` en `GET /api/auth/session/validate`. |
 
 HTTP, Windows Authentication con permisos de creación, certificado SQL de desarrollo y DPAPI son decisiones exclusivas de la prueba local. No se modificaron autenticación, políticas, endpoints ni contratos del producto.
+
+
+Si Angular devuelve `Cannot POST /auth-api/api/auth/login`, arráncalo desde `frontend` con `npm.cmd start` (el script carga `proxy.conf.json`). No uses `ng serve` sin proxy. Un 401 de Auth es una respuesta distinta; comprueba sesión, credenciales y contexto sin desactivar MFA.
 
 ## 10. Comprobación final
 
@@ -390,4 +402,4 @@ Abre una ventana de Windows PowerShell desde Inicio y copia el bloque completo p
 }
 ```
 
-Comprueba 34 migraciones, seis rutas de salud HTTP 200, acceso Global con MFA, solicitudes iniciales Postman y reinicio sin repetir configuración. Consulta [pruebas](TESTING.es.md). No compartas credenciales ni capturas de secretos.
+Comprueba 38 migraciones, seis rutas de salud HTTP 200, acceso Global con MFA, solicitudes iniciales Postman y reinicio sin repetir configuración. Consulta [pruebas](TESTING.es.md). No compartas credenciales ni capturas de secretos.

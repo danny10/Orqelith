@@ -1,18 +1,8 @@
 @use '@angular/material' as mat;
+@use './styles/tokens';
+@use './styles/breakpoints' as bp;
 @include mat.core();
 :root {
-  --brand: #059669;
-  --brand-hover: #047857;
-  --background: #e6efea;
-  --surface: #eef6f2;
-  --field-surface: #f3f7f5;
-  --text: #132b28;
-  --muted: #536b65;
-  --border: #c5d5ce;
-  --danger: #b91c1c;
-  --header-background: #065f46;
-  --header-text: #ffffff;
-  --header-error-icon: #fecaca;
   color-scheme: light;
   @include mat.theme(
     (
@@ -25,11 +15,7 @@
       density: 0,
     )
   );
-  --mat-sys-body-large-font: 'Segoe UI', Arial, sans-serif;
-  --mat-sys-body-medium-font: 'Segoe UI', Arial, sans-serif;
-  --mat-sys-title-large-font: 'Segoe UI', Arial, sans-serif;
-  --mat-sys-title-medium-font: 'Segoe UI', Arial, sans-serif;
-  --mat-sys-label-large-font: 'Segoe UI', Arial, sans-serif;
+  @include tokens.light();
 }
 :root.dark-theme {
   @include mat.theme(
@@ -41,12 +27,8 @@
       ),
     )
   );
-  --background: #0b1716;
-  --surface: #142522;
-  --text: #e8f4ef;
-  --muted: #b1c8be;
-  --border: #304c42;
   color-scheme: dark;
+  @include tokens.dark();
 }
 * {
   box-sizing: border-box;
@@ -71,7 +53,7 @@ p {
   margin-top: 0;
 }
 a {
-  color: var(--brand);
+  color: var(--brand-text);
 }
 button {
   cursor: pointer;
@@ -88,8 +70,10 @@ mat-form-field,
   font-family: 'Segoe UI', Arial, sans-serif !important;
 }
 .mat-mdc-unelevated-button:not(:disabled) {
-  --mdc-filled-button-container-color: var(--brand);
+  --mdc-filled-button-container-color: var(--brand-action);
   --mdc-filled-button-label-text-color: white;
+  --mat-button-filled-container-color: var(--brand-action);
+  --mat-button-filled-label-text-color: white;
 }
 .auth-page {
   min-height: 100vh;
@@ -189,7 +173,7 @@ mat-form-field,
   height: 38px;
   display: inline-grid;
   place-items: center;
-  background: var(--brand);
+  background: var(--brand-action);
   border-radius: 11px;
   flex: 0 0 38px;
   object-fit: contain;
@@ -393,10 +377,10 @@ mat-card {
 }
 .error-page h1 {
   font-size: 72px;
-  color: var(--brand);
+  color: var(--brand-text);
   margin: 0;
 }
-@media (max-width: 1000px) {
+@media (max-width: bp.$wide) {
   .org-chip {
     display: none;
   }
@@ -404,7 +388,7 @@ mat-card {
     display: none;
   }
 }
-@media (max-width: 800px) {
+@media (max-width: bp.$navigation) {
   .shell {
     grid-template-columns: 1fr;
   }
@@ -412,7 +396,10 @@ mat-card {
     display: none;
     position: fixed;
     z-index: 30;
-    width: 250px;
+    width: min(250px, 100vw);
+    height: 100dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     box-shadow: 0 0 30px #0003;
   }
   .sidebar.sidebar-open {
@@ -459,7 +446,7 @@ mat-card {
   margin: 5px 0;
   font-size: 12px;
 }
-@media (max-width: 650px) {
+@media (max-width: bp.$compact) {
   .session-card {
     flex-direction: column;
     align-items: flex-start;
@@ -479,10 +466,10 @@ mat-card {
   font-weight: 600;
 }
 :where(a, button, input, textarea):focus-visible {
-  outline: 3px solid var(--brand);
+  outline: 3px solid var(--focus-ring);
   outline-offset: 3px;
 }
-@media (max-width: 800px) {
+@media (max-width: bp.$navigation) {
   .organization-pagination {
     justify-content: center;
   }
@@ -497,23 +484,6 @@ mat-card {
   }
 }
 
-/* Emerald UI foundation — shared tokens for future feature modules. */
-:root {
-  --success-bg: #dff5e9;
-  --success-text: #065f46;
-  --hover-surface: #e1eee7;
-  --panel-shadow: 0 4px 18px #102e2709;
-  --danger: #a71919;
-  --brand-hover: #047857;
-}
-:root.dark-theme {
-  --success-bg: #163e32;
-  --success-text: #a7f3d0;
-  --hover-surface: #1a3029;
-  --panel-shadow: 0 5px 22px #0003;
-  --danger: #fca5a5;
-  --brand-hover: #6ee7b7;
-}
 :root.dark-theme .eyebrow {
   color: #6ee7b7;
 }
@@ -551,19 +521,15 @@ mat-card {
 .sidebar .locked-nav {
   min-height: 44px;
 }
-.table-wrap {
-  max-width: 100%;
-  overscroll-behavior-x: contain;
-}
 .table-wrap:focus-visible {
-  outline: 2px solid var(--brand);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 input:not([type='checkbox']):not([type='radio']):focus,
 textarea:focus,
 select:focus {
-  border-color: var(--brand);
-  outline-color: var(--brand);
+  border-color: var(--focus-ring);
+  outline-color: var(--focus-ring);
 }
 input.ng-invalid.ng-touched,
 textarea.ng-invalid.ng-touched {
@@ -586,7 +552,7 @@ textarea.ng-invalid.ng-touched {
   --mdc-snackbar-supporting-text-color: #fff;
   --mat-snack-bar-button-color: #fecaca;
 }
-@media (max-width: 600px) {
+@media (max-width: bp.$small) {
   .content {
     padding: 20px 12px 36px;
   }
@@ -611,6 +577,8 @@ textarea.ng-invalid.ng-touched {
 
 /* Shared enterprise table presentation; no per-feature typography or palette. */
 .table-wrap {
+  max-width: 100%;
+  overscroll-behavior-x: contain;
   overflow: auto;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -620,6 +588,7 @@ textarea.ng-invalid.ng-touched {
 .orq-data-table {
   width: 100%;
   border-collapse: collapse;
+  background: var(--surface);
   font-family: 'Segoe UI', Arial, sans-serif;
   color: var(--text);
 }
@@ -631,9 +600,7 @@ textarea.ng-invalid.ng-touched {
   border-bottom: 1px solid var(--border);
   color: var(--text);
 }
-.orq-data-table th,
-.orq-data-table .mat-mdc-header-row,
-.orq-data-table .mat-mdc-header-cell {
+.orq-data-table th {
   font-family: inherit;
   font-size: 12px;
   font-weight: 600;
@@ -642,9 +609,7 @@ textarea.ng-invalid.ng-touched {
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
-.orq-data-table td,
-.orq-data-table .mat-mdc-row,
-.orq-data-table .mat-mdc-cell {
+.orq-data-table td {
   font-family: inherit;
   font-size: 13px;
   color: var(--text);
@@ -658,23 +623,7 @@ textarea.ng-invalid.ng-touched {
 .orq-data-table tbody tr.orq-selectable-row:has(> td input[type='checkbox']:enabled) {
   cursor: pointer;
 }
-:root {
-  --mat-sys-primary: var(--brand);
-  --mat-sys-on-primary: #fff;
-  --mat-sys-surface: var(--surface);
-  --mat-sys-surface-container-low: var(--surface);
-  --mat-sys-on-surface: var(--text);
-  --mat-sys-on-surface-variant: var(--muted);
-}
 
-/* Material sort header inherits the same corporate table typography. */
-.orq-data-table .mat-sort-header-content {
-  font: inherit;
-  letter-spacing: inherit;
-}
-.orq-data-table .mat-sort-header-arrow {
-  color: var(--header-text);
-}
 .orq-data-table th :is(button, input[type='checkbox']):focus-visible {
   outline-color: var(--header-text);
 }
@@ -702,7 +651,7 @@ textarea.ng-invalid.ng-touched {
 .orq-form-fields input:not([type='checkbox']):not([type='radio']),
 .orq-form-fields select {
   padding: 11px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: 8px;
   background: var(--surface);
   color: var(--text);
@@ -733,7 +682,7 @@ textarea.ng-invalid.ng-touched {
   flex-wrap: wrap;
   grid-column: 1/-1;
 }
-@media (max-width: 650px) {
+@media (max-width: bp.$compact) {
   .orq-form-fields {
     grid-template-columns: 1fr;
   }
@@ -774,18 +723,12 @@ textarea.ng-invalid.ng-touched {
 }
 
 .orq-birth-calendar {
-  --mat-datepicker-calendar-date-selected-state-background-color: #059669;
-  --mat-datepicker-calendar-date-today-outline-color: #059669;
+  --mat-datepicker-calendar-date-selected-state-background-color: var(--mat-sys-primary);
+  --mat-datepicker-calendar-date-today-outline-color: var(--focus-ring);
 }
 
 /* Approved corporate fields: styles apply inside reusable components, not just their parents. */
-:root {
-  --field-height: 44px;
-  --warning-text: #925a08;
-}
-:root.dark-theme {
-  --warning-text: #facc75;
-}
+
 .orq-combo {
   position: relative;
   display: block;
@@ -800,7 +743,7 @@ textarea.ng-invalid.ng-touched {
   height: var(--field-height);
   min-width: 0;
   padding: 0 12px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: 8px;
   color: var(--text);
   background: var(--surface);
@@ -828,7 +771,7 @@ textarea.ng-invalid.ng-touched {
   pointer-events: none;
 }
 .orq-combo input:focus-visible {
-  outline: 2px solid var(--brand);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 1px;
 }
 .mat-mdc-autocomplete-panel.orq-catalog-panel {
@@ -890,7 +833,7 @@ textarea.ng-invalid.ng-touched {
   height: 36px;
   background: var(--surface);
   color: var(--text);
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: 7px;
   font: inherit;
   padding: 0 8px;
@@ -922,7 +865,7 @@ textarea.ng-invalid.ng-touched {
 }
 .calendar-grid button.selected,
 .calendar-grid button.selected:hover {
-  background: var(--brand);
+  background: var(--brand-action);
   color: white;
 }
 .calendar-grid button:disabled {
@@ -950,7 +893,7 @@ textarea.ng-invalid.ng-touched {
   background: transparent;
 }
 .calendar-accept {
-  background: var(--brand);
+  background: var(--brand-action);
   color: white;
 }
 .calendar-accept:disabled {
@@ -991,7 +934,7 @@ textarea.ng-invalid.ng-touched {
   font-weight: 600;
 }
 .orq-list-filters .orq-filter-actions button[mat-flat-button]:not(:disabled) {
-  background: var(--brand);
+  background: var(--brand-action);
   color: white;
 }
 .orq-list-filters .orq-filter-actions button[mat-stroked-button] {
@@ -1093,37 +1036,10 @@ textarea.ng-invalid.ng-touched {
   padding-inline: 16px;
 }
 .orq-list-filters .orq-filter-actions button[mat-stroked-button] {
-  border-color: var(--border);
+  border-color: var(--control-border);
 }
 
 /* Final theme: neutral dark surfaces; Emerald is an accent, not a surface palette. */
-:root.dark-theme {
-  --background: #111827;
-  --surface: #1b2534;
-  --field-surface: var(--surface);
-  --text: #f1f5f9;
-  --muted: #a9b8ca;
-  --border: #334155;
-  --hover-surface: #253344;
-  --brand: #047857;
-  --brand-hover: #6ee7b7;
-  --mat-sys-primary: #6ee7b7;
-  --mat-sys-on-primary: #10251e;
-  --mat-sys-primary-container: #164338;
-  --mat-sys-on-primary-container: #a7f3d0;
-  --mat-sys-surface: #1b2534;
-  --mat-sys-surface-container: #222e3d;
-  --mat-sys-surface-container-low: #1b2534;
-  --mat-sys-surface-container-high: #263445;
-  --mat-sys-surface-container-highest: #334155;
-  --mat-sys-on-surface: #f1f5f9;
-  --mat-sys-on-surface-variant: #a9b8ca;
-  --mat-sys-outline: #8392a4;
-  --mat-sys-outline-variant: #334155;
-  --mat-sys-secondary-container: #334155;
-  --mat-sys-on-secondary-container: #f1f5f9;
-  --mat-sys-tertiary: #a7f3d0;
-}
 .dark-theme .sidebar {
   background: #17212f;
 }
@@ -1147,18 +1063,12 @@ textarea.ng-invalid.ng-touched {
   background: var(--success-bg);
   color: var(--success-text);
 }
-.dark-theme .mat-mdc-table,
-.dark-theme .mat-mdc-row,
 .dark-theme .mat-mdc-card {
   background: var(--surface);
   color: var(--text);
 }
-.dark-theme .mat-mdc-header-row {
-  background: var(--header-background);
-  color: var(--header-text);
-}
 .dark-theme button[mat-flat-button]:not(:disabled) {
-  background: var(--brand);
+  background: var(--brand-action);
   color: #fff;
 }
 .dark-theme .mat-mdc-dialog-surface {
@@ -1184,6 +1094,13 @@ textarea.ng-invalid.ng-touched {
 .dark-theme .orq-confirm-dialog .danger-confirm:not(:disabled) {
   background: #b91c1c;
   color: white;
+}
+
+/* The same content geometry applies to result and concurrency-review dialogs. */
+.orq-conflict-content {
+  padding: 24px !important;
+  font-size: 16px !important;
+  line-height: 1.6 !important;
 }
 
 /* Corporate lists: use the same table-wrap, orq-data-table, filters and pagination as Gestión de usuarios. */
@@ -1224,7 +1141,6 @@ textarea.ng-invalid.ng-touched {
 .workflow-page .orq-data-table td,
 .accounts-page .orq-data-table th,
 .accounts-page .orq-data-table td {
-  padding: 14px;
   vertical-align: middle;
   overflow-wrap: anywhere;
 }
@@ -1378,7 +1294,7 @@ textarea.ng-invalid.ng-touched {
   display: block;
   min-width: 0;
   width: 100%;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: 8px;
   background: var(--surface);
   color: var(--text);
@@ -1397,7 +1313,7 @@ textarea.ng-invalid.ng-touched {
   resize: vertical;
 }
 .orq-field :is(input, select, textarea):focus-visible {
-  outline: 2px solid var(--brand);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 1px;
 }
 .orq-field :disabled {
@@ -1436,7 +1352,7 @@ textarea.ng-invalid.ng-touched {
   border-radius: 14px !important;
   border-color: var(--border) !important;
 }
-@media (max-width: 600px) {
+@media (max-width: bp.$small) {
   .orq-confirm-dialog .mat-mdc-dialog-title {
     padding: 18px 16px 12px;
   }
@@ -1527,16 +1443,6 @@ textarea.ng-invalid.ng-touched {
 .mat-mdc-dialog-container .mat-mdc-dialog-actions {
   background: var(--surface);
 }
-/* Keep native and Material tables on the same surface. Row hover remains visible. */
-.orq-data-table,
-.orq-data-table .mat-mdc-row {
-  background: var(--surface);
-}
-.orq-data-table tbody tr:hover,
-.orq-data-table .mat-mdc-row:hover,
-.dark-theme .orq-data-table .mat-mdc-row:hover {
-  background: var(--hover-surface);
-}
 /* Editable fields are slightly lighter than panels; read-only and disabled states keep their rules. */
 .orq-filter-panel
   :is(input, select):not([type='checkbox']):not([type='radio']):not(:disabled):not([readonly]),
@@ -1591,7 +1497,7 @@ textarea.ng-invalid.ng-touched {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-@media (max-width: 600px) {
+@media (max-width: bp.$small) {
   .orq-dialog-facts {
     grid-template-columns: minmax(0, 1fr);
   }

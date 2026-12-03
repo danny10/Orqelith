@@ -1,3 +1,4 @@
+import { Roles } from '../auth/roles';
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { SessionStore } from '../auth/session.store';
@@ -15,7 +16,7 @@ export const organizationDetailGuard: CanActivateFn = (route) => {
   const router = inject(Router);
   if (session.contextChanging()) return router.parseUrl('/organizaciones');
   return (
-    session.roles().includes('AdministradorGlobal') ||
+    session.roles().includes(Roles.globalAdmin) ||
     (session.organizationId() !== null &&
       route.paramMap.get('id')?.toLowerCase() === session.organizationId()?.toLowerCase()) ||
     router.parseUrl('/403')

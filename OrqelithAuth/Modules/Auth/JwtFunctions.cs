@@ -15,14 +15,19 @@ namespace OrqelithAuth.Modules.Auth.Services;
 public sealed class JwtFunctions
 {
     private readonly JwtOptions _config;
-    public JwtFunctions(IOptions<JwtOptions> config) => _config = config.Value;
+    private readonly TimeProvider _clock;
+    public JwtFunctions(IOptions<JwtOptions> config, TimeProvider? clock = null)
+    {
+        _config = config.Value;
+        _clock = clock ?? TimeProvider.System;
+    }
 
     public (string Token, DateTimeOffset ExpiresAtUtc) CreateAccessToken(Usuario user, IEnumerable<string> roles, Guid sesionId,
         Guid? organizacionId = null, IEnumerable<string>? permissions = null, DateTimeOffset? mfaUtc = null,
         DateTimeOffset? sessionEndsUtc = null, Guid? contextId = null)
     {
         // Nunca emitir JWT con mas de 15 minutos, incluso si un entorno tiene una configuracion antigua.
-        var expires = DateTimeOffset.UtcNow.AddMinutes(Math.Min(_config.AccessTokenMinutes, 15));
+        var expires = _clock.GetUtcNow().AddMinutes(Math.Min(_config.AccessTokenMinutes, SessionPolicy.AccessTokenMaxMinutes));
         if (sessionEndsUtc.HasValue && expires > sessionEndsUtc.Value)
             expires = sessionEndsUtc.Value;
         var claims = new List<Claim>
@@ -62,18 +67,44 @@ public sealed class JwtFunctions
             claims.Add(new Claim("amr", "mfa"));
             claims.Add(new Claim("mfa_ts", mfaUtc.Value.ToUnixTimeSeconds().ToString()));
         }
-        var credentials = new SigningCredentials(
-            new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_config.Key)), SecurityAlgorithms.HmacSha256);
-        var jwt = new JwtSecurityToken(_config.Issuer, _config.Audience, claims,
-            expires: expires.UtcDateTime, signingCredentials: credentials);
-        return (new JwtSecurityTokenHandler().WriteToken(jwt), expires);
+        // Dispose private RSA handles after signing; do not cache providers backed by them.
+        if (_config.SigningAlgorithm == SecurityAlgorithms.RsaSha256)
+        {
+            using var rsa = JwtSigningConfiguration.OpenPrivateKey(_config);
+            var key = new RsaSecurityKey(rsa) { KeyId = _config.RsaSigningKeyId };
+            key.CryptoProviderFactory = new CryptoProviderFactory { CacheSignatureProviders = false };
+            return Write(new SigningCredentials(key, SecurityAlgorithms.RsaSha256));
+        }
+        if (_config.SigningAlgorithm != SecurityAlgorithms.HmacSha256 ||
+            (_config.AcceptLegacyUntilUtc is { } cutoff && _clock.GetUtcNow() >= cutoff))
+            throw new InvalidOperationException("La firma JWT heredada no está habilitada.");
+        return Write(new SigningCredentials(new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_config.Key)),
+            SecurityAlgorithms.HmacSha256));
+
+        (string, DateTimeOffset) Write(SigningCredentials credentials)
+        {
+            var jwt = new JwtSecurityToken(_config.Issuer, _config.Audience, claims,
+                expires: expires.UtcDateTime, signingCredentials: credentials);
+            return (new JwtSecurityTokenHandler().WriteToken(jwt), expires);
+        }
     }
 
-    // Domain separation: the signing key is never used directly as the refresh PRF key.
+    // Domain separation: refresh delivery uses a dedicated Auth-only secret after migration.
     // Only the exact original credential + browser proof + attempt can reproduce its successor.
-    public string DeriveBrowserRefresh(string originalHash, BrowserRefreshAttempt attempt)
+    public string DeriveBrowserRefresh(string originalHash, BrowserRefreshAttempt attempt) =>
+        DeriveRefresh(string.IsNullOrEmpty(_config.RefreshDeliveryKey) ? _config.Key : _config.RefreshDeliveryKey, originalHash, attempt);
+
+    // Only for replay of a successor already committed under the previous secret.
+    // AuthService additionally enforces the existing 15-second delivery window and all session invariants.
+    public string? DeriveLegacyBrowserRefresh(string originalHash, BrowserRefreshAttempt attempt) =>
+        _config.AcceptLegacyUntilUtc is { } cutoff && _clock.GetUtcNow() < cutoff &&
+        !string.IsNullOrEmpty(_config.Key) && !string.IsNullOrEmpty(_config.RefreshDeliveryKey) &&
+        !string.Equals(_config.Key, _config.RefreshDeliveryKey, StringComparison.Ordinal)
+            ? DeriveRefresh(_config.Key, originalHash, attempt) : null;
+
+    private static string DeriveRefresh(string deliverySecret, string originalHash, BrowserRefreshAttempt attempt)
     {
-        var key = HMACSHA256.HashData(Encoding.UTF8.GetBytes(_config.Key),
+        var key = HMACSHA256.HashData(Encoding.UTF8.GetBytes(deliverySecret),
             Encoding.UTF8.GetBytes("Orqelith.RefreshDelivery.v1"));
         try
         {

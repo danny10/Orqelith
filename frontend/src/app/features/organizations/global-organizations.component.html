@@ -40,8 +40,9 @@
           placeholder="Nombre, NIT o correo"
           title="Nombre, razón social, NIT o correo"
       /></label>
-      <label
+      <label for="global-org-filter-state"
         >Estado<app-catalog-select
+          inputId="global-org-filter-state"
           label="Estado"
           [options]="stateOptions"
           [value]="state"
@@ -49,18 +50,20 @@
           emptyLabel="Todos"
           (valueChange)="state = $event"
       /></label>
-      <label
+      <label for="global-org-filter-country"
         >País<app-catalog-select
+          inputId="global-org-filter-country"
           label="País"
           [options]="countries"
           [value]="country"
           placeholder="Todos"
           emptyLabel="Todos"
           (valueChange)="changeCountry($event)" /></label
-      ><label
+      ><label for="global-org-filter-city"
         >Ciudad
         @if (country&&!geo.errors()[country]) {
           <app-catalog-select
+            inputId="global-org-filter-city"
             label="Ciudad"
             [options]="cities()"
             [value]="city"
@@ -69,10 +72,17 @@
             (valueChange)="city=$event"
           />
         } @else {
-          <input name="city" [(ngModel)]="city" maxlength="100" placeholder="Todas" />
+          <input
+            id="global-org-filter-city"
+            name="city"
+            [(ngModel)]="city"
+            maxlength="100"
+            placeholder="Todas"
+          />
         }</label
-      ><label
+      ><label for="global-org-filter-currency"
         >Moneda<app-catalog-select
+          inputId="global-org-filter-currency"
           label="Moneda"
           [options]="currencies"
           [value]="currency"
@@ -80,8 +90,9 @@
           emptyLabel="Todas"
           (valueChange)="currency=$event"
       /></label>
-      <label
+      <label for="global-org-filter-kind"
         >Identificación<app-catalog-select
+          inputId="global-org-filter-kind"
           label="Tipo de identificación"
           [options]="kinds"
           [value]="kind"
@@ -127,12 +138,13 @@
     <div
       class="table-wrap"
       tabindex="0"
+      role="region"
       [attr.aria-busy]="loading()"
       aria-label="Tabla de organizaciones; desplazamiento horizontal disponible"
       ><table class="orq-data-table" aria-label="Organizaciones registradas"
         ><thead
           ><tr
-            ><th class="selection-cell"
+            ><th scope="col" class="selection-cell"
               ><input
                 type="checkbox"
                 aria-label="Seleccionar organizaciones de esta página"
@@ -141,6 +153,7 @@
                 [disabled]="loading()||operationBusy()"
                 (change)="toggleAll()" /></th
             ><th
+              scope="col"
               [attr.aria-sort]="sort==='nombre'?(direction==='asc'?'ascending':'descending'):'none'"
               ><app-sort-header
                 label="Organización"
@@ -148,8 +161,10 @@
                 [active]="sort==='nombre'"
                 [direction]="direction"
                 (sortChange)="sortBy($event)" /></th
-            ><th>Rol</th
-            ><th [attr.aria-sort]="sort==='nit'?(direction==='asc'?'ascending':'descending'):'none'"
+            ><th scope="col">Rol</th
+            ><th
+              scope="col"
+              [attr.aria-sort]="sort==='nit'?(direction==='asc'?'ascending':'descending'):'none'"
               ><app-sort-header
                 label="NIT"
                 field="nit"
@@ -157,6 +172,7 @@
                 [direction]="direction"
                 (sortChange)="sortBy($event)" /></th
             ><th
+              scope="col"
               [attr.aria-sort]="sort==='ciudad'?(direction==='asc'?'ascending':'descending'):'none'"
               ><app-sort-header
                 label="Contacto / Ciudad"
@@ -165,6 +181,7 @@
                 [direction]="direction"
                 (sortChange)="sortBy($event)" /></th
             ><th
+              scope="col"
               [attr.aria-sort]="sort==='activa'?(direction==='asc'?'ascending':'descending'):'none'"
               ><app-sort-header
                 label="Estado"
@@ -173,6 +190,7 @@
                 [direction]="direction"
                 (sortChange)="sortBy($event)" /></th
             ><th
+              scope="col"
               [attr.aria-sort]="sort==='usuarios'?(direction==='asc'?'ascending':'descending'):'none'"
               ><app-sort-header
                 label="Usuarios"
@@ -181,6 +199,7 @@
                 [direction]="direction"
                 (sortChange)="sortBy($event)" /></th
             ><th
+              scope="col"
               [attr.aria-sort]="sort==='creadaUtc'?(direction==='asc'?'ascending':'descending'):'none'"
               ><app-sort-header
                 label="Creación"
@@ -189,6 +208,7 @@
                 [direction]="direction"
                 (sortChange)="sortBy($event)" /></th
             ><th
+              scope="col"
               [attr.aria-sort]="sort==='actualizadaUtc'?(direction==='asc'?'ascending':'descending'):'none'"
               ><app-sort-header
                 label="Actualización"
@@ -196,7 +216,7 @@
                 [active]="sort==='actualizadaUtc'"
                 [direction]="direction"
                 (sortChange)="sortBy($event)" /></th
-            ><th>Acciones</th></tr
+            ><th scope="col">Acciones</th></tr
           ></thead
         ><tbody>
           @for (org of p.registros; track org.id) {

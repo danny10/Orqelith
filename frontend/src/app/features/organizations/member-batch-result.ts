@@ -1,5 +1,5 @@
 import { UserBatchResult } from '../../core/api/organization-management.contracts';
-import type { BatchMode } from './member-operation-dialog.component';
+import type { BatchMode } from './member-operation-types';
 
 export function batchResultMessage(
   result: UserBatchResult,

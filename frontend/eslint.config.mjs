@@ -14,4 +14,10 @@ export default [
     ...config,
     files: ['**/*.html'],
   })),
+  {
+    files: ['**/*.html'],
+    rules: Object.assign({}, ...angular.configs.templateAccessibility.map((config) =>
+      Object.fromEntries(Object.entries(config.rules ?? {}).map(([rule, setting]) =>
+        [rule, Array.isArray(setting) ? ['error', ...setting.slice(1)] : 'error'])))),
+  },
 ];

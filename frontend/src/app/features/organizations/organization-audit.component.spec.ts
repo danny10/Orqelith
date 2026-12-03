@@ -19,6 +19,9 @@ describe('Presentación y fechas de auditoría', () => {
     expect(auditValue('SuspendidoPorOrganizacion', 'false')).toBe('No');
     expect(auditValue('Other', 'false')).toBe('false');
   });
+  it('labels recovery code consumption without displaying the credential', () => {
+    expect(auditLabel('MFA_RECOVERY_CODE_USED')).toBe('Código de recuperación MFA utilizado');
+  });
   it('formats known audit values without changing unknown technical keys', () => {
     expect(auditLabel('ORGANIZACION_DESACTIVADA')).toBe('Organización desactivada');
     expect(auditLabel('NUEVO_EVENTO')).toBe('NUEVO_EVENTO');

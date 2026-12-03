@@ -6,9 +6,9 @@ Tramavirel uses SQL Server with independent EF Core 10 contexts and databases. S
 
 | Database | DbContext | Main mapped tables |
 | --- | --- | --- |
-| `OrqelithAuthDb` | `AuthDbContext` | `Usuario`, `Rol`, `UsuarioRol`, `UsuarioClaim`, `UsuarioLogin`, `UsuarioToken`, `RolClaim`, `RefreshToken`, `Organizacion`, `Membresia` |
-| `OrqelithClientesDb` | `ClientesDbContext` | `Persona`, `Empresa` |
-| `OrqelithCobrosDb` | `CobrosDbContext` | `Cobro`, `IdempotencyRecord`, `Pago`, `OutboxEvent` |
+| `TramavirelAuthDb` | `AuthDbContext` | `Usuario`, `Rol`, `UsuarioRol`, `UsuarioClaim`, `UsuarioLogin`, `UsuarioToken`, `RolClaim`, `RefreshToken`, `Organizacion`, `Membresia` |
+| `TramavirelClientesDb` | `ClientesDbContext` | `Persona`, `Empresa` |
+| `TramavirelCobrosDb` | `CobrosDbContext` | `Cobro`, `IdempotencyRecord`, `Pago`, `OutboxEvent` |
 
 ### Core relationships
 
@@ -37,12 +37,12 @@ flowchart TD
 
 **Integrity:** `Empresa` is an optional one-to-one extension of a legal `Persona`. `Pago` and `IdempotencyRecord` reference `Cobro` within CobrosDb; delete is restricted. Cross-service `PersonaId` and `UsuarioId` are not enforced by cross-database foreign keys.
 
-## Migration chain (E1-P1, execution pending)
+## Migration chain
 
 | Service | Migrations, in order |
 | --- | --- |
-| Auth | 17; `InitialCreate` … `AprobacionesDosEtapas` |
-| Clientes | 7; `InitialCreate` … `ConcurrenciaClientes` |
+| Auth | 18; `InitialCreate` … `ConcurrenciaMembresias` |
+| Clientes | 8; `InitialCreate` … `CanonicalDocumentIdentity` |
 | Cobros | 9; `InitialCreate` … `ConcurrenciaCobros` |
 
 Migrations are committed as C# source and **run manually**. They are not called automatically by `Program.cs`. From the solution root, after checking private connection configuration and the exact SQL target:
@@ -56,8 +56,26 @@ dotnet ef database update --project ./OrqelithCobros --startup-project ./Orqelit
 
 **Safety rule:** never run these commands on an unverified server or reuse a stored connection belonging to another project. Do not modify generated snapshots by hand. The bootstrap script `scripts/01_PrepararBases.ps1` can change local configuration and run migrations; it must not be used as a harmless check.
 
-## Phase 3 entities
+## Administrative entities and events
 
-`AuthDbContext`: `OrganizacionModulo`, `UnidadOrganizacional`, `AsignacionSucursal`, `EspacioPersonal`, `ReglaFlujo`, `SolicitudFlujo` and `AuditEvent`. Memberships connect accounts and organizations; personal space grants no business membership. Reissue preserves the preceding request. Charges adds tenant-scoped `OutboxEvent`; insertion accompanies payment and the context currently disallows updating/deleting events. Business operations are scoped by organization and, where applicable, owner. The 17/6/7 migrations were previously verified in validation; formatting alone does not require rerunning them. To revert a migration, explicitly choose the previous migration after backup and review potential data loss; do not revert this phase for formatting.
+`AuthDbContext`: `OrganizacionModulo`, `UnidadOrganizacional`, `AsignacionSucursal`, `EspacioPersonal`, `ReglaFlujo`, `SolicitudFlujo` and `AuditEvent`. Memberships connect accounts and organizations; personal space grants no business membership. Reissue preserves the preceding request. Charges adds tenant-scoped `OutboxEvent`; insertion accompanies payment and the context currently disallows updating/deleting events. Business operations are scoped by organization and, where applicable, owner. For existing installations, follow [backup and recovery](BACKUP-RECOVERY.md).
 
-`Persona`, `Empresa` and `Cobro` add `ROW_VERSION rowversion NOT NULL`. This is an opaque token, not a date; SQL Server generates it on inserts/updates. The additive migrations await SQL validation. Auth remains at 17 migrations. Expected total: 33. See [commercial concurrency](CONCURRENCY-COMMERCIAL.md).
+`Persona`, `Empresa` and `Cobro` have SQL-generated `ROW_VERSION rowversion NOT NULL` tokens. A fresh installation applies 20 Auth, 8 Clientes and 10 Cobros migrations (38 total).
+
+Legacy installations may retain `OrqelithAuthDb`, `OrqelithClientesDb` and `OrqelithCobrosDb`; do not rename existing databases automatically.
+
+## Schema
+
+| Service | Concurrency migration | Fresh-installation migrations |
+|---|---|---:|
+| Auth | See administrative concurrency | 20 |
+| Clientes | `20261128010000_ConcurrenciaClientes` | 8 |
+| Cobros | `20261128010100_ConcurrenciaCobros` | 10 |
+
+A fresh installation has 38 migrations. Commercial concurrency columns require no historical data normalization. Verify `HasPendingModelChanges`, migration and rollback with the SDK and an isolated SQL Server instance. Before updating an existing installation, back up and verify targets; any rollback requires authorization, stopped APIs and compatible code. To revert these specific concurrency migrations: Clientes to `20261122010000_IndicesListadosYAuditoria`, Cobros to `20261127140000_AmpliarNombreClienteCobro`. If later migrations exist, review order and impact before rolling back. Reapplication generates new tokens; close existing drafts. Do not remove business data. See [backup and recovery](BACKUP-RECOVERY.md).
+
+Migration `20261201100000_DurablePasswordRecovery` adds Auth table `PasswordRecoveryRequest` with an encrypted address, expiration, attempt count and lease. Without the persistent Auth key ring the address cannot be recovered. Down drops pending requests; drain and back up before an authorized downgrade.
+
+Document identity preserves the original number and uses a computed, indexed key scoped by organization and type. For CC, CE, PPT, DNI, CURP and NIT, ASCII spaces, dots and hyphens are ignored and letters are uppercased; leading zeros and all digits remain. PP, OTRO and unknown types stay opaque. The NIT verification digit remains separate. Migration aborts on legacy collisions or incompatible formats; it does not merge or rewrite customer records.
+
+All 38 migrations were verified in Validation. `CK_Cobro_IMPORTES`, `CK_Cobro_MONEDA`, `CK_Pago_IMPORTES` and `CK_Pago_TIPO_MOVIMIENTO` enforce positive amounts, nonnegative balance and installment/full-payment consistency. For a different existing installation, check collisions, document characters/lengths and incompatible amounts before upgrading. Do not automatically repair records.

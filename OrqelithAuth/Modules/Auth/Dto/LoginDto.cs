@@ -9,6 +9,7 @@ public sealed class LoginDto
     [Required]
     public string Password { get; set; } = string.Empty;
     // Obligatorio únicamente cuando el usuario activó autenticación multifactor.
+    [MaxLength(32)]
     public string? CodigoMfa
     {
         get; set;

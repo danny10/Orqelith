@@ -56,6 +56,7 @@ export const labels: Record<string, string> = {
   USUARIO_SUSPENDIDO_POR_MEMBRESIA: 'Cuenta suspendida por membresía',
   USUARIO_REACTIVADO_POR_MEMBRESIA: 'Cuenta reactivada por membresía',
   INVITACION_REENVIADA: 'Invitación reenviada',
+  MFA_RECOVERY_CODE_USED: 'Código de recuperación MFA utilizado',
   CONTRASENA_CAMBIADA: 'Contraseña cambiada',
   ORGANIZACION_DESACTIVADA: 'Organización desactivada',
   ORGANIZACION_REACTIVADA: 'Organización reactivada',

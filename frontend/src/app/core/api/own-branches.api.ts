@@ -1,17 +1,17 @@
-import { LOCAL_ERROR_PRESENTATION } from '../interceptors/error.interceptor';
+import { localErrorContext } from '../interceptors/local-error-context';
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpContext } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
 import { OwnBranchesPage } from './own-branches.contracts';
 @Injectable({ providedIn: 'root' })
 export class OwnBranchesApi {
   private readonly http = inject(HttpClient);
   list(pagina: number, tamanoPagina = 25) {
-    return this.http.get<OwnBranchesPage>(
-      `${environment.authApi}/api/estructura/sucursales/propias`,
+    return this.http.post<OwnBranchesPage>(
+      `${environment.authApi}/api/estructura/sucursales/propias/listar`,
+      { pagina, tamanoPagina },
       {
-        params: { pagina, tamanoPagina },
-        context: new HttpContext().set(LOCAL_ERROR_PRESENTATION, true),
+        context: localErrorContext(),
       },
     );
   }

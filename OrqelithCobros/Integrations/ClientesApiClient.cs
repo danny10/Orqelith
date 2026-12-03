@@ -1,7 +1,7 @@
 using System;
 using System.Net;
 using System.Net.Http;
-using System.Net.Http.Headers;
+using OrqelithCommon.Helpers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Threading;
@@ -28,8 +28,9 @@ public sealed class ClientesApiClient : IClientesApiClient
         var bearer = _context.HttpContext?.Request.Headers.Authorization.ToString();
         if (string.IsNullOrWhiteSpace(bearer) || !bearer.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
             throw new UnauthorizedAppException("No se recibió un token de acceso.");
-        using var request = new HttpRequestMessage(HttpMethod.Get, $"api/personas/{id:D}");
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer[7..].Trim());
+        if (id == Guid.Empty)
+            throw new BusinessException("Identificador de cliente inválido.");
+        using var request = BearerRequest.Create(HttpMethod.Get, $"api/personas/{id:D}/cobro", bearer[7..].Trim());
         HttpResponseMessage response;
         var abort = _context.HttpContext?.RequestAborted ?? CancellationToken.None;
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(abort);
@@ -55,6 +56,10 @@ public sealed class ClientesApiClient : IClientesApiClient
         {
             if (response.StatusCode == HttpStatusCode.NotFound)
                 throw new NotFoundException("El cliente del cobro no existe.");
+            if (response.StatusCode == HttpStatusCode.Forbidden)
+                throw new ForbiddenAppException("No tienes permiso para crear el cobro.");
+            if (response.StatusCode == HttpStatusCode.Unauthorized)
+                throw new UnauthorizedAppException("Sesión no disponible.");
             if (!response.IsSuccessStatusCode)
                 throw new DependencyException($"Clientes respondió con estado {(int)response.StatusCode}.");
             try
@@ -62,9 +67,9 @@ public sealed class ClientesApiClient : IClientesApiClient
                 var wrapper = await response.Content.ReadFromJsonAsync<ApiResponseDto<PersonaSummaryDto>>(
                     cancellationToken: cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
-                if (wrapper?.Success != true || wrapper.Data is null || wrapper.Data.Id != id)
+                if (wrapper?.Success != true || wrapper.Data is not { } persona || persona.Id != id)
                     throw new DependencyException("Clientes devolvió una respuesta inválida.");
-                return wrapper.Data;
+                return persona;
             }
             catch (OperationCanceledException) when (abort.IsCancellationRequested)
             {

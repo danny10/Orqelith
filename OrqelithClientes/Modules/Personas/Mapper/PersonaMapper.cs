@@ -9,8 +9,8 @@ public static class PersonaMapper
     public static Persona ToEntity(CreatePersonaDto dto) => new()
     {
         TipoPersona = dto.TipoPersona,
-        TipoDocumento = dto.TipoDocumento.Trim().ToUpperInvariant(),
-        NumeroDocumento = dto.NumeroDocumento.Trim(),
+        TipoDocumento = DocumentIdentity.NormalizeType(dto.TipoDocumento),
+        NumeroDocumento = DocumentIdentity.NormalizeNumber(dto.NumeroDocumento),
         Nombres = dto.Nombres?.Trim(),
         Apellidos = dto.Apellidos?.Trim(),
         RazonSocial = dto.RazonSocial?.Trim(),
@@ -23,6 +23,31 @@ public static class PersonaMapper
         Activo = true
     };
 
+    public static void ApplyPatch(Persona persona, UpdatePersonaDto dto)
+    {
+        if (dto.Has(nameof(dto.Nombres))) persona.Nombres = dto.Nombres?.Trim();
+        if (dto.Has(nameof(dto.Apellidos))) persona.Apellidos = dto.Apellidos?.Trim();
+        if (dto.Has(nameof(dto.RazonSocial))) persona.RazonSocial = dto.RazonSocial?.Trim();
+        if (dto.Has(nameof(dto.Email))) persona.Email = dto.Email!.Trim();
+        if (dto.Has(nameof(dto.Telefono))) persona.Telefono = dto.Telefono?.Trim();
+        if (dto.Has(nameof(dto.Direccion))) persona.Direccion = dto.Direccion?.Trim();
+        if (dto.Has(nameof(dto.Ciudad))) persona.Ciudad = dto.Ciudad?.Trim();
+        if (dto.Has(nameof(dto.Departamento))) persona.Departamento = dto.Departamento?.Trim();
+        if (dto.Has(nameof(dto.Pais))) persona.Pais = dto.Pais!.Trim();
+        if (dto.Has(nameof(dto.Activo))) persona.Activo = dto.Activo;
+    }
+
+    private static string DisplayName(Persona p) => p.TipoPersona == TipoPersona.Juridica
+        ? p.RazonSocial ?? string.Empty : $"{p.Nombres} {p.Apellidos}".Trim();
+
+    public static PersonaSummaryDto ToSummary(Persona p) => new()
+    {
+        Id = p.Id,
+        TipoPersona = p.TipoPersona,
+        NombreDisplay = DisplayName(p),
+        Activo = p.Activo
+    };
+
     public static PersonaResponseDto ToResponse(Persona p) => new()
     {
         Id = p.Id,
@@ -30,7 +55,7 @@ public static class PersonaMapper
         TipoPersona = p.TipoPersona,
         TipoDocumento = p.TipoDocumento,
         NumeroDocumento = p.NumeroDocumento,
-        NombreDisplay = p.TipoPersona == TipoPersona.Juridica ? p.RazonSocial ?? string.Empty : $"{p.Nombres} {p.Apellidos}".Trim(),
+        NombreDisplay = DisplayName(p),
         Nombres = p.Nombres,
         Apellidos = p.Apellidos,
         RazonSocial = p.RazonSocial,

@@ -1,3 +1,5 @@
+using Orqelith.Tests.Shared;
+using OrqelithAuth.Modules.Modulos.Repository;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using OrqelithAuth.Core;
@@ -15,11 +17,7 @@ public sealed class SqlServerModuleConfigurationTests
     [Trait("Category", "SqlServer")]
     public async Task Configuracion_Aislamiento_Concurrencia_AuditoriaYReanudacion()
     {
-        var cs = new SqlConnectionStringBuilder(Environment.GetEnvironmentVariable("ORQELITH_TEST_SQL_CONNECTION") ?? throw new InvalidOperationException("Falta conexión de prueba"));
-        var host = cs.DataSource.Trim().ToLowerInvariant();
-        if (!(host is "localhost" or "." or "(local)" or "127.0.0.1" || host.StartsWith("localhost\\") || host.StartsWith(".\\")))
-            throw new InvalidOperationException("Solo SQL Server local");
-        cs.InitialCatalog = "OrqelithAuthTests_" + Guid.NewGuid().ToString("N");
+        var cs = SqlTestDatabase.Create(Environment.GetEnvironmentVariable("ORQELITH_TEST_SQL_CONNECTION") ?? throw new InvalidOperationException("Falta conexión de prueba"), "OrqelithAuthTests_", SqlTestHost.LocalInstance);
         var opts = new DbContextOptionsBuilder<AuthDbContext>().UseSqlServer(cs.ConnectionString).Options;
         await using var db = new AuthDbContext(opts);
         try
@@ -30,7 +28,7 @@ public sealed class SqlServerModuleConfigurationTests
             var b = new Organizacion { Nombre = "Empresa B" };
             db.Organizaciones.AddRange(a, b);
             await db.SaveChangesAsync();
-            var configuration = new ModuleConfiguration(db);
+            var configuration = new ModuleConfiguration(new ModuleConfigurationRepository(db));
             var actor = Guid.NewGuid();
             var ctx = Guid.NewGuid();
             var code = BusinessModules.Cobros;

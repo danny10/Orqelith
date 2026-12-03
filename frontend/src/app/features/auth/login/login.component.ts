@@ -17,11 +17,11 @@ import { problemMessage } from '../../../core/api/problem-message';
   template: `
 <main class="auth-page"><mat-card class="auth-card"><div class="login-brand"><img src="tramavirel-symbol.png" alt="" width="48" height="48"><span>Tramavirel</span></div><mat-card-header><mat-card-title>Bienvenido a Tramavirel</mat-card-title><mat-card-subtitle>Ingresa con tu cuenta</mat-card-subtitle></mat-card-header>
 <mat-card-content><form [formGroup]="form" (ngSubmit)="submit()" class="column-form">
-<label class="orq-field">Correo electrónico<input type="email" autocomplete="username" formControlName="email" [readonly]="mfaRequired()" required/>@if(form.controls.email.touched && form.controls.email.invalid){<small class="field-error" role="alert">Introduce un correo válido</small>}</label>
-<label class="orq-field">Contraseña<input type="password" autocomplete="current-password" formControlName="password" [readonly]="mfaRequired()" required/>@if(form.controls.password.touched && form.controls.password.invalid){<small class="field-error" role="alert">La contraseña es obligatoria</small>}</label>
+<label class="orq-field">Correo electrónico<input type="email" autocomplete="username" formControlName="email" [readonly]="mfaRequired()" required [attr.aria-invalid]="form.controls.email.touched && form.controls.email.invalid" [attr.aria-describedby]="(form.controls.email.touched && form.controls.email.invalid) ? 'orq-login-email-error' : null"/>@if(form.controls.email.touched && form.controls.email.invalid){<small id="orq-login-email-error" class="field-error" role="alert">Introduce un correo válido</small>}</label>
+<label class="orq-field">Contraseña<input type="password" autocomplete="current-password" formControlName="password" [readonly]="mfaRequired()" required [attr.aria-invalid]="form.controls.password.touched && form.controls.password.invalid" [attr.aria-describedby]="(form.controls.password.touched && form.controls.password.invalid) ? 'orq-login-password-error' : null"/>@if(form.controls.password.touched && form.controls.password.invalid){<small id="orq-login-password-error" class="field-error" role="alert">La contraseña es obligatoria</small>}</label>
 @if(mfaRequired()){
-<p>Introduce el código actual de tu aplicación autenticadora.</p>
-<label class="orq-field">Código MFA<input type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" formControlName="codigoMfa" required/></label>
+<p>Introduce un código nuevo de tu aplicación autenticadora o un código de recuperación.</p>
+<label class="orq-field">Código MFA o de recuperación<input type="text" autocomplete="one-time-code" maxlength="32" formControlName="codigoMfa" required/></label>
 <button mat-button type="button" (click)="cancelMfa()" [disabled]="pending()">Volver a credenciales</button>
 }
 @if(error()){<p class="form-error" role="alert">{{error()}}</p>}
@@ -84,7 +84,7 @@ export class LoginComponent {
             this.mfaRequired.set(true);
             this.form.controls.codigoMfa.setValidators([
               Validators.required,
-              Validators.pattern(/^\d{6}$/),
+              Validators.pattern(/^(?:\d{6}|[0-9a-fA-F]{32})$/),
             ]);
             this.form.controls.codigoMfa.updateValueAndValidity();
             this.error.set(null);

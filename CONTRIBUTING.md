@@ -15,7 +15,7 @@ Tramavirel is an independent proprietary project. See [LICENSE](LICENSE). Public
 3. Use DTOs, server-side validation, parameterized data access and secure configuration. Keep secrets, local settings containing credentials, real personal data and backups out of Git.
 4. Add or update xUnit/Vitest tests as applicable. Validate backend and frontend changes with the commands in the [testing guide](docs/TESTING.md). SQL integration tests require an explicitly authorized isolated local instance; never use working or production databases.
 5. Keep affected Spanish and English documentation consistent with implemented behavior. Describe migration, compatibility, rollback and security implications where applicable. Never present unexecuted tests as passed.
-6. Submit a focused pull request with scope, rationale and actual validation evidence. Obtain maintainer approval and successful applicable CI checks before merging. SQL integration is opt-in where required; a skipped job is not a passing test.
+6. Submit a focused pull request with scope, rationale and actual validation evidence. Obtain maintainer approval and successful applicable CI checks before merging. CI runs isolated SQL integration on push and pull request; local SQL integration remains opt-in. A skipped job is not a passing test.
 
 ### Security and data
 
@@ -34,7 +34,7 @@ Tramavirel es un proyecto independiente y propietario. Consulta [LICENSE](LICENS
 3. Usa DTO, validación del servidor, acceso parametrizado a datos y configuración segura. Mantén fuera de Git los secretos, ajustes locales con credenciales, datos personales reales y respaldos.
 4. Añade o actualiza pruebas xUnit/Vitest según corresponda. Valida los cambios de backend y frontend con la [guía de pruebas](docs/TESTING.es.md). Las pruebas de integración SQL requieren una instancia local aislada y expresamente autorizada; nunca uses bases de trabajo o producción.
 5. Mantén la documentación afectada en español e inglés coherente con el comportamiento implementado. Describe migraciones, compatibilidad, reversión e implicaciones de seguridad cuando corresponda. No presentes pruebas no ejecutadas como aprobadas.
-6. Presenta un pull request acotado con alcance, justificación y evidencia real de validación. Obtén la aprobación del responsable y los checks de CI aplicables en verde antes del merge. La integración SQL se activa explícitamente cuando corresponda; un job omitido no equivale a una prueba aprobada.
+6. Presenta un pull request acotado con alcance, justificación y evidencia real de validación. Obtén la aprobación del responsable y los checks de CI aplicables en verde antes del merge. CI ejecuta integración SQL aislada en push y pull request; localmente sigue requiriendo activación explícita. Un job omitido no equivale a una prueba aprobada.
 
 ### Seguridad y datos
 

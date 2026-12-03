@@ -12,6 +12,7 @@ namespace OrqelithCobros.Modules.Cobros.Entities;
 [Index(nameof(UsuarioId))]
 public sealed class Cobro
 {
+    public const string DefaultCurrency = "COP";
     [Key]
     [Column("COBRO_ID")]
     public Guid Id { get; set; } = Guid.NewGuid();
@@ -62,7 +63,7 @@ public sealed class Cobro
 
     [Required, MaxLength(3)]
     [Column("MONEDA")]
-    public string Moneda { get; set; } = "COP";
+    public string Moneda { get; set; } = DefaultCurrency;
 
 
     [Column("ESTADO")]

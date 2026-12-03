@@ -1,21 +1,18 @@
 # Migraciones EF Core / EF Core migrations — OrqelithAuth
 
-Migraciones existentes y versionadas; no volver a generar `InitialCreate` ni editar snapshots manualmente. / Existing versioned migrations; do not regenerate `InitialCreate` or hand-edit snapshots.
+Conjunto vigente / Current set: **20 migraciones / migrations**. Última / Latest: `20261201100000_DurablePasswordRecovery`.
 
-Las migraciones se aplican **manualmente**, solo después de comprobar la instancia, base y configuración privada de Tramavirel. / Apply migrations **manually**, only after reviewing the target Tramavirel server/database and private settings.
+`20261130190000_MfaReplayAndRecovery`: estado de no reutilización TOTP, hashes de recuperación y retirada de `clientes.read` de Operador/Consulta. `20261201100000_DurablePasswordRecovery`: cola persistente con dirección cifrada. / TOTP replay state, recovery hashes, removal of `clientes.read` from Operator/Consulta, and durable recovery queue with encrypted address.
+
+No generar otra migración inicial ni editar snapshots manualmente. Identificar instancia, base, configuración y contexto efectivos; aplicar únicamente migraciones pendientes autorizadas con respaldo verificado. / Do not regenerate an initial migration or edit snapshots manually. Verify the effective server, database, configuration and context; apply only authorized pending migrations with verified backup.
+
+Desde la raíz, únicamente con la conexión de destino confirmada / From the root, only with the target connection confirmed:
 
 ```powershell
+dotnet ef migrations has-pending-model-changes --project ./OrqelithAuth --startup-project ./OrqelithAuth --context AuthDbContext
 dotnet ef database update --project ./OrqelithAuth --startup-project ./OrqelithAuth --context AuthDbContext
 ```
 
-**Atención / Warning:** `scripts/01_PrepararBases.ps1` puede escribir configuración local y aplicar migraciones; no ejecutarlo como prueba de lectura. / The bootstrap script can write local settings and apply migrations; it is not a read-only check.
+La actualización es una operación de escritura; no ejecutarla para comprobar el esquema. Validar la historia de EF y health/readiness. No revertir con pérdida de datos; usar respaldo, claves y código compatibles. / Updating writes data; do not run it just to inspect schema. Verify EF history and health/readiness. Avoid destructive downgrades; use compatible backups, keys and code.
 
-[Modelo de datos](../../docs/DATA-MODEL.es.md) · [Data model](../../docs/DATA-MODEL.md)
-
-## 20261124010000_InformacionOrganizacionesYAuditoria
-
-Ampliación de Organizacion y AuditoriaAuth, índice de identificación, RowVersion y RefreshToken.CONTEXTO_ID. Requiere DuracionSesiones. Las sesiones anteriores deben iniciar sesión nuevamente. Verificar `dotnet ef migrations has-pending-model-changes` y pruebas SQL aisladas antes de actualizar. No ejecutar Down después de guardar datos sin respaldo. / Adds corporate data, audit and context version; existing sessions must log in again. Validate the model and isolated SQL tests before updating. Down is destructive.
-
-## 20261128020000_ConcurrenciaMembresias
-
-Agrega ROW_VERSION a Membresia sin modificar permisos ni datos históricos. Aplicar solo tras validar modelo y respaldar base; revertir a 20261126150000_AprobacionesDosEtapas únicamente junto con la versión compatible del backend. Down elimina solo el token, no restaura versiones anteriores. / Adds ROW_VERSION to Membresia without changing permissions or historical data. Apply after model checks and backup; downgrade to 20261126150000_AprobacionesDosEtapas only with compatible backend. Down drops the token, not restores historical token values.
+[Modelo de datos](../../docs/DATA-MODEL.es.md) · [Data model](../../docs/DATA-MODEL.md) · [Respaldo](../../docs/BACKUP-RECOVERY.es.md) · [Backup](../../docs/BACKUP-RECOVERY.md)

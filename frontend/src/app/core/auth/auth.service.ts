@@ -178,6 +178,26 @@ export class AuthService {
     });
   }
 
+  generateMfaRecoveryCodes(password: string, codigo: string): Observable<{ codigos: string[] }> {
+    const sid = this.session.sessionId;
+    const user = this.session.tokens()?.userId;
+    return this.forCurrentSession(() =>
+      this.http
+        .post<{ codigos: string[] }>(
+          `${environment.authApi}/api/auth/mfa/recovery-codes`,
+          { password, codigo },
+          this.browserOptions(),
+        )
+        .pipe(
+          map((response) => {
+            if (sid !== this.session.sessionId || user !== this.session.tokens()?.userId)
+              throw new Error('La sesión cambió.');
+            return response;
+          }),
+        ),
+    );
+  }
+
   changeMfa(enabled: boolean, codigo: string, password?: string): Observable<void> {
     const body = enabled ? { codigo } : { codigo, password };
     return this.forCurrentSession(() =>

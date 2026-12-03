@@ -9,6 +9,7 @@ if ($AllowExisting) { throw 'Fresh installation only. For existing databases fol
 if (-not (Test-Path -LiteralPath (Join-Path $root 'Orqelith.sln') -PathType Leaf)) { throw 'Project root not found.' }
 Assert-TramavirelEnvironment $root
 $services = @(Get-TramavirelServices)
+foreach ($service in $services) { Get-TramavirelMigrationIds $root $service | Out-Null }
 $localFile = Join-Path $root 'secrets.tramavirel.json'
 if (Test-Path -LiteralPath $localFile) { throw 'Private local configuration already exists. No files were overwritten.' }
 foreach ($service in $services) {
@@ -89,17 +90,8 @@ try {
             Write-Host "Applying existing migrations: $($service.Database)" -ForegroundColor Cyan
             & dotnet ef database update --project $service.Project --startup-project $service.Project --context $service.Context --configuration Release --no-build
             if ($LASTEXITCODE -ne 0) { throw "Migration failed for $($service.Database). Stop and review; do not delete or retry blindly." }
-            $db = [System.Data.SqlClient.SqlConnection]::new($cs)
-            try {
-                $db.Open()
-                $check = $db.CreateCommand()
-                try {
-                    $check.CommandText = 'SELECT COUNT(*) FROM dbo.__EFMigrationsHistory'
-                    $actual = [int]$check.ExecuteScalar()
-                    if ($actual -ne $service.Count) { throw "Unexpected migration count for $($service.Database): $actual." }
-                    Write-Host "$($service.Database): $actual/$($service.Count) migrations." -ForegroundColor Green
-                } finally { $check.Dispose() }
-            } finally { $db.Dispose() }
+            Assert-TramavirelAppliedMigrations $root $service
+            Write-Host "$($service.Database): $($service.Count)/$($service.Count) migration IDs verified." -ForegroundColor Green
         } finally { [Environment]::SetEnvironmentVariable($service.Env,$old,'Process') }
     }
     # The protected key file also marks a fully completed installation.

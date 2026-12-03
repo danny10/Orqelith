@@ -24,9 +24,15 @@ public sealed class CreateCobroDto
         get; set;
     }
     [Required, StringLength(3, MinimumLength = 3)]
-    public string Moneda { get; set; } = "COP";
+    public string Moneda { get; set; } = Cobro.DefaultCurrency;
     public DateOnly FechaVencimiento
     {
         get; set;
+    }
+    internal CreateCobroDto WithAmount(decimal amount)
+    {
+        var copy = (CreateCobroDto)MemberwiseClone();
+        copy.ValorTotal = amount;
+        return copy;
     }
 }

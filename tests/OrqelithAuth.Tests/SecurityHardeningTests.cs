@@ -1,4 +1,7 @@
 using System.Net;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using Microsoft.Extensions.Hosting;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
@@ -59,6 +62,43 @@ public sealed class SecurityHardeningTests
     }
 
     [Fact]
+    public void CertificateProtectedMfaKeysSurviveProviderRecreation()
+    {
+        var dir = Directory.CreateTempSubdirectory("OrqelithMfaCertificateTests_");
+        try
+        {
+            using var rsa = RSA.Create(2048);
+            var request = new CertificateRequest("CN=OrqelithSyntheticTest", rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+            request.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.KeyEncipherment, true));
+            using var certificate = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
+            var password = Guid.NewGuid().ToString("N");
+            var certificatePath = Path.Combine(dir.FullName, "test.pfx");
+            File.WriteAllBytes(certificatePath, certificate.Export(X509ContentType.Pfx, password));
+            var keyPath = Path.Combine(dir.FullName, "keys");
+            var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Security:MfaKeyDirectory"] = keyPath,
+                ["Security:DataProtectionCertificatePath"] = certificatePath,
+                ["Security:DataProtectionCertificatePassword"] = password
+            }).Build();
+            var environment = new Mock<IHostEnvironment>();
+            environment.SetupGet(x => x.EnvironmentName).Returns(Environments.Development);
+            environment.SetupGet(x => x.ContentRootPath).Returns(AppContext.BaseDirectory);
+            var account = Guid.NewGuid();
+            var plaintext = Guid.NewGuid().ToString("N");
+            var ciphertext = MfaSecretProtector.Create(config, environment.Object).Protect(account, MfaSecretProtector.Authenticator, plaintext);
+            Assert.Equal(plaintext, MfaSecretProtector.Create(config, environment.Object).Unprotect(account, MfaSecretProtector.Authenticator, ciphertext));
+            var files = Directory.GetFiles(keyPath, "key-*.xml");
+            Assert.NotEmpty(files);
+            Assert.All(files, file => Assert.Contains("encryptedSecret", File.ReadAllText(file)));
+        }
+        finally
+        {
+            dir.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task RecoveryProviderHasSeparatePurposeAndEnforcesExpiry()
     {
         var user = new Usuario
@@ -85,6 +125,31 @@ public sealed class SecurityHardeningTests
         var confirmation = await email.GenerateAsync("EmailConfirmation", manager, user);
         Assert.True(await email.ValidateAsync("EmailConfirmation", confirmation, manager, user));
         Assert.False(await reset.ValidateAsync("EmailConfirmation", confirmation, manager, user));
+    }
+
+    [Fact]
+    public void RateLimitsUseSamePartitionForIpv4AndMappedIpv6()
+    {
+        var ipv4 = new DefaultHttpContext();
+        ipv4.Connection.RemoteIpAddress = IPAddress.Parse("192.0.2.1");
+        var mapped = new DefaultHttpContext();
+        mapped.Connection.RemoteIpAddress = IPAddress.Parse("::ffff:192.0.2.1");
+        Assert.Equal(ApiRateLimitExtensions.ClientPartitionKey(ipv4), ApiRateLimitExtensions.ClientPartitionKey(mapped));
+        Assert.Equal("unknown", ApiRateLimitExtensions.ClientPartitionKey(new DefaultHttpContext()));
+    }
+
+    [Theory]
+    [InlineData("                                ", 15)]
+    [InlineData("synthetic-test-only-key-1234567890", 0)]
+    [InlineData("synthetic-test-only-key-1234567890", -1)]
+    public void InvalidJwtConfigurationFailsAtRegistration(string key, int minutes)
+    {
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Jwt:Issuer"] = "test", ["Jwt:Audience"] = "test", ["Jwt:Key"] = key,
+            ["Jwt:AccessTokenMinutes"] = minutes.ToString(System.Globalization.CultureInfo.InvariantCulture)
+        }).Build();
+        Assert.Throws<InvalidOperationException>(() => new ServiceCollection().AddOrqelithJwt(config));
     }
 
     [Fact]

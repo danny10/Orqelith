@@ -25,6 +25,7 @@ public class CobroServiceTests
     private readonly Mock<ICobroRepository> _cobros = new();
     private readonly Mock<IIdempotencyRepository> _idempotencia = new();
     private readonly Mock<IClientesApiClient> _clientes = new();
+    public CobroServiceTests() => _cobros.Setup(x => x.SaveChangesAsync()).ReturnsAsync(2);
     private CobroService SUT() => new(_cobros.Object, _idempotencia.Object, _clientes.Object, new AllowModuleAdmissionForTest());
     private readonly Guid _usuario = Guid.NewGuid();
     private static CreateCobroDto CobroValido(Guid personaId) => new()
@@ -49,6 +50,7 @@ public class CobroServiceTests
     [InlineData("0")]
     [InlineData("-50")]
     [InlineData("10.999")]
+    [InlineData("10000000000000000")]
     public async Task CrearCobro_MontoInvalido_Rechaza(string valor)
     {
         var dto = CobroValido(Guid.NewGuid());
@@ -175,6 +177,51 @@ public class CobroServiceTests
         _cobros.Verify(x => x.AddAsync(It.IsAny<Cobro>()), Times.Never);
     }
 
+    [Theory]
+    [InlineData("10", "10.00")]
+    [InlineData("10.00", "10")]
+    [InlineData("10.50", "10.5000")]
+    [InlineData("0.0100000000000000000000000000", "0.01")]
+    [InlineData("9999999999999999.99", "9999999999999999.990")]
+    public async Task CrearCobro_ReplayHistorico_AceptaSoloEscalaDecimalEquivalente(string original, string retry)
+    {
+        var dto = CobroValido(Guid.NewGuid());
+        dto.ValorTotal = decimal.Parse(original, CultureInfo.InvariantCulture);
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(dto))));
+        var key = Guid.NewGuid().ToString();
+        var cobro = new Cobro { Id = Guid.NewGuid(), PersonaId = dto.PersonaId, UsuarioId = _usuario,
+            ValorTotal = dto.ValorTotal, SaldoPendiente = dto.ValorTotal, Estado = EstadoCobro.Pendiente };
+        _idempotencia.Setup(x => x.GetAsync(_usuario, key)).ReturnsAsync(new IdempotencyRecord { RequestHash = hash, Cobro = cobro });
+        dto.ValorTotal = decimal.Parse(retry, CultureInfo.InvariantCulture);
+        var service = SUT();
+        Assert.Equal(cobro.Id, (await service.CreateAsync(dto, _usuario, key)).Id);
+        dto.Descripcion += " distinto";
+        await Assert.ThrowsAsync<ConflictException>(() => service.CreateAsync(dto, _usuario, key));
+        _cobros.Verify(x => x.SaveChangesAsync(), Times.Never);
+        _clientes.Verify(x => x.GetPersonaAsync(It.IsAny<Guid>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task CrearCobro_ReplayNuevo_EscalaEquivalenteNoCreaOtroCobro()
+    {
+        var dto = CobroValido(Guid.NewGuid());
+        dto.ValorTotal = 10m;
+        ClienteActivo(dto.PersonaId);
+        var key = Guid.NewGuid().ToString();
+        IdempotencyRecord? saved = null;
+        _idempotencia.Setup(x => x.GetAsync(_usuario, key)).ReturnsAsync(() => saved);
+        _idempotencia.Setup(x => x.AddAsync(It.IsAny<IdempotencyRecord>())).Callback<IdempotencyRecord>(record => saved = record).Returns(Task.CompletedTask);
+        var service = SUT();
+        var first = await service.CreateAsync(dto, _usuario, key);
+        Assert.NotNull(saved);
+        Assert.Equal(0, (decimal.GetBits(dto.ValorTotal)[3] >> 16) & 0xff);
+        dto.ValorTotal = 10.00m;
+        Assert.Equal(first.Id, (await service.CreateAsync(dto, _usuario, key)).Id);
+        dto.ValorTotal = 10.01m;
+        await Assert.ThrowsAsync<ConflictException>(() => service.CreateAsync(dto, _usuario, key));
+        _cobros.Verify(x => x.SaveChangesAsync(), Times.Once);
+    }
+
     [Fact]
     public async Task CrearCobro_ReutilizarClaveConOtroContenido_GeneraConflicto()
     {
@@ -193,26 +240,26 @@ public class CobroServiceTests
     public async Task ConsultarCobroAjeno_NoDevuelveDatos()
     {
         var id = Guid.NewGuid();
-        _cobros.Setup(x => x.GetByIdAsync(id, _usuario, CancellationToken.None)).ReturnsAsync((Cobro?)null);
-        await Assert.ThrowsAsync<NotFoundException>(() => SUT().GetByIdAsync(id, _usuario));
+        _cobros.Setup(x => x.GetAsync(It.Is<CobrosListRequestDto>(q => q.Id == id), _usuario, false, CancellationToken.None)).ReturnsAsync(Array.Empty<Cobro>());
+        await Assert.ThrowsAsync<NotFoundException>(() => SUT().GetAsync(new CobrosListRequestDto { Id = id }, _usuario, false));
     }
 
     [Fact]
     public async Task ListarCobros_SeFiltraPorUsuarioEnRepositorio()
     {
         var personaId = Guid.NewGuid();
-        _cobros.Setup(x => x.GetByPersonaAsync(personaId, _usuario, CancellationToken.None))
+        _cobros.Setup(x => x.GetAsync(It.Is<CobrosListRequestDto>(q => q.PersonaId == personaId), _usuario, false, CancellationToken.None))
             .ReturnsAsync(Array.Empty<Cobro>());
-        var resultado = await SUT().GetByPersonaAsync(personaId, _usuario);
+        var resultado = await SUT().GetAsync(new CobrosListRequestDto { PersonaId = personaId }, _usuario, false);
         Assert.Empty(resultado);
-        _cobros.Verify(x => x.GetByPersonaAsync(personaId, _usuario, CancellationToken.None), Times.Once);
+        _cobros.Verify(x => x.GetAsync(It.Is<CobrosListRequestDto>(q => q.PersonaId == personaId), _usuario, false, CancellationToken.None), Times.Once);
     }
 
     [Fact]
     public async Task EditarCobroAjeno_NoPermiteModificar()
     {
         var id = Guid.NewGuid();
-        _cobros.Setup(x => x.GetByIdAsync(id, _usuario, CancellationToken.None)).ReturnsAsync((Cobro?)null);
+        _cobros.Setup(x => x.GetAsync(It.Is<CobrosListRequestDto>(q => q.Id == id), _usuario, false, CancellationToken.None)).ReturnsAsync(Array.Empty<Cobro>());
         await Assert.ThrowsAsync<NotFoundException>(() => SUT().UpdateAsync(id,
             new UpdateCobroDto
             {
@@ -220,29 +267,28 @@ public class CobroServiceTests
                 Descripcion = "Prueba",
                 FechaVencimiento = new DateOnly(2027, 1, 31)
             },
-            _usuario));
+            _usuario, false));
         _cobros.Verify(x => x.TryUpdatePendienteAsync(It.IsAny<Guid>(), It.IsAny<Guid>(),
-            It.IsAny<byte[]>(), It.IsAny<string>(), It.IsAny<DateOnly>(), It.IsAny<DateTimeOffset>()), Times.Never);
+            It.IsAny<byte[]>(), It.IsAny<string>(), It.IsAny<DateOnly>(), It.IsAny<DateTimeOffset>(), false), Times.Never);
     }
 
     [Fact]
     public async Task ActualizarCobroParcial_RechazaCambios()
     {
         var id = Guid.NewGuid();
-        _cobros.Setup(x => x.GetByIdAsync(id, _usuario, CancellationToken.None)).ReturnsAsync(new Cobro
-        {
+        _cobros.Setup(x => x.GetAsync(It.Is<CobrosListRequestDto>(q => q.Id == id), _usuario, false, CancellationToken.None)).ReturnsAsync(new Cobro[] { new Cobro {
             Id = id,
             UsuarioId = _usuario,
             Estado = EstadoCobro.Parcial,
             RowVersion = new byte[8]
-        });
+        } });
         await Assert.ThrowsAsync<ConflictException>(() => SUT().UpdateAsync(id,
             new UpdateCobroDto
             {
                 RowVersion = new byte[8],
                 Descripcion = "Cambio",
                 FechaVencimiento = new DateOnly(2027, 1, 31)
-            }, _usuario));
+            }, _usuario, false));
         _cobros.Verify(x => x.SaveChangesAsync(), Times.Never);
     }
 
@@ -285,26 +331,26 @@ public class CobroServiceTests
         var cancellationToken = source.Token;
         var id = Guid.NewGuid();
         if (admin)
-            _cobros.Setup(x => x.GetByIdAsync(id, _usuario, true, cancellationToken)).ThrowsAsync(new OperationCanceledException(cancellationToken));
+            _cobros.Setup(x => x.GetAsync(It.Is<CobrosListRequestDto>(q => q.Id == id), _usuario, true, cancellationToken)).ThrowsAsync(new OperationCanceledException(cancellationToken));
         else
-            _cobros.Setup(x => x.GetByIdAsync(id, _usuario, cancellationToken)).ThrowsAsync(new OperationCanceledException(cancellationToken));
+            _cobros.Setup(x => x.GetAsync(It.Is<CobrosListRequestDto>(q => q.Id == id), _usuario, false, cancellationToken)).ThrowsAsync(new OperationCanceledException(cancellationToken));
         var controller = ReadController(admin);
-        var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => controller.GetById(id, cancellationToken));
+        var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => controller.Get(new CobrosListRequestDto { Id = id }, cancellationToken));
         Assert.Equal(cancellationToken, error.CancellationToken);
     }
 
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task GetByPersona_PropagatesReadCancellation(bool admin)
+    public async Task List_PropagatesReadCancellation(bool admin)
     {
         using var source = new CancellationTokenSource();
         source.Cancel();
         var cancellationToken = source.Token;
         var request = new CobrosListRequestDto();
-        _cobros.Setup(x => x.PageByPersonaAsync(request, _usuario, admin, cancellationToken)).ThrowsAsync(new OperationCanceledException(cancellationToken));
+        _cobros.Setup(x => x.PageAsync(request, _usuario, admin, cancellationToken)).ThrowsAsync(new OperationCanceledException(cancellationToken));
         var controller = ReadController(admin);
-        var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => controller.GetByPersona(request, cancellationToken));
+        var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => controller.List(request, cancellationToken));
         Assert.Equal(cancellationToken, error.CancellationToken);
     }
 }

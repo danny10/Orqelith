@@ -24,6 +24,14 @@ public static class ListRules
         if (request is null)
             throw new BusinessException("Se requiere el cuerpo de búsqueda.");
         PageBounds.Validate(request.Pagina, request.TamanoPagina);
+        return ValidateSort(request, campoDefecto, camposPermitidos);
+    }
+
+    public static (string Campo, bool Ascendente) ValidateSort(ListRequestDto request,
+        string campoDefecto, params string[] camposPermitidos)
+    {
+        if (request is null)
+            throw new BusinessException("Se requiere la búsqueda.");
         var field = string.IsNullOrWhiteSpace(request.OrdenCampo) ? campoDefecto : request.OrdenCampo.Trim();
         if (!camposPermitidos.Contains(field, StringComparer.OrdinalIgnoreCase))
             throw new BusinessException("Campo de ordenamiento no permitido.");

@@ -1,4 +1,5 @@
-import { Observable } from 'rxjs';
+import { Roles } from './core/auth/roles';
+import { canLeaveGuard } from './core/guards/can-leave.guard';
 import { Routes } from '@angular/router';
 import {
   authGuard,
@@ -84,7 +85,7 @@ export const routes: Routes = [
       {
         path: 'cuentas-personales',
         canActivate: [roleGuard],
-        data: { roles: ['AdministradorGlobal'] },
+        data: { roles: [Roles.globalAdmin] },
         loadComponent: () =>
           import('./features/personal-accounts/personal-accounts.component').then(
             (m) => m.PersonalAccountsComponent,
@@ -93,7 +94,7 @@ export const routes: Routes = [
       {
         path: 'usuarios',
         canActivate: [roleGuard],
-        data: { roles: ['AdministradorGlobal'] },
+        data: { roles: [Roles.globalAdmin] },
         loadComponent: () =>
           import('./features/organizations/organization-members.component').then(
             (m) => m.OrganizationMembersComponent,
@@ -102,7 +103,7 @@ export const routes: Routes = [
       {
         path: 'auditoria',
         canActivate: [roleGuard],
-        data: { roles: ['AdministradorGlobal'] },
+        data: { roles: [Roles.globalAdmin] },
         loadComponent: () =>
           import('./features/organizations/organization-audit.component').then(
             (m) => m.OrganizationAuditComponent,
@@ -110,11 +111,9 @@ export const routes: Routes = [
       },
       {
         path: 'organizaciones/nueva',
-        canDeactivate: [
-          (component: { canLeave: () => boolean | Observable<boolean> }) => component.canLeave(),
-        ],
+        canDeactivate: [canLeaveGuard],
         canActivate: [roleGuard],
-        data: { roles: ['AdministradorGlobal'] },
+        data: { roles: [Roles.globalAdmin] },
         loadComponent: () =>
           import('./features/organizations/organization-detail.component').then(
             (m) => m.OrganizationDetailComponent,
@@ -123,7 +122,7 @@ export const routes: Routes = [
       {
         path: 'organizaciones/:id/usuarios',
         canActivate: [roleGuard, organizationDetailGuard],
-        data: { roles: ['AdministradorGlobal', 'AdministradorEmpresa'] },
+        data: { roles: [Roles.globalAdmin, Roles.companyAdmin] },
         loadComponent: () =>
           import('./features/organizations/organization-members.component').then(
             (m) => m.OrganizationMembersComponent,
@@ -132,7 +131,7 @@ export const routes: Routes = [
       {
         path: 'organizaciones/:id/auditoria',
         canActivate: [roleGuard, organizationDetailGuard],
-        data: { roles: ['AdministradorGlobal'] },
+        data: { roles: [Roles.globalAdmin] },
         loadComponent: () =>
           import('./features/organizations/organization-audit.component').then(
             (m) => m.OrganizationAuditComponent,
@@ -141,7 +140,9 @@ export const routes: Routes = [
       {
         path: 'organizaciones/:id',
         canActivate: [roleGuard, organizationDetailGuard],
-        data: { roles: ['AdministradorGlobal', 'AdministradorEmpresa', 'Operador', 'Consulta'] },
+        data: {
+          roles: [Roles.globalAdmin, Roles.companyAdmin, Roles.operator, Roles.consultation],
+        },
         loadComponent: () =>
           import('./features/organizations/organization-detail.component').then(
             (m) => m.OrganizationDetailComponent,
@@ -174,7 +175,7 @@ export const routes: Routes = [
       {
         path: 'estructura/sucursales/:id/asignaciones',
         canActivate: [organizationGuard, roleGuard],
-        data: { roles: ['AdministradorGlobal', 'AdministradorEmpresa'] },
+        data: { roles: [Roles.globalAdmin, Roles.companyAdmin] },
         loadComponent: () =>
           import('./features/branch-assignments/branch-assignments.component').then(
             (m) => m.BranchAssignmentsComponent,
@@ -189,21 +190,25 @@ export const routes: Routes = [
       {
         path: 'estructura',
         canActivate: [organizationGuard, roleGuard],
-        data: { roles: ['AdministradorGlobal', 'AdministradorEmpresa'] },
+        data: { roles: [Roles.globalAdmin, Roles.companyAdmin] },
         loadComponent: () =>
           import('./features/structure/structure.component').then((m) => m.StructureComponent),
       },
       {
         path: 'modulos',
         canActivate: [organizationGuard, roleGuard],
-        data: { roles: ['AdministradorGlobal', 'AdministradorEmpresa', 'Operador', 'Consulta'] },
+        data: {
+          roles: [Roles.globalAdmin, Roles.companyAdmin, Roles.operator, Roles.consultation],
+        },
         loadComponent: () =>
           import('./features/modules/modules.component').then((m) => m.ModulesComponent),
       },
       {
         path: 'dashboard',
         canActivate: [organizationGuard, roleGuard],
-        data: { roles: ['AdministradorGlobal', 'AdministradorEmpresa', 'Operador', 'Consulta'] },
+        data: {
+          roles: [Roles.globalAdmin, Roles.companyAdmin, Roles.operator, Roles.consultation],
+        },
         loadComponent: () =>
           import('./features/dashboard/dashboard.component').then((m) => m.DashboardComponent),
       },

@@ -1,4 +1,5 @@
 using System;
+using OrqelithCommon.Dto;
 using OrqelithCommon.Contracts.Clientes;
 
 namespace OrqelithClientes.Modules.Empresas.Dto;
@@ -7,7 +8,7 @@ namespace OrqelithClientes.Modules.Empresas.Dto;
 /// Mantiene los campos de PersonaResponseDto a nivel raíz y agrega campos empresariales.
 /// Así Cobros sigue usando Id como PersonaId.
 /// </summary>
-public sealed class EmpresaResponseDto
+public sealed class EmpresaResponseDto : IResourceResponse
 {
     public byte[] RowVersion { get; set; } = Array.Empty<byte>();
     public byte[]? EmpresaRowVersion

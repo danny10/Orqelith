@@ -1,3 +1,6 @@
+using Orqelith.Tests.Shared;
+using OrqelithAuth.Modules.Users.Services;
+using OrqelithAuth.Modules.EspacioPersonal.Repository;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Identity;
@@ -29,11 +32,7 @@ public sealed class SqlServerPersonalAccountTests
     [AuthSqlServerFact, Trait("Category", "SqlServer")]
     public async Task PersonalAdmissionIsIndependentButNeverBypassesSuspensionOrBusinessPermissions()
     {
-        var cs = new SqlConnectionStringBuilder(Environment.GetEnvironmentVariable("ORQELITH_TEST_SQL_CONNECTION") ?? throw new InvalidOperationException("Falta SQL de prueba."));
-        var host = cs.DataSource.Trim().ToLowerInvariant();
-        if (!(host is "localhost" or "." or "(local)" or "127.0.0.1" || host.StartsWith("localhost\\") || host.StartsWith(".\\")))
-            throw new InvalidOperationException("Solo SQL local.");
-        cs.InitialCatalog = "OrqelithAuthTests_" + Guid.NewGuid().ToString("N");
+        var cs = SqlTestDatabase.Create(Environment.GetEnvironmentVariable("ORQELITH_TEST_SQL_CONNECTION") ?? throw new InvalidOperationException("Falta SQL de prueba."), "OrqelithAuthTests_", SqlTestHost.LocalInstance);
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddDbContext<AuthDbContext>(o => o.UseSqlServer(cs.ConnectionString));
@@ -41,6 +40,8 @@ public sealed class SqlServerPersonalAccountTests
         services.AddScoped<IUsuarioRepository, UsuarioRepository>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
         services.AddScoped<AuthService>();
+        services.AddScoped<IAuthRepository, AuthRepository>();
+        services.AddScoped<IUsuarioService, UsuarioService>();
         services.AddSingleton(new JwtFunctions(Options.Create(new JwtOptions
         {
             Issuer = "test",
@@ -55,7 +56,7 @@ public sealed class SqlServerPersonalAccountTests
             await db.Database.MigrateAsync();
             Assert.False(db.Database.HasPendingModelChanges());
             var manager = setup.ServiceProvider.GetRequiredService<UserManager<Usuario>>();
-            var service = new OrganizacionesService(db, manager, Mock.Of<ISecurityEmailDelivery>(), NullLogger<OrganizacionesService>.Instance);
+            var service = new Phase1TestServices(db, manager).Personal;
             ClaimsPrincipal Actor(string role, bool mfa = true) => new(new ClaimsIdentity(new[]{
 new Claim(ClaimTypes.NameIdentifier,Guid.NewGuid().ToString()),
 new Claim(ClaimTypes.Role,role),
@@ -84,7 +85,7 @@ new Claim("amr",mfa?"mfa":"pwd")
             Assert.True(account.CambioContrasenaPendiente);
             Assert.True(account.Activo);
             Assert.False(await db.Membresias.AnyAsync(m => m.UsuarioId == account.UsuarioId));
-            Assert.Single((await service.PersonalAccounts(1, 20, null, admin, default)).Registros);
+            Assert.Single((await service.PersonalAccounts(new PersonalAccountsListDto(1, 20, null), admin, default)).Registros);
             await Assert.ThrowsAsync<ConflictException>(() => service.CreatePersonalAccount(request, admin, "duplicate", default));
             // Login and refresh each use a separate request scope, as in the application.
             async Task<AuthResponseDto> Login(string email)
@@ -111,13 +112,13 @@ new Claim("amr",mfa?"mfa":"pwd")
                 await Assert.ThrowsAsync<UnauthorizedAppException>(() => auth.ChangeContextAsync(account.UsuarioId, sid, Guid.NewGuid(), login.ContextId));
             }
             // Workspace creation must still enforce initial-password restriction.
-            await Assert.ThrowsAsync<ForbiddenAppException>(() => new EspacioPersonalService(db).Crear(account.UsuarioId, new("Privado"), default));
+            await Assert.ThrowsAsync<ForbiddenAppException>(() => new EspacioPersonalService(new EspacioPersonalRepository(db)).Crear(account.UsuarioId, new("Privado"), default));
             db.ChangeTracker.Clear();
             var user = (await manager.FindByIdAsync(account.UsuarioId.ToString()))!;
             // Simulate the existing password-change completion for testing admission after the initial change.
             user.CambioContrasenaPendiente = false;
             Assert.True((await manager.UpdateAsync(user)).Succeeded);
-            var workspace = await new EspacioPersonalService(db).Crear(user.Id, new("Privado"), default);
+            var workspace = await new EspacioPersonalService(new EspacioPersonalRepository(db)).Crear(user.Id, new("Privado"), default);
             Assert.NotNull(workspace.Espacio);
             var activeLogin = await Login(request.Usuario.Email);
             await using (var scope = provider.CreateAsyncScope())
@@ -147,7 +148,7 @@ new Claim("amr",mfa?"mfa":"pwd")
                 EmailConfirmed = true
             };
             Assert.True((await manager.CreateAsync(orphan, password)).Succeeded);
-            await new EspacioPersonalService(db).Crear(orphan.Id, new("No habilita login"), default);
+            await new EspacioPersonalService(new EspacioPersonalRepository(db)).Crear(orphan.Id, new("No habilita login"), default);
             await Assert.ThrowsAsync<UnauthorizedAppException>(() => Login(orphan.Email!));
             Assert.Equal(3, await db.EventosAuditoria.CountAsync(a => a.Entidad == "CuentaPersonal" && a.EntidadId == account.UsuarioId.ToString() && a.OrganizacionId == null));
         }

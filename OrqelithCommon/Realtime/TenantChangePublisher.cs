@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using OrqelithCommon.Security;
+using OrqelithCommon.Constants;
 
 namespace OrqelithCommon.Realtime;
 
@@ -26,6 +27,21 @@ public sealed class RealtimeServiceSettings
     public bool CanListen(ClaimsPrincipal user) => Service == "Clientes"
         ? user.HasPermission(Permissions.ClientesRead)
         : user.HasPermission(Permissions.CobrosRead) || user.HasPermission(Permissions.PagosRead);
+    public static bool RequiresResourceOwner(string resource) => resource is "cobro" or "pago";
+
+    public static bool CanReceiveResource(ClaimsPrincipal principal, string resource, Guid? owner)
+    {
+        var permission = PermissionFor(resource);
+        if (principal.Identity?.IsAuthenticated != true || permission is null || !principal.HasPermission(permission))
+            return false;
+        if (!RequiresResourceOwner(resource))
+            return true;
+        if (owner is null || owner == Guid.Empty)
+            return false;
+        return principal.HasAdministrativeRole() ||
+            (Guid.TryParse(principal.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var id) && id == owner);
+    }
+
     public static string? PermissionFor(string resource) => resource switch
     {
         "persona" or "empresa" => Permissions.ClientesRead,
@@ -46,13 +62,17 @@ internal sealed class TenantChangePublisher : ITenantChangePublisher
     private readonly IHubContext<TenantChangesHub> _hub;
     private readonly TenantSessionValidator _validator;
     private readonly ILogger<TenantChangePublisher> _logger;
+    private readonly IRealtimeResourceOwner? _owner;
+    private readonly TimeProvider _clock;
     public TenantChangePublisher(TenantConnectionRegistry registry, IHubContext<TenantChangesHub> hub,
-        TenantSessionValidator validator, ILogger<TenantChangePublisher> logger)
+        TenantSessionValidator validator, ILogger<TenantChangePublisher> logger, IRealtimeResourceOwner? owner = null, TimeProvider? clock = null)
     {
         _registry = registry;
         _hub = hub;
         _validator = validator;
         _logger = logger;
+        _owner = owner;
+        _clock = clock ?? TimeProvider.System;
     }
 
     public async Task PublishAsync(Guid orgId, string resource, string action, Guid id, CancellationToken ct)
@@ -60,12 +80,27 @@ internal sealed class TenantChangePublisher : ITenantChangePublisher
         var permission = RealtimeServiceSettings.PermissionFor(resource);
         if (orgId == Guid.Empty || id == Guid.Empty || permission is null)
             return;
-        var message = new TenantChangeMessage(resource + ".changed", id, action, DateTimeOffset.UtcNow);
-        foreach (var subscriber in _registry.ForOrganization(orgId))
+        var subscribers = _registry.ForOrganization(orgId);
+        if (subscribers.Length == 0)
+            return;
+        Guid? owner = null;
+        if (RealtimeServiceSettings.RequiresResourceOwner(resource))
         {
+            // Resolve once after commit using the request tenant. Missing resolver/record fails closed.
+            if (_owner is null)
+                return;
+            owner = await _owner.FindOwnerAsync(orgId, id, ct);
+            if (owner is null || owner == Guid.Empty)
+                return;
+        }
+        var message = new TenantChangeMessage(resource + ".changed", id, action, _clock.GetUtcNow());
+        foreach (var subscriber in subscribers)
+        {
+            // No notification (nor disconnect) merely because this resource is not visible to the caller.
+            if (!RealtimeServiceSettings.CanReceiveResource(subscriber.Principal, resource, owner))
+                continue;
             // The claims bound to the connection are immutable; Auth confirms they are STILL valid.
-            if (!subscriber.Principal.HasPermission(permission) ||
-                !await _validator.IsActiveAsync(subscriber.AccessToken, ct))
+            if (!await _validator.IsActiveAsync(subscriber.AccessToken, ct))
             {
                 _registry.Remove(subscriber.Id);
                 subscriber.Caller.Abort();
@@ -100,7 +135,7 @@ public static class TenantRealtimeServiceCollectionExtensions
         services.AddSingleton<TenantConnectionRegistry>();
         services.AddSingleton<TenantSessionValidator>();
         services.AddHostedService<TenantSessionRevocationMonitor>();
-        services.AddSingleton<ITenantChangePublisher, TenantChangePublisher>();
+        services.AddScoped<ITenantChangePublisher, TenantChangePublisher>();
         return services;
     }
 }

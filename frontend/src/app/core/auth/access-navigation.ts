@@ -1,3 +1,4 @@
+import { Roles } from './roles';
 import { SessionStore } from './session.store';
 
 export function initialAccessPath(session: SessionStore): string | null {
@@ -11,7 +12,7 @@ export function postLoginPath(session: SessionStore): string {
     initialAccessPath(session) ??
     (session.personalAccount()
       ? '/mi-espacio'
-      : session.organizationId() && !session.roles().includes('AdministradorGlobal')
+      : session.organizationId() && !session.roles().includes(Roles.globalAdmin)
         ? '/dashboard'
         : '/organizaciones')
   );

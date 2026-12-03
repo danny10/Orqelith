@@ -19,3 +19,17 @@
 **/*.zip
 **/*.pfx
 **/*.pem
+**/node_modules
+**/.angular
+**/dist
+**/coverage
+**/secrets.json
+**/secrets.*.json
+**/*.key
+**/*.p12
+**/*.snk
+**/*.publishsettings
+**/*.7z
+**/*.rar
+**/*.backup
+**/INFORMES_PRIVADOS

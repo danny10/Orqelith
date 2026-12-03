@@ -5,6 +5,7 @@ namespace OrqelithAuth.Modules.Auditoria.Dto;
 
 public sealed class AuditoriaListRequestDto : ListRequestDto
 {
+    public Guid? OrganizacionId { get; set; }
     public string? Accion
     {
         get; set;

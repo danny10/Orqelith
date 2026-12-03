@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
@@ -34,7 +35,10 @@ public sealed class MfaSecretProtector(IDataProtectionProvider provider)
             throw new DependencyException("No fue posible verificar la protección MFA. Contacta al administrador.");
         }
     }
-    public static MfaSecretProtector Create(IConfiguration configuration, IHostEnvironment environment)
+    public static MfaSecretProtector Create(IConfiguration configuration, IHostEnvironment environment) =>
+        new(CreateKeyRing(configuration, environment));
+
+    public static IDataProtectionProvider CreateKeyRing(IConfiguration configuration, IHostEnvironment environment)
     {
         var path = configuration["Security:MfaKeyDirectory"];
         if (string.IsNullOrWhiteSpace(path))
@@ -68,13 +72,45 @@ public sealed class MfaSecretProtector(IDataProtectionProvider provider)
                          UnixFileMode.OtherRead | UnixFileMode.OtherWrite | UnixFileMode.OtherExecute)) != 0)
                 throw new InvalidOperationException("El directorio MFA requiere permisos 0700.");
         }
-        return new MfaSecretProtector(DataProtectionProvider.Create(directory, builder =>
+        return DataProtectionProvider.Create(directory, builder =>
         {
             builder.SetApplicationName("Orqelith.Auth.Mfa.v1");
             // Current Windows account protects keys at rest; preserve this account on restart.
+            ApplyKeyProtection(builder, configuration, environment);
+        });
+    }
+
+    public static void ApplyKeyProtection(IDataProtectionBuilder builder, IConfiguration configuration, IHostEnvironment environment)
+    {
+        var certificatePath = configuration["Security:DataProtectionCertificatePath"];
+        if (string.IsNullOrWhiteSpace(certificatePath))
+        {
             if (OperatingSystem.IsWindows())
                 builder.ProtectKeysWithDpapi();
-            // Linux: private directory; use encrypted storage/external key protection before deployment.
-        }));
+            else if (!environment.IsDevelopment())
+                throw new InvalidOperationException("Configure un certificado de Data Protection en el entorno no Development.");
+            return;
+        }
+        if (!Path.IsPathFullyQualified(certificatePath))
+            throw new InvalidOperationException("El certificado de Data Protection requiere una ruta absoluta.");
+        try
+        {
+            var certificate = X509CertificateLoader.LoadPkcs12FromFile(certificatePath,
+                configuration["Security:DataProtectionCertificatePassword"], X509KeyStorageFlags.EphemeralKeySet);
+            if (!certificate.HasPrivateKey)
+            {
+                certificate.Dispose();
+                throw new InvalidOperationException("El certificado de Data Protection requiere clave privada.");
+            }
+            // The provider needs this certificate for its entire lifetime. Never log its material.
+            builder.ProtectKeysWithCertificate(certificate);
+        }
+        catch (Exception ex) when (ex is CryptographicException or IOException or UnauthorizedAccessException)
+        {
+            throw new InvalidOperationException("No fue posible cargar el certificado de Data Protection.");
+        }
     }
 }
+
+// The two Auth secret purposes share one persistent provider, without changing Identity token keys.
+public sealed record AuthSecretKeyRing(IDataProtectionProvider Provider);

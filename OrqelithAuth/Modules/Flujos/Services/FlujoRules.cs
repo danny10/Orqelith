@@ -1,6 +1,7 @@
+using OrqelithAuth.Modules.Flujos.Entities;
 using System;
 using System.Linq;
-using BusinessRoles = global::OrqelithCommon.Constants.Roles;
+using BusinessRoles = OrqelithCommon.Constants.Roles;
 using OrqelithCommon.Exceptions;
 using OrqelithCommon.Security;
 
@@ -21,7 +22,7 @@ public static class FlujoRules
 
     public static void VerificarDecision(string estado, Guid solicitante, Guid responsable, Guid actor)
     {
-        if (estado != "pendiente")
+        if (estado != FlujoStatus.Pending)
             throw new ConflictException("La solicitud ya está cerrada.");
         if (actor == solicitante || actor != responsable)
             throw new ForbiddenAppException("Solo el responsable asignado, distinto del solicitante, puede decidir.");

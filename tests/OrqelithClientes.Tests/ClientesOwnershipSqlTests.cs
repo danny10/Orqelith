@@ -1,3 +1,4 @@
+using Orqelith.Tests.Shared;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using OrqelithClientes.Core;
@@ -32,16 +33,7 @@ public sealed class ClientesOwnershipSqlTests
     {
         var raw = Environment.GetEnvironmentVariable("ORQELITH_TEST_SQL_CONNECTION")
             ?? throw new InvalidOperationException("Falta ORQELITH_TEST_SQL_CONNECTION.");
-        var csb = new SqlConnectionStringBuilder(raw);
-        var host = csb.DataSource.Trim();
-        if (!(host.Equals("localhost", StringComparison.OrdinalIgnoreCase) ||
-              host.Equals(".", StringComparison.OrdinalIgnoreCase) ||
-              host.Equals("(local)", StringComparison.OrdinalIgnoreCase) ||
-              host.Equals("127.0.0.1", StringComparison.OrdinalIgnoreCase) ||
-              host.StartsWith(".\\", StringComparison.OrdinalIgnoreCase) ||
-              host.StartsWith("localhost\\", StringComparison.OrdinalIgnoreCase)))
-            throw new InvalidOperationException("Solo SQL local aislado para pruebas.");
-        csb.InitialCatalog = "OrqelithClientesTests_" + Guid.NewGuid().ToString("N");
+        var csb = SqlTestDatabase.Create(raw, "OrqelithClientesTests_", SqlTestHost.LocalInstance);
         csb.ApplicationName = "Orqelith_Clientes_Aislamiento_xUnit";
         var opts = new DbContextOptionsBuilder<ClientesDbContext>().UseSqlServer(csb.ConnectionString).Options;
         var owner = Guid.NewGuid();
@@ -114,29 +106,29 @@ public sealed class ClientesOwnershipSqlTests
             using var canceled = new CancellationTokenSource();
             canceled.Cancel();
             var token = canceled.Token;
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => persons.GetByIdAsync(natural.Id, owner, token));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => persons.GetAsync(new PersonasListRequestDto { Id = natural.Id }, owner, false, cancellationToken: token));
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => persons.PageAsync(new PersonasListRequestDto(), owner, false, token));
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => companies.GetPersonaJuridicaAsync(company.Id, owner, token));
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => companies.GetDetalleAsync(company.Id, owner, token));
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => companies.PagePersonasJuridicasAsync(new EmpresasListRequestDto(), owner, false, token));
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => companies.ListDetallesAsync(new[] { company.Id }, owner, false, token));
-            Assert.Null(await persons.GetByIdAsync(natural.Id, stranger));
-            Assert.Null(await persons.GetByIdAsync(legacy.Id, stranger));
-            Assert.Null(await persons.GetByIdAsync(legacy.Id, owner));
-            Assert.NotNull(await persons.GetByIdAsync(natural.Id, owner));
-            Assert.NotNull(await persons.GetByIdAsync(natural.Id, stranger, true));
-            Assert.Null(await persons.GetByIdAsync(legacy.Id, stranger, true));
-            Assert.Equal(3, (await persons.ListAsync(null, stranger, true)).Count);
-            Assert.Single(await persons.ListAsync(TipoPersona.Natural, owner));
-            Assert.Single(await persons.ListAsync(TipoPersona.Natural, stranger));
-            Assert.Null(await companies.GetPersonaJuridicaAsync(company.Id, stranger));
-            Assert.Null(await companies.GetDetalleAsync(company.Id, stranger));
-            Assert.Empty(await companies.ListPersonasJuridicasAsync(stranger));
-            Assert.NotNull(await companies.GetPersonaJuridicaAsync(company.Id, owner));
-            Assert.NotNull(await companies.GetPersonaJuridicaAsync(company.Id, stranger, true));
-            Assert.NotNull(await companies.GetDetalleAsync(company.Id, stranger, true));
-            Assert.Single(await companies.ListPersonasJuridicasAsync(stranger, true));
-            Assert.Null(await persons.GetByDocumentoAsync("CC", "123", Guid.NewGuid()));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => companies.GetAsync(new EmpresasListRequestDto { Id = company.Id }, owner, false, cancellationToken: token));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => companies.GetDetailsAsync(new[] { company.Id }, owner, false, cancellationToken: token));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => companies.PageAsync(new EmpresasListRequestDto(), owner, false, token));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => companies.GetDetailsAsync(new[] { company.Id }, owner, false, cancellationToken: token));
+            Assert.Empty(await persons.GetAsync(new PersonasListRequestDto { Id = natural.Id }, stranger, false));
+            Assert.Empty(await persons.GetAsync(new PersonasListRequestDto { Id = legacy.Id }, stranger, false));
+            Assert.Empty(await persons.GetAsync(new PersonasListRequestDto { Id = legacy.Id }, owner, false));
+            Assert.Single(await persons.GetAsync(new PersonasListRequestDto { Id = natural.Id }, owner, false));
+            Assert.Single(await persons.GetAsync(new PersonasListRequestDto { Id = natural.Id }, stranger, true));
+            Assert.Empty(await persons.GetAsync(new PersonasListRequestDto { Id = legacy.Id }, stranger, true));
+            Assert.Equal(3, (await persons.GetAsync(new PersonasListRequestDto { Tipo = null }, stranger, true)).Count);
+            Assert.Single(await persons.GetAsync(new PersonasListRequestDto { Tipo = TipoPersona.Natural }, owner, false));
+            Assert.Single(await persons.GetAsync(new PersonasListRequestDto { Tipo = TipoPersona.Natural }, stranger, false));
+            Assert.Empty(await companies.GetAsync(new EmpresasListRequestDto { Id = company.Id }, stranger, false));
+            Assert.Empty(await companies.GetDetailsAsync(new[] { company.Id }, stranger, false));
+            Assert.Empty(await companies.GetAsync(new EmpresasListRequestDto(), stranger, false));
+            Assert.Single(await companies.GetAsync(new EmpresasListRequestDto { Id = company.Id }, owner, false));
+            Assert.Single(await companies.GetAsync(new EmpresasListRequestDto { Id = company.Id }, stranger, true));
+            Assert.Single(await companies.GetDetailsAsync(new[] { company.Id }, stranger, true));
+            Assert.Single(await companies.GetAsync(new EmpresasListRequestDto(), stranger, true));
+            Assert.False(await persons.ExistsDocumentoAsync("CC", "123", Guid.NewGuid()));
             var personaService = new PersonaService(persons, new AllowModuleAdmissionForTest());
             await Assert.ThrowsAsync<NotFoundException>(() => personaService.UpdateAsync(natural.Id,
                 new UpdatePersonaDto
@@ -145,7 +137,7 @@ public sealed class ClientesOwnershipSqlTests
                     Nombres = "Intruso",
                     Apellidos = "Intento",
                     Email = "intruso@demo.local"
-                }, stranger));
+                }, stranger, false));
             var empresaService = new EmpresaService(companies, new AllowModuleAdmissionForTest());
             await Assert.ThrowsAsync<NotFoundException>(() => empresaService.UpdateAsync(company.Id,
                 new ActualizarEmpresaDto
@@ -155,14 +147,14 @@ public sealed class ClientesOwnershipSqlTests
                     RazonSocial = "Empresa intrusa",
                     Email = "intruso@demo.local",
                     Pais = "Colombia"
-                }, stranger));
-            Assert.Equal("Ana", (await persons.GetByIdAsync(natural.Id, owner))!.Nombres);
-            Assert.Equal("Prueba SAS", (await companies.GetPersonaJuridicaAsync(company.Id, owner))!.RazonSocial);
+                }, stranger, false));
+            Assert.Equal("Ana", (await persons.GetAsync(new PersonasListRequestDto { Id = natural.Id }, owner, false)).Single().Nombres);
+            Assert.Equal("Prueba SAS", (await companies.GetAsync(new EmpresasListRequestDto { Id = company.Id }, owner, false)).Single().RazonSocial);
             // El administrador puede actualizar registros ajenos; el operador no.
             var adminPersona = await personaService.UpdateAsync(natural.Id,
                 new UpdatePersonaDto
                 {
-                    RowVersion = (await persons.GetByIdAsync(natural.Id, owner))!.RowVersion,
+                    RowVersion = (await persons.GetAsync(new PersonasListRequestDto { Id = natural.Id }, owner, false)).Single().RowVersion,
                     Nombres = "Ana",
                     Apellidos = "Actualizada",
                     Email = "ana@demo.local",
@@ -173,8 +165,8 @@ public sealed class ClientesOwnershipSqlTests
             var adminEmpresa = await empresaService.UpdateAsync(company.Id,
                 new ActualizarEmpresaDto
                 {
-                    RowVersion = (await companies.GetPersonaJuridicaAsync(company.Id, owner))!.RowVersion,
-                    EmpresaRowVersion = (await companies.GetDetalleAsync(company.Id, owner))!.RowVersion,
+                    RowVersion = (await companies.GetAsync(new EmpresasListRequestDto { Id = company.Id }, owner, false)).Single().RowVersion,
+                    EmpresaRowVersion = (await companies.GetDetailsAsync(new[] { company.Id }, owner, false)).Single().RowVersion,
                     RazonSocial = "Prueba SAS admin",
                     Email = "empresa@demo.local",
                     Pais = "Colombia"

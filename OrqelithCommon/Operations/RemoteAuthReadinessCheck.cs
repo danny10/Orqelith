@@ -17,13 +17,11 @@ public sealed class RemoteAuthReadinessCheck : IHealthCheck
         {
             using var response = await _clients.CreateClient("orqelith-auth-sessions")
                 .GetAsync("health/ready", cancellationToken);
-            return response.IsSuccessStatusCode
-                ? HealthCheckResult.Healthy("Auth listo")
-                : HealthCheckResult.Unhealthy("Auth no está listo");
+            return ReadinessResult.FromHttpStatus(response.IsSuccessStatusCode, "Auth");
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException)
         {
-            return HealthCheckResult.Unhealthy("Auth no disponible");
+            return ReadinessResult.Unavailable("Auth");
         }
     }
 }

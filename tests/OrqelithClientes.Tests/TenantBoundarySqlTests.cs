@@ -1,3 +1,4 @@
+using Orqelith.Tests.Shared;
 using System;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -24,12 +25,7 @@ public sealed class TenantBoundarySqlTests
     {
         var raw = Environment.GetEnvironmentVariable("ORQELITH_TEST_SQL_CONNECTION")
             ?? throw new InvalidOperationException("Configure SQL aislado de pruebas.");
-        var builder = new SqlConnectionStringBuilder(raw);
-        if (!builder.DataSource.Equals("localhost", StringComparison.OrdinalIgnoreCase) &&
-            !builder.DataSource.Equals(".", StringComparison.OrdinalIgnoreCase) &&
-            !builder.DataSource.Equals("127.0.0.1", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("Únicamente SQL local aislado.");
-        builder.InitialCatalog = "OrqelithTenantTests_" + Guid.NewGuid().ToString("N");
+        var builder = SqlTestDatabase.Create(raw, "OrqelithTenantTests_", SqlTestHost.BasicLoopback);
         var opts = new DbContextOptionsBuilder<ClientesDbContext>().UseSqlServer(builder.ConnectionString).Options;
         var orgA = new TenantTestScope(Guid.NewGuid());
         var orgB = new TenantTestScope(Guid.NewGuid());
@@ -74,9 +70,10 @@ public sealed class TenantBoundarySqlTests
             var owner = person.PropietarioUsuarioId!.Value;
             var persons = new PersonaRepository(another);
             var companies = new EmpresaRepository(another);
-            Assert.Null(await persons.GetByIdAsync(person.Id, owner, true));
-            Assert.Null(await companies.GetDetalleAsync(legal.Id, owner, true));
-            Assert.Empty(await companies.ListPersonasJuridicasAsync(owner, true));
+            Assert.Empty(await persons.GetAsync(new PersonasListRequestDto { Id = person.Id }, owner, true));
+            await Assert.ThrowsAsync<NotFoundException>(() => new PersonaService(persons, new AllowModuleAdmissionForTest()).GetChargeReferenceAsync(person.Id, owner));
+            Assert.Empty(await companies.GetDetailsAsync(new[] { legal.Id }, owner, true));
+            Assert.Empty(await companies.GetAsync(new EmpresasListRequestDto(), owner, true));
             await Assert.ThrowsAsync<NotFoundException>(() => new PersonaService(persons, new AllowModuleAdmissionForTest()).UpdateAsync(person.Id,
                 new UpdatePersonaDto
                 {
@@ -98,6 +95,9 @@ public sealed class TenantBoundarySqlTests
             Assert.Empty(await noContext.Personas.ToListAsync());
             await using var same = new ClientesDbContext(opts, orgA);
             Assert.NotNull(await same.Personas.SingleOrDefaultAsync(x => x.Id == person.Id));
+            var reference = await new PersonaService(new PersonaRepository(same), new AllowModuleAdmissionForTest()).GetChargeReferenceAsync(person.Id, Guid.NewGuid());
+            Assert.Equal(person.Id, reference.Id);
+            Assert.Equal("Prueba A", reference.NombreDisplay);
         }
         finally
         {

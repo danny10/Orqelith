@@ -54,12 +54,12 @@
         >
       }
       @if (r.data; as data) {
-        <div class="table-wrap" tabindex="0"
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Cuentas personales"
           ><table class="orq-data-table" aria-label="Cuentas personales"
             ><thead
               ><tr
-                ><th>Nombre</th><th>Correo</th><th>Estado</th><th>Contraseña inicial</th
-                ><th>Acción</th></tr
+                ><th scope="col">Nombre</th><th scope="col">Correo</th><th scope="col">Estado</th
+                ><th scope="col">Contraseña inicial</th><th scope="col">Acción</th></tr
               ></thead
             ><tbody>
               @for (account of data.registros; track account.usuarioId) {

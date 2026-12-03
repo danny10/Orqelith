@@ -20,6 +20,23 @@ public static class HttpsBoundaryExtensions
     public static IApplicationBuilder UseOrqelithHttpsBoundary(this IApplicationBuilder app,
         IConfiguration config)
     {
+        app.Use(async (ctx, next) =>
+        {
+            if (ctx.Request.Path.StartsWithSegments("/api") || ctx.Request.Path.StartsWithSegments("/hubs"))
+            {
+                ctx.Response.OnStarting(() =>
+                {
+                    ctx.Response.Headers["X-Content-Type-Options"] = "nosniff";
+                    ctx.Response.Headers["Referrer-Policy"] = "no-referrer";
+                    ctx.Response.Headers["X-Frame-Options"] = "DENY";
+                    // JSON APIs and the dedicated hub never serve an executable document. Swagger is excluded.
+                    ctx.Response.Headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'";
+                    ctx.Response.Headers.CacheControl = "no-store";
+                    return Task.CompletedTask;
+                });
+            }
+            await next(ctx);
+        });
         var environment = app.ApplicationServices.GetRequiredService<IHostEnvironment>();
         if (environment.IsDevelopment())
             return app;
@@ -40,6 +57,7 @@ public static class HttpsBoundaryExtensions
             }
             app.UseForwardedHeaders(headers);
         }
+        app.UseHsts();
         return app.Use(async (ctx, next) =>
         {
             if (!ctx.Request.IsHttps)

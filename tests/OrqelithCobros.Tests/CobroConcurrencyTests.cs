@@ -36,38 +36,38 @@ public sealed class CobroConcurrencyTests
     [InlineData(9)]
     public async Task InvalidVersionDoesNotReachWrite(int? length)
     {
-        _repo.Setup(x => x.GetByIdAsync(_entity.Id, _owner, CancellationToken.None)).ReturnsAsync(_entity);
+        _repo.Setup(x => x.GetAsync(It.Is<CobrosListRequestDto>(q => q.Id == _entity.Id), _owner, false, CancellationToken.None)).ReturnsAsync(new[] { _entity });
         var dto = Update(length.HasValue ? new byte[length.Value] : null);
         Assert.False(Validator.TryValidateObject(dto, new ValidationContext(dto), new List<ValidationResult>(), true));
-        await Assert.ThrowsAsync<BusinessException>(() => Service().UpdateAsync(_entity.Id, dto, _owner));
+        await Assert.ThrowsAsync<BusinessException>(() => Service().UpdateAsync(_entity.Id, dto, _owner, false));
         _repo.Verify(x => x.TryUpdatePendienteAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<byte[]>(),
-            It.IsAny<string>(), It.IsAny<DateOnly>(), It.IsAny<DateTimeOffset>()), Times.Never);
+            It.IsAny<string>(), It.IsAny<DateOnly>(), It.IsAny<DateTimeOffset>(), false), Times.Never);
     }
 
     [Fact]
     public async Task StaleVersionDoesNotReachWrite()
     {
-        _repo.Setup(x => x.GetByIdAsync(_entity.Id, _owner, CancellationToken.None)).ReturnsAsync(_entity);
-        await Assert.ThrowsAsync<ConflictException>(() => Service().UpdateAsync(_entity.Id, Update(new byte[] { 0, 0, 0, 0, 0, 0, 0, 1 }), _owner));
+        _repo.Setup(x => x.GetAsync(It.Is<CobrosListRequestDto>(q => q.Id == _entity.Id), _owner, false, CancellationToken.None)).ReturnsAsync(new[] { _entity });
+        await Assert.ThrowsAsync<ConflictException>(() => Service().UpdateAsync(_entity.Id, Update(new byte[] { 0, 0, 0, 0, 0, 0, 0, 1 }), _owner, false));
         _repo.Verify(x => x.TryUpdatePendienteAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<byte[]>(),
-            It.IsAny<string>(), It.IsAny<DateOnly>(), It.IsAny<DateTimeOffset>()), Times.Never);
+            It.IsAny<string>(), It.IsAny<DateOnly>(), It.IsAny<DateTimeOffset>(), false), Times.Never);
     }
 
     [Fact]
     public async Task ConditionalWriteFailureReturnsConflict()
     {
-        _repo.Setup(x => x.GetByIdAsync(_entity.Id, _owner, CancellationToken.None)).ReturnsAsync(_entity);
+        _repo.Setup(x => x.GetAsync(It.Is<CobrosListRequestDto>(q => q.Id == _entity.Id), _owner, false, CancellationToken.None)).ReturnsAsync(new[] { _entity });
         _repo.Setup(x => x.TryUpdatePendienteAsync(_entity.Id, _owner, _entity.RowVersion,
-            "Descripción nueva", Due, It.IsAny<DateTimeOffset>())).ReturnsAsync((Cobro?)null);
-        await Assert.ThrowsAsync<ConflictException>(() => Service().UpdateAsync(_entity.Id, Update(_entity.RowVersion), _owner));
+            "Descripción nueva", Due, It.IsAny<DateTimeOffset>(), false)).ReturnsAsync((Cobro?)null);
+        await Assert.ThrowsAsync<ConflictException>(() => Service().UpdateAsync(_entity.Id, Update(_entity.RowVersion), _owner, false));
         _repo.Verify(x => x.TryUpdatePendienteAsync(_entity.Id, _owner, _entity.RowVersion,
-            "Descripción nueva", Due, It.IsAny<DateTimeOffset>()), Times.Once);
+            "Descripción nueva", Due, It.IsAny<DateTimeOffset>(), false), Times.Once);
     }
 
     [Fact]
     public async Task ResponseContainsCommittedVersionWithoutUnprotectedReread()
     {
-        _repo.Setup(x => x.GetByIdAsync(_entity.Id, _owner, CancellationToken.None)).ReturnsAsync(_entity);
+        _repo.Setup(x => x.GetAsync(It.Is<CobrosListRequestDto>(q => q.Id == _entity.Id), _owner, false, CancellationToken.None)).ReturnsAsync(new[] { _entity });
         var saved = new Cobro
         {
             Id = _entity.Id,
@@ -75,10 +75,10 @@ public sealed class CobroConcurrencyTests
             RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 1 }
         };
         _repo.Setup(x => x.TryUpdatePendienteAsync(_entity.Id, _owner, _entity.RowVersion,
-            "Descripción nueva", Due, It.IsAny<DateTimeOffset>())).ReturnsAsync(saved);
-        var response = await Service().UpdateAsync(_entity.Id, Update(_entity.RowVersion), _owner);
+            "Descripción nueva", Due, It.IsAny<DateTimeOffset>(), false)).ReturnsAsync(saved);
+        var response = await Service().UpdateAsync(_entity.Id, Update(_entity.RowVersion), _owner, false);
         Assert.Equal(saved.RowVersion, response.RowVersion);
         Assert.Equal(saved.Descripcion, response.Descripcion);
-        _repo.Verify(x => x.GetByIdAsync(_entity.Id, _owner, CancellationToken.None), Times.Once);
+        _repo.Verify(x => x.GetAsync(It.Is<CobrosListRequestDto>(q => q.Id == _entity.Id), _owner, false, CancellationToken.None), Times.Once);
     }
 }
