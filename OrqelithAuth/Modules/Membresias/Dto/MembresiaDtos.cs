@@ -15,23 +15,49 @@ public sealed class CambiarMiembroDto : IValidatableObject
     private string? _rol;
     private string[]? _permisos;
     private bool? _activa;
-    public CambiarMiembroDto() { }
+    public CambiarMiembroDto()
+    {
+    }
     public CambiarMiembroDto(string rol, string[]? permisos, bool activa, byte[]? membresiaVersion = null)
-    { Rol = rol; Permisos = permisos; Activa = activa; MembresiaVersion = membresiaVersion; }
-    [StringLength(40)] public string? Rol { get => _rol; set => PatchFields.Set(_present, ref _rol, value); }
-    public string[]? Permisos { get => _permisos; set => PatchFields.Set(_present, ref _permisos, value); }
-    public bool? Activa { get => _activa; set => PatchFields.Set(_present, ref _activa, value); }
-    [Required, MinLength(8), MaxLength(8)] public byte[]? MembresiaVersion { get; set; }
+    {
+        Rol = rol;
+        Permisos = permisos;
+        Activa = activa;
+        MembresiaVersion = membresiaVersion;
+    }
+    [StringLength(40)]
+    public string? Rol
+    {
+        get => _rol; set => PatchFields.Set(_present, ref _rol, value);
+    }
+    public string[]? Permisos
+    {
+        get => _permisos; set => PatchFields.Set(_present, ref _permisos, value);
+    }
+    public bool? Activa
+    {
+        get => _activa; set => PatchFields.Set(_present, ref _activa, value);
+    }
+    [Required, MinLength(8), MaxLength(8)]
+    public byte[]? MembresiaVersion
+    {
+        get; set;
+    }
     public bool Has(string name) => _present.Contains(name);
     public IEnumerable<ValidationResult> Validate(ValidationContext context)
     {
-        foreach (var error in PatchFields.Validate(_present, (nameof(Rol), Rol))) yield return error;
-        if (Has(nameof(Activa)) && !Activa.HasValue) yield return new ValidationResult("Estado obligatorio cuando se envía.", new[] { nameof(Activa) });
+        foreach (var error in PatchFields.Validate(_present, (nameof(Rol), Rol)))
+            yield return error;
+        if (Has(nameof(Activa)) && !Activa.HasValue)
+            yield return new ValidationResult("Estado obligatorio cuando se envía.", new[] { nameof(Activa) });
     }
 }
 public sealed class MiembrosListRequestDto : ListRequestDto
 {
-    public Guid? UsuarioId { get; set; }
+    public Guid? UsuarioId
+    {
+        get; set;
+    }
     public string? Busqueda
     {
         get; set;

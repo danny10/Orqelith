@@ -43,4 +43,7 @@ internal sealed class TenantSessionValidator
     }
 }
 
-internal enum RemoteSessionResult { Active, Rejected, Unavailable }
+internal enum RemoteSessionResult
+{
+    Active, Rejected, Unavailable
+}

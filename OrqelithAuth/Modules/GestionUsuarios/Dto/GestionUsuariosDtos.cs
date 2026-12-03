@@ -8,7 +8,10 @@ namespace OrqelithAuth.Modules.Organizaciones.Dto;
 
 public sealed class GestionUsuariosListDto : ListRequestDto
 {
-    public Guid? UsuarioId { get; set; }
+    public Guid? UsuarioId
+    {
+        get; set;
+    }
     public Guid? OrganizacionId
     {
         get; set;
@@ -46,22 +49,38 @@ public sealed class EditarCuentaDto : IValidatableObject
     private string? _nombreCompleto;
     private string? _telefono;
     private DatosPersonalesDto? _datosPersonales;
-    [StringLength(180)] public string? NombreCompleto { get => _nombreCompleto; set => PatchFields.Set(_present, ref _nombreCompleto, value); }
-    [StringLength(30)] public string? Telefono { get => _telefono; set => PatchFields.Set(_present, ref _telefono, value); }
+    [StringLength(180)]
+    public string? NombreCompleto
+    {
+        get => _nombreCompleto; set => PatchFields.Set(_present, ref _nombreCompleto, value);
+    }
+    [StringLength(30)]
+    public string? Telefono
+    {
+        get => _telefono; set => PatchFields.Set(_present, ref _telefono, value);
+    }
     [Required] public string Version { get; set; } = string.Empty;
-    public DatosPersonalesDto? DatosPersonales { get => _datosPersonales; set => PatchFields.Set(_present, ref _datosPersonales, value); }
+    public DatosPersonalesDto? DatosPersonales
+    {
+        get => _datosPersonales; set => PatchFields.Set(_present, ref _datosPersonales, value);
+    }
     public bool Has(string name) => _present.Contains(name);
     public IEnumerable<ValidationResult> Validate(ValidationContext context)
     {
-        foreach (var error in PatchFields.Validate(_present, (nameof(NombreCompleto), NombreCompleto))) yield return error;
-        if (Has(nameof(DatosPersonales)) && DatosPersonales is null) yield return new ValidationResult("Los datos personales no pueden eliminarse.", new[] { nameof(DatosPersonales) });
+        foreach (var error in PatchFields.Validate(_present, (nameof(NombreCompleto), NombreCompleto)))
+            yield return error;
+        if (Has(nameof(DatosPersonales)) && DatosPersonales is null)
+            yield return new ValidationResult("Los datos personales no pueden eliminarse.", new[] { nameof(DatosPersonales) });
     }
 }
 [JsonUnmappedMemberHandlingAttribute(JsonUnmappedMemberHandling.Disallow)]
 public sealed record EstadoCuentasDto([param: Required, MinLength(1), MaxLength(100)] Guid[] Usuarios, bool Activo, [param: Required, StringLength(500)] string Motivo, Dictionary<Guid, string>? Versiones = null);
 public sealed class DestinosListDto : ListRequestDto
 {
-    public Guid? Id { get; set; }
+    public Guid? Id
+    {
+        get; set;
+    }
     public string? Nombre
     {
         get; set;

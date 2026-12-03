@@ -7,7 +7,10 @@ namespace OrqelithAuth.Modules.Organizaciones.Dto;
 public sealed class OrganizacionesListRequestDto : ListRequestDto
 {
     public OrganizacionesListRequestDto() => OrdenDireccion = "asc";
-    public Guid? Id { get; set; }
+    public Guid? Id
+    {
+        get; set;
+    }
     // Optional bounded lookup of explicit selections, restricted to the existing global listing.
     [MinLength(1), MaxLength(PageBounds.MaximumSize)]
     public Guid[]? Ids
@@ -46,7 +49,10 @@ public sealed class OrganizacionesListRequestDto : ListRequestDto
 public sealed class MisOrganizacionesListRequestDto : ListRequestDto
 {
     public MisOrganizacionesListRequestDto() => OrdenDireccion = "asc";
-    public Guid? Id { get; set; }
+    public Guid? Id
+    {
+        get; set;
+    }
     public string? Nombre
     {
         get; set;

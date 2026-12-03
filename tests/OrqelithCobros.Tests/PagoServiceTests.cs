@@ -101,8 +101,12 @@ public class PagoServiceTests
         });
         var original = new Pago
         {
-            CobroId = _cobroId, UsuarioId = _usuarioId, Monto = 12.30m,
-            SaldoAnterior = 20m, SaldoPosterior = 7.70m, TipoMovimiento = TipoMovimientoPago.Abono,
+            CobroId = _cobroId,
+            UsuarioId = _usuarioId,
+            Monto = 12.30m,
+            SaldoAnterior = 20m,
+            SaldoPosterior = 7.70m,
+            TipoMovimiento = TipoMovimientoPago.Abono,
             RequestHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(legacyPayload))),
             ClaveIdempotencia = key
         };

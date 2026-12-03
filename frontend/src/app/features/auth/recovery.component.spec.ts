@@ -9,7 +9,9 @@ describe('RecoveryComponent information', () => {
     const f = TestBed.createComponent(RecoveryComponent);
     f.detectChanges();
     const root = f.nativeElement as HTMLElement;
-    expect(root.querySelector('main')?.textContent).toContain('Contacta al administrador por un canal autorizado.');
+    expect(root.querySelector('main')?.textContent).toContain(
+      'Contacta al administrador por un canal autorizado.',
+    );
     expect(root.querySelector('input[type="password"]')).toBeNull();
   });
 });

@@ -61,7 +61,13 @@ public sealed class SignalRSessionIntegrationTests
 
         internal async Task InvokeBarrierAsync(string invocation, CancellationToken ct)
         {
-            await SendAsync(JsonSerializer.Serialize(new { type = 1, invocationId = invocation, target = "GetMySessionId", arguments = Array.Empty<object>() }), ct);
+            await SendAsync(JsonSerializer.Serialize(new
+            {
+                type = 1,
+                invocationId = invocation,
+                target = "GetMySessionId",
+                arguments = Array.Empty<object>()
+            }), ct);
             var completion = await ReadUntilAsync(frame =>
             {
                 Assert.False(frame.TryGetProperty("target", out var target) && target.GetString() == "entity.changed", "Unexpected tenant event");
@@ -77,7 +83,8 @@ public sealed class SignalRSessionIntegrationTests
             {
                 var frame = await ReadAsync(ct);
                 Assert.True(frame.HasValue, "Socket closed before expected frame");
-                if (predicate(frame.Value)) return frame.Value;
+                if (predicate(frame.Value))
+                    return frame.Value;
             }
         }
 
@@ -87,10 +94,15 @@ public sealed class SignalRSessionIntegrationTests
             {
                 var bytes = new byte[4096];
                 var received = await _socket.ReceiveAsync(new ArraySegment<byte>(bytes), ct);
-                if (received.MessageType == WebSocketMessageType.Close) return null;
+                if (received.MessageType == WebSocketMessageType.Close)
+                    return null;
                 for (var i = 0; i < received.Count; i++)
                 {
-                    if (bytes[i] != 0x1e) { _buffer.Add(bytes[i]); continue; }
+                    if (bytes[i] != 0x1e)
+                    {
+                        _buffer.Add(bytes[i]);
+                        continue;
+                    }
                     _frames.Enqueue(Encoding.UTF8.GetString(_buffer.ToArray()));
                     _buffer.Clear();
                 }

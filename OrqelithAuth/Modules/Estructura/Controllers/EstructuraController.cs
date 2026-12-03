@@ -21,7 +21,8 @@ public sealed class EstructuraController(IEstructuraService service) : Controlle
     [HttpPost("unidades/buscar")]
     public async Task<IActionResult> Search([FromBody] UnitsListDto request, CancellationToken ct)
     {
-        if (!Contexto(out var org, out var ctx)) return Forbid();
+        if (!Contexto(out var org, out var ctx))
+            return Forbid();
         return Ok(await service.GetAsync(org, ctx, request, ct));
     }
     [HttpPost("unidades/listar")]

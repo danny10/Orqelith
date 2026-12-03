@@ -23,7 +23,8 @@ public sealed class AsignacionSucursalController(IAsignacionSucursalService serv
     [Authorize(Roles = BusinessRoles.AdministradorEmpresa + "," + BusinessRoles.AdministradorGlobal)]
     public async Task<IActionResult> Search(Guid sucursalId, [FromBody] AssignmentsListDto request, CancellationToken ct)
     {
-        if (!Contexto(out var org, out var ctx)) return Forbid();
+        if (!Contexto(out var org, out var ctx))
+            return Forbid();
         return Ok(await service.GetAsync(org, ctx, sucursalId, request, ct));
     }
 

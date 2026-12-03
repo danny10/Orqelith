@@ -146,7 +146,9 @@ public sealed class SecurityHardeningTests
     {
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["Jwt:Issuer"] = "test", ["Jwt:Audience"] = "test", ["Jwt:Key"] = key,
+            ["Jwt:Issuer"] = "test",
+            ["Jwt:Audience"] = "test",
+            ["Jwt:Key"] = key,
             ["Jwt:AccessTokenMinutes"] = minutes.ToString(System.Globalization.CultureInfo.InvariantCulture)
         }).Build();
         Assert.Throws<InvalidOperationException>(() => new ServiceCollection().AddOrqelithJwt(config));

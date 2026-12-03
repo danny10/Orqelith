@@ -334,15 +334,21 @@ Permissions.PagosRead
             Assert.True(account.ActivacionAdministrativa);
             await Assert.ThrowsAsync<ForbiddenAppException>(() => modules.Users.EditAccount(a.Id, a.Administradores[1].UsuarioId, new EditarCuentaDto { NombreCompleto = "Intruso", Telefono = null, Version = "old" }, adminActor, "deny", default));
             await Assert.ThrowsAsync<ForbiddenAppException>(async () => await modules.Users.ApplyBatch(new([await SelectMember(db, a.Id, op.UsuarioId)], b.Id, null, "sin autorización"), adminActor, "deny-dest", default));
-            await modules.Users.EditAccount(a.Id, op.UsuarioId, new EditarCuentaDto { NombreCompleto = "Operador actualizado", Telefono = "123", Version = account.ConcurrencyStamp!, DatosPersonales = new()
+            await modules.Users.EditAccount(a.Id, op.UsuarioId, new EditarCuentaDto
             {
-                PrimerNombre = "Operador",
-                PrimerApellido = "actualizado",
-                PaisDocumento = account.PaisDocumento,
-                TipoDocumento = account.TipoDocumento,
-                NumeroDocumento = account.NumeroDocumento,
-                Telefono = "123"
-            } }, adminActor, "edit-op", default);
+                NombreCompleto = "Operador actualizado",
+                Telefono = "123",
+                Version = account.ConcurrencyStamp!,
+                DatosPersonales = new()
+                {
+                    PrimerNombre = "Operador",
+                    PrimerApellido = "actualizado",
+                    PaisDocumento = account.PaisDocumento,
+                    TipoDocumento = account.TipoDocumento,
+                    NumeroDocumento = account.NumeroDocumento,
+                    Telefono = "123"
+                }
+            }, adminActor, "edit-op", default);
             Assert.True(await db.EventosAuditoria.AnyAsync(e => e.ActorId == adminId && e.TransactionId == "edit-op"));
             db.ChangeTracker.Clear();
             Assert.Equal("Operador", (await db.Users.FindAsync(op.UsuarioId))!.PrimerNombre);
@@ -418,7 +424,8 @@ Permissions.PagosRead
             db.ChangeTracker.Clear();
             var bothAdmins = a.Administradores.Select(admin => admin.UsuarioId).ToArray();
             var bothMemberships = new List<MembresiaSeleccionDto>();
-            foreach (var id in bothAdmins) bothMemberships.Add(await SelectMember(db, a.Id, id));
+            foreach (var id in bothAdmins)
+                bothMemberships.Add(await SelectMember(db, a.Id, id));
             await Assert.ThrowsAsync<ConflictException>(() => modules.Users.ApplyBatch(
                 new(bothMemberships.ToArray(), null, false, "retirar todos"), actor, "deny-all-memberships", default));
             db.ChangeTracker.Clear();

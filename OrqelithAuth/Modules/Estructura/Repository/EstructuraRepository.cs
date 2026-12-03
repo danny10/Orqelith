@@ -23,8 +23,10 @@ public sealed class EstructuraRepository(AuthDbContext db)
     internal async Task<(int Total, List<UnidadOrganizacional> Items)> PageAsync(Guid org, string tipo, int pagina, int size, CancellationToken ct, Guid? id = null, string? term = null, bool? active = null, bool paginated = true)
     {
         var query = Query(org, tipo, id);
-        if (term is not null) query = query.Where(u => u.Codigo.Contains(term) || u.Nombre.Contains(term));
-        if (active.HasValue) query = query.Where(u => u.Activa == active.Value);
+        if (term is not null)
+            query = query.Where(u => u.Codigo.Contains(term) || u.Nombre.Contains(term));
+        if (active.HasValue)
+            query = query.Where(u => u.Activa == active.Value);
         var total = paginated ? await query.CountAsync(ct) : 0;
         var ordered = query.OrderBy(u => u.Codigo).ThenBy(u => u.Id);
         var window = paginated ? ordered.Skip((pagina - 1) * size).Take(size + 1) : ordered.Take(size);

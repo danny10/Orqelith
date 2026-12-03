@@ -23,7 +23,8 @@ internal static class CobroRequestHash
         // This bounded compatibility path runs only when a key already exists.
         for (var scale = 0; scale <= 28; scale++)
         {
-            if (scale == 2) continue;
+            if (scale == 2)
+                continue;
             var text = dto.ValorTotal.ToString("F" + scale.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
             if (!decimal.TryParse(text, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var amount) ||
                 amount != dto.ValorTotal || ((decimal.GetBits(amount)[3] >> 16) & 0xff) != scale)

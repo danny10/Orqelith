@@ -273,7 +273,8 @@ public sealed class AuthService : IAuthService
             if (successor is null && _jwt.DeriveLegacyBrowserRefresh(existing.TokenHash, attempt) is { } legacy)
             {
                 successor = await _refreshTokens.FindByHashAsync(JwtFunctions.Hash(legacy));
-                if (successor is not null) refresh = legacy;
+                if (successor is not null)
+                    refresh = legacy;
             }
         }
         if (successor is null || !IsCurrentSession(successor, now) ||

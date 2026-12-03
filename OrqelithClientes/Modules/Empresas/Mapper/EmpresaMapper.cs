@@ -39,19 +39,32 @@ public static class EmpresaMapper
 
     public static void ApplyPatch(Persona persona, Empresa empresa, ActualizarEmpresaDto dto)
     {
-        if (dto.Has(nameof(dto.RazonSocial))) persona.RazonSocial = dto.RazonSocial!.Trim();
-        if (dto.Has(nameof(dto.Email))) persona.Email = dto.Email!.Trim();
-        if (dto.Has(nameof(dto.Telefono))) persona.Telefono = dto.Telefono?.Trim();
-        if (dto.Has(nameof(dto.Direccion))) persona.Direccion = dto.Direccion?.Trim();
-        if (dto.Has(nameof(dto.Ciudad))) persona.Ciudad = dto.Ciudad?.Trim();
-        if (dto.Has(nameof(dto.Departamento))) persona.Departamento = dto.Departamento?.Trim();
-        if (dto.Has(nameof(dto.Pais))) persona.Pais = dto.Pais!.Trim();
-        if (dto.Has(nameof(dto.Activo))) persona.Activo = dto.Activo;
-        if (dto.Has(nameof(dto.NombreComercial))) empresa.NombreComercial = dto.NombreComercial?.Trim();
-        if (dto.Has(nameof(dto.RepresentanteLegal))) empresa.RepresentanteLegal = dto.RepresentanteLegal?.Trim();
-        if (dto.Has(nameof(dto.ActividadEconomicaCiiu))) empresa.ActividadEconomicaCiiu = dto.ActividadEconomicaCiiu?.Trim();
-        if (dto.Has(nameof(dto.MatriculaMercantil))) empresa.MatriculaMercantil = dto.MatriculaMercantil?.Trim();
-        if (dto.Has(nameof(dto.DigitoVerificacion))) empresa.DigitoVerificacion = dto.DigitoVerificacion?.Trim();
+        if (dto.Has(nameof(dto.RazonSocial)))
+            persona.RazonSocial = dto.RazonSocial!.Trim();
+        if (dto.Has(nameof(dto.Email)))
+            persona.Email = dto.Email!.Trim();
+        if (dto.Has(nameof(dto.Telefono)))
+            persona.Telefono = dto.Telefono?.Trim();
+        if (dto.Has(nameof(dto.Direccion)))
+            persona.Direccion = dto.Direccion?.Trim();
+        if (dto.Has(nameof(dto.Ciudad)))
+            persona.Ciudad = dto.Ciudad?.Trim();
+        if (dto.Has(nameof(dto.Departamento)))
+            persona.Departamento = dto.Departamento?.Trim();
+        if (dto.Has(nameof(dto.Pais)))
+            persona.Pais = dto.Pais!.Trim();
+        if (dto.Has(nameof(dto.Activo)))
+            persona.Activo = dto.Activo;
+        if (dto.Has(nameof(dto.NombreComercial)))
+            empresa.NombreComercial = dto.NombreComercial?.Trim();
+        if (dto.Has(nameof(dto.RepresentanteLegal)))
+            empresa.RepresentanteLegal = dto.RepresentanteLegal?.Trim();
+        if (dto.Has(nameof(dto.ActividadEconomicaCiiu)))
+            empresa.ActividadEconomicaCiiu = dto.ActividadEconomicaCiiu?.Trim();
+        if (dto.Has(nameof(dto.MatriculaMercantil)))
+            empresa.MatriculaMercantil = dto.MatriculaMercantil?.Trim();
+        if (dto.Has(nameof(dto.DigitoVerificacion)))
+            empresa.DigitoVerificacion = dto.DigitoVerificacion?.Trim();
     }
 
     public static EmpresaResponseDto ToResponse(Persona persona, Empresa? empresa)

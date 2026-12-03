@@ -6,7 +6,10 @@ namespace OrqelithClientes.Modules.Personas.Dto;
 
 public sealed class PersonasListRequestDto : ListRequestDto
 {
-    public Guid? Id { get; set; }
+    public Guid? Id
+    {
+        get; set;
+    }
     public string? Texto
     {
         get; set;

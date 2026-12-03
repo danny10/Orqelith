@@ -31,8 +31,14 @@ internal sealed class IsolatedHttpHost : IAsyncDisposable
 {
     private readonly WebApplication _app;
     private readonly string _key;
-    internal HttpClient Client { get; }
-    internal SessionReply AuthReply { get; }
+    internal HttpClient Client
+    {
+        get;
+    }
+    internal SessionReply AuthReply
+    {
+        get;
+    }
 
     private IsolatedHttpHost(WebApplication app, HttpClient client, string key, SessionReply reply)
     {
@@ -48,14 +54,19 @@ internal sealed class IsolatedHttpHost : IAsyncDisposable
         var key = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions
         {
-            Args = Array.Empty<string>(), EnvironmentName = "Development"
+            Args = Array.Empty<string>(),
+            EnvironmentName = "Development"
         });
         builder.Configuration.Sources.Clear();
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["Jwt:Issuer"] = "isolated-tests", ["Jwt:Audience"] = "isolated-tests-api", ["Jwt:Key"] = key,
-            ["Jwt:AccessTokenMinutes"] = "15", ["Auth:BaseUrl"] = "https://auth.example.test/",
-            ["RateLimit:GeneralEnabled"] = "true", ["RateLimit:GeneralPermitLimit"] = permitLimit.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["Jwt:Issuer"] = "isolated-tests",
+            ["Jwt:Audience"] = "isolated-tests-api",
+            ["Jwt:Key"] = key,
+            ["Jwt:AccessTokenMinutes"] = "15",
+            ["Auth:BaseUrl"] = "https://auth.example.test/",
+            ["RateLimit:GeneralEnabled"] = "true",
+            ["RateLimit:GeneralPermitLimit"] = permitLimit.ToString(System.Globalization.CultureInfo.InvariantCulture),
             ["RateLimit:GeneralWindowSeconds"] = "3600"
         });
         builder.Logging.ClearProviders();
@@ -83,7 +94,8 @@ internal sealed class IsolatedHttpHost : IAsyncDisposable
         }
         if (realtimeService is not null)
         {
-            if (!remote) throw new ArgumentException("Realtime requires remote session validation.");
+            if (!remote)
+                throw new ArgumentException("Realtime requires remote session validation.");
             builder.Services.AddOrqelithTenantRealtime(realtimeService);
         }
         configure?.Invoke(builder.Services);
@@ -104,7 +116,8 @@ internal sealed class IsolatedHttpHost : IAsyncDisposable
             var address = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single();
             var client = new HttpClient(new HttpClientHandler { UseProxy = false, AllowAutoRedirect = false })
             {
-                BaseAddress = new Uri(address), Timeout = TimeSpan.FromSeconds(15)
+                BaseAddress = new Uri(address),
+                Timeout = TimeSpan.FromSeconds(15)
             };
             return new IsolatedHttpHost(app, client, key, reply);
         }
@@ -121,10 +134,14 @@ internal sealed class IsolatedHttpHost : IAsyncDisposable
         bool includeSid = true, bool limited = false, string role = Roles.Operador, Guid? organizationId = null, bool privilegedMfa = false)
     {
         var claims = new List<Claim> { new(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString()), new(ClaimTypes.Role, role) };
-        if (includeSid) claims.Add(new Claim("sid", Guid.NewGuid().ToString()));
-        if (includeTenant) claims.Add(new Claim("org_id", (organizationId ?? Guid.NewGuid()).ToString()));
-        if (permission is not null) claims.Add(new Claim(Permissions.ClaimType, permission));
-        if (limited) claims.Add(new Claim(PasswordChangeRestriction.Claim, "true"));
+        if (includeSid)
+            claims.Add(new Claim("sid", Guid.NewGuid().ToString()));
+        if (includeTenant)
+            claims.Add(new Claim("org_id", (organizationId ?? Guid.NewGuid()).ToString()));
+        if (permission is not null)
+            claims.Add(new Claim(Permissions.ClaimType, permission));
+        if (limited)
+            claims.Add(new Claim(PasswordChangeRestriction.Claim, "true"));
         var now = DateTime.UtcNow;
         if (role == Roles.AdministradorGlobal && privilegedMfa)
         {
@@ -139,8 +156,10 @@ internal sealed class IsolatedHttpHost : IAsyncDisposable
     internal async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, string? token = null, object? body = null)
     {
         using var request = new HttpRequestMessage(method, path);
-        if (token is not null) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        if (body is not null) request.Content = JsonContent.Create(body);
+        if (token is not null)
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        if (body is not null)
+            request.Content = JsonContent.Create(body);
         return await Client.SendAsync(request);
     }
 
@@ -155,7 +174,10 @@ internal sealed class IsolatedHttpHost : IAsyncDisposable
     {
         Client.Dispose();
         using var stopTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-        try { await _app.StopAsync(stopTimeout.Token); }
+        try
+        {
+            await _app.StopAsync(stopTimeout.Token);
+        }
         finally { await _app.DisposeAsync(); }
     }
 
@@ -164,8 +186,14 @@ internal sealed class IsolatedHttpHost : IAsyncDisposable
         private int _calls;
         internal int Calls => Volatile.Read(ref _calls);
         internal HttpStatusCode Status { get; set; } = HttpStatusCode.NoContent;
-        internal bool Unavailable { get; set; }
-        internal bool Timeout { get; set; }
+        internal bool Unavailable
+        {
+            get; set;
+        }
+        internal bool Timeout
+        {
+            get; set;
+        }
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Interlocked.Increment(ref _calls);
@@ -173,8 +201,10 @@ internal sealed class IsolatedHttpHost : IAsyncDisposable
             Assert.Equal("/api/auth/session/validate", request.RequestUri!.AbsolutePath);
             Assert.Equal("Bearer", request.Headers.Authorization?.Scheme);
             Assert.False(string.IsNullOrWhiteSpace(request.Headers.Authorization?.Parameter));
-            if (Unavailable) throw new HttpRequestException("Synthetic network failure.");
-            if (Timeout) throw new TaskCanceledException("Synthetic timeout.");
+            if (Unavailable)
+                throw new HttpRequestException("Synthetic network failure.");
+            if (Timeout)
+                throw new TaskCanceledException("Synthetic timeout.");
             return Task.FromResult(new HttpResponseMessage(Status));
         }
     }

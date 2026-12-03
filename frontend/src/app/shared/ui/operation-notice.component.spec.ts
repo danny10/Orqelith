@@ -5,8 +5,11 @@ import { NotificationService } from './notification.service';
 afterEach(() => TestBed.resetTestingModule());
 describe('Operation notice', () => {
   it('clears the notice without emitting another toast', () => {
-    const success = vi.fn(), error = vi.fn();
-    TestBed.configureTestingModule({ providers: [{ provide: NotificationService, useValue: { success, error } }] });
+    const success = vi.fn(),
+      error = vi.fn();
+    TestBed.configureTestingModule({
+      providers: [{ provide: NotificationService, useValue: { success, error } }],
+    });
     const f = TestBed.createComponent(OperationNoticeComponent);
     f.componentRef.setInput('notice', { text: 'Saved', error: false });
     f.detectChanges();

@@ -14,7 +14,10 @@ public sealed class UpdateCobroDto : IValidatableObject
     private DateOnly? _fechaVencimiento;
 
     [JsonRequired, Required, MinLength(8), MaxLength(8)]
-    public byte[]? RowVersion { get; set; }
+    public byte[]? RowVersion
+    {
+        get; set;
+    }
 
     [StringLength(500, MinimumLength = 3)]
     public string? Descripcion

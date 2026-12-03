@@ -45,12 +45,14 @@ public sealed class MembresiasRepository(AuthDbContext db, TimeProvider? clock =
 
     public async Task<PagedResponseDto<MiembroItem>> Members(Guid org, MiembrosListRequestDto request, CancellationToken ct, bool paginated = true)
     {
-        if (paginated) PageBounds.Validate(request.Pagina, request.TamanoPagina);
+        if (paginated)
+            PageBounds.Validate(request.Pagina, request.TamanoPagina);
         var (sort, asc) = ListRules.ValidateSort(request, "nombre", "nombre", "email", "rol", "activa");
         var text = ListRules.Text(request.Busqueda, 256);
         var role = ListRules.Text(request.Rol, 40);
         var query = db.Membresias.AsNoTracking().Where(m => m.OrganizacionId == org);
-        if (request.UsuarioId.HasValue) query = query.Where(m => m.UsuarioId == request.UsuarioId.Value);
+        if (request.UsuarioId.HasValue)
+            query = query.Where(m => m.UsuarioId == request.UsuarioId.Value);
         if (text != null)
             query = query.Where(m => m.Usuario.NombreCompleto.Contains(text) || (m.Usuario.Email != null && m.Usuario.Email.Contains(text)));
         if (role != null)

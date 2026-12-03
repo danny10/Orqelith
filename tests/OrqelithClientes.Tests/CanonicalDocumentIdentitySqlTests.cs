@@ -27,8 +27,12 @@ public sealed class CanonicalDocumentIdentitySqlTests
 
     private static CreatePersonaDto Person(string doc) => new()
     {
-        TipoPersona = TipoPersona.Natural, TipoDocumento = "CC", NumeroDocumento = doc,
-        Nombres = "Synthetic", Apellidos = "Test", Email = "document@example.test"
+        TipoPersona = TipoPersona.Natural,
+        TipoDocumento = "CC",
+        NumeroDocumento = doc,
+        Nombres = "Synthetic",
+        Apellidos = "Test",
+        Email = "document@example.test"
     };
 
     private static PersonaService Service(ClientesDbContext db) => new(new PersonaRepository(db), new AllowModuleAdmissionForTest());
@@ -51,7 +55,10 @@ public sealed class CanonicalDocumentIdentitySqlTests
             var companies = new EmpresaService(new EmpresaRepository(db), new AllowModuleAdmissionForTest());
             await Assert.ThrowsAsync<ConflictException>(() => companies.CreateAsync(new CrearEmpresaDto
             {
-                TipoDocumento = "CC", NumeroDocumento = "001234", RazonSocial = "Synthetic Company", Email = "company@example.test"
+                TipoDocumento = "CC",
+                NumeroDocumento = "001234",
+                RazonSocial = "Synthetic Company",
+                Email = "company@example.test"
             }, actor));
             await using var other = new ClientesDbContext(options, new TenantTestScope(Guid.NewGuid()));
             Assert.Equal("001234", (await Service(other).CreateAsync(Person("001234"), actor)).NumeroDocumento);

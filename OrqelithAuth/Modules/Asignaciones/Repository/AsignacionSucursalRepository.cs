@@ -36,8 +36,10 @@ public sealed class AsignacionSucursalRepository(AuthDbContext db)
     internal async Task<(int Total, List<Member> Members, Dictionary<Guid, AsignacionSucursal> Grants)> PageAsync(Guid org, Guid sucursal, int pagina, int size, CancellationToken ct, Guid? id = null, string? term = null, bool paginated = true)
     {
         var query = Members(org);
-        if (id.HasValue) query = query.Where(m => m.UsuarioId == id.Value);
-        if (term is not null) query = query.Where(m => m.Usuario.NombreCompleto.Contains(term));
+        if (id.HasValue)
+            query = query.Where(m => m.UsuarioId == id.Value);
+        if (term is not null)
+            query = query.Where(m => m.Usuario.NombreCompleto.Contains(term));
         var total = paginated ? await query.CountAsync(ct) : 0;
         var ordered = query.OrderBy(m => m.Usuario.NombreCompleto).ThenBy(m => m.UsuarioId);
         var window = paginated ? ordered.Skip((pagina - 1) * size).Take(size + 1) : ordered.Take(size);
@@ -65,8 +67,10 @@ public sealed class AsignacionSucursalRepository(AuthDbContext db)
     internal async Task<(int Total, List<SucursalPropiaDto> Rows)> OwnPageAsync(Guid org, Guid usuario, int pagina, int size, CancellationToken ct, Guid? id = null, string? term = null, bool paginated = true)
     {
         var query = SucursalesVigentes(org, usuario);
-        if (id.HasValue) query = query.Where(u => u.Id == id.Value);
-        if (term is not null) query = query.Where(u => u.Codigo.Contains(term) || u.Nombre.Contains(term));
+        if (id.HasValue)
+            query = query.Where(u => u.Id == id.Value);
+        if (term is not null)
+            query = query.Where(u => u.Codigo.Contains(term) || u.Nombre.Contains(term));
         var total = paginated ? await query.CountAsync(ct) : 0;
         var ordered = query.OrderBy(u => u.Codigo).ThenBy(u => u.Id);
         var window = paginated ? ordered.Skip((pagina - 1) * size).Take(size + 1) : ordered.Take(size);

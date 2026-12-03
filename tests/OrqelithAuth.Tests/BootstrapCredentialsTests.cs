@@ -11,7 +11,11 @@ public sealed class BootstrapCredentialsTests
     public void PreservesUnicodeAndPasswordWhitespace()
     {
         const string password = " Synthetic!Ábc123 ";
-        var input = Convert.ToBase64String(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { Email = " synthetic@example.test ", Password = password })));
+        var input = Convert.ToBase64String(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new
+        {
+            Email = " synthetic@example.test ",
+            Password = password
+        })));
         var result = BootstrapCredentials.Read(new StringReader(input));
         Assert.Equal("synthetic@example.test", result.Email);
         Assert.Equal(password, result.Password);

@@ -561,7 +561,12 @@ export class OrganizationMembersComponent {
           this.mode.set('none');
           return;
         }
-        this.performBatch(executeMemberBatch(this.api, command), command.mode, result.omitted, onConflict);
+        this.performBatch(
+          executeMemberBatch(this.api, command),
+          command.mode,
+          result.omitted,
+          onConflict,
+        );
       });
   }
   private reviewConflict(

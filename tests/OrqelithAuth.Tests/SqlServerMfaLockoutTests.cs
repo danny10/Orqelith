@@ -43,7 +43,9 @@ public sealed class SqlServerMfaLockoutTests
         services.AddScoped<IAuthService, AuthService>();
         services.AddSingleton(new JwtFunctions(Options.Create(new JwtOptions
         {
-            Issuer = "test", Audience = "test", Key = new string('X', 64)
+            Issuer = "test",
+            Audience = "test",
+            Key = new string('X', 64)
         })));
         services.AddScoped<MfaRepository>();
         services.AddScoped<MfaService>();
@@ -59,8 +61,12 @@ public sealed class SqlServerMfaLockoutTests
             var now = DateTimeOffset.UtcNow;
             db.RefreshTokens.Add(new RefreshToken
             {
-                UsuarioId = user.Id, SesionId = Guid.NewGuid(), ContextoId = Guid.NewGuid(),
-                InicioSesionUtc = now, UltimaActividadUtc = now, ExpiraUtc = now.AddHours(8),
+                UsuarioId = user.Id,
+                SesionId = Guid.NewGuid(),
+                ContextoId = Guid.NewGuid(),
+                InicioSesionUtc = now,
+                UltimaActividadUtc = now,
+                ExpiraUtc = now.AddHours(8),
                 TokenHash = JwtFunctions.Hash(JwtFunctions.NewRefreshToken())
             });
             await db.SaveChangesAsync();

@@ -47,8 +47,11 @@ public sealed class PasswordRecoveryQueue(AuthDbContext db, IDataProtectionProvi
         var id = Guid.NewGuid();
         var request = new PasswordRecoveryRequest
         {
-            Id = id, ProtectedEmail = Protector(id).Protect(email),
-            CreatedUtc = now, ExpiresUtc = now.AddMinutes(30), AvailableUtc = now
+            Id = id,
+            ProtectedEmail = Protector(id).Protect(email),
+            CreatedUtc = now,
+            ExpiresUtc = now.AddMinutes(30),
+            AvailableUtc = now
         };
         try
         {
@@ -81,7 +84,8 @@ public sealed class PasswordRecoveryQueue(AuthDbContext db, IDataProtectionProvi
             .Where(r => r.AvailableUtc <= now && r.ExpiresUtc > now && r.AttemptCount < MaxAttempts)
             .OrderBy(r => r.AvailableUtc).ThenBy(r => r.CreatedUtc).ThenBy(r => r.Id)
             .FirstOrDefaultAsync(cancellationToken);
-        if (candidate is null) return null;
+        if (candidate is null)
+            return null;
         var lease = Guid.NewGuid();
         // Compare-and-set avoids double claim even with multiple workers. No transaction held across SMTP.
         var changed = await db.PasswordRecoveryRequests.Where(r => r.Id == candidate.Id && r.AvailableUtc <= now &&

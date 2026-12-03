@@ -85,7 +85,11 @@ public sealed class SqlServerLoginConcurrencyTests
                     {
                         var auth = scope.ServiceProvider.GetRequiredService<AuthService>();
                         await Assert.ThrowsAsync<DbUpdateException>(() => auth.LoginAsync(new LoginDto
-                        { Email = email, Password = "TestPassword123!", CodigoMfa = codes[0] }, "audit-failure"));
+                        {
+                            Email = email,
+                            Password = "TestPassword123!",
+                            CodigoMfa = codes[0]
+                        }, "audit-failure"));
                     }
                     db.ChangeTracker.Clear();
                     Assert.Empty(await db.RefreshTokens.ToListAsync());
@@ -99,7 +103,11 @@ public sealed class SqlServerLoginConcurrencyTests
                     try
                     {
                         await scope.ServiceProvider.GetRequiredService<AuthService>().LoginAsync(new LoginDto
-                        { Email = email, Password = "TestPassword123!", CodigoMfa = codes[0] }, "recovery-concurrency");
+                        {
+                            Email = email,
+                            Password = "TestPassword123!",
+                            CodigoMfa = codes[0]
+                        }, "recovery-concurrency");
                         return true;
                     }
                     catch (UnauthorizedAppException) { return false; }

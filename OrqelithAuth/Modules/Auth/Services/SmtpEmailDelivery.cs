@@ -137,22 +137,55 @@ public sealed class SmtpEmailDelivery : ISecurityEmailDelivery
 /// <summary>Bound to the existing Mail section; do not serialize or log this configuration.</summary>
 public sealed class SecurityMailOptions
 {
-    public string? Mode { get; set; }
+    public string? Mode
+    {
+        get; set;
+    }
     public MailProfileOptions Mailpit { get; set; } = new();
     public MailProfileOptions Smtp { get; set; } = new();
     // Preserve the supported flat SMTP settings as fallback.
-    public string? SmtpHost { get; set; }
-    public string? From { get; set; }
-    public int? Port { get; set; }
-    public string? Username { get; set; }
-    public string? Password { get; set; }
+    public string? SmtpHost
+    {
+        get; set;
+    }
+    public string? From
+    {
+        get; set;
+    }
+    public int? Port
+    {
+        get; set;
+    }
+    public string? Username
+    {
+        get; set;
+    }
+    public string? Password
+    {
+        get; set;
+    }
 }
 
 public sealed class MailProfileOptions
 {
-    public string? Host { get; set; }
-    public string? From { get; set; }
-    public int? Port { get; set; }
-    public string? Username { get; set; }
-    public string? Password { get; set; }
+    public string? Host
+    {
+        get; set;
+    }
+    public string? From
+    {
+        get; set;
+    }
+    public int? Port
+    {
+        get; set;
+    }
+    public string? Username
+    {
+        get; set;
+    }
+    public string? Password
+    {
+        get; set;
+    }
 }

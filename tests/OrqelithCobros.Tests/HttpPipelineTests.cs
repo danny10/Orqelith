@@ -11,9 +11,17 @@ public sealed class HttpPipelineTests
     public async Task ActualControllerRouteRejectsAnonymousAndMissingPermissionBeforeDataAccess()
     {
         await using var host = await IsolatedHttpHost.StartAsync(typeof(OrqelithCobros.Modules.Cobros.Controllers.CobrosController), remote: true);
-        using var anonymous = await host.SendAsync(HttpMethod.Post, "/api/cobros/listar", body: new { pagina = 1, tamanoPagina = 20 });
+        using var anonymous = await host.SendAsync(HttpMethod.Post, "/api/cobros/listar", body: new
+        {
+            pagina = 1,
+            tamanoPagina = 20
+        });
         Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
-        using var forbidden = await host.SendAsync(HttpMethod.Post, "/api/cobros/listar", host.Token(permission: null), new { pagina = 1, tamanoPagina = 20 });
+        using var forbidden = await host.SendAsync(HttpMethod.Post, "/api/cobros/listar", host.Token(permission: null), new
+        {
+            pagina = 1,
+            tamanoPagina = 20
+        });
         Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
         using var success = await host.SendAsync(HttpMethod.Get, "/test/protected", host.Token());
         Assert.Equal(HttpStatusCode.NoContent, success.StatusCode);

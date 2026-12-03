@@ -23,7 +23,10 @@ public sealed class UpdatePersonaDto : IValidatableObject
     private bool _activo;
 
     [JsonRequired, Required, MinLength(8), MaxLength(8)]
-    public byte[]? RowVersion { get; set; }
+    public byte[]? RowVersion
+    {
+        get; set;
+    }
 
     [StringLength(ClienteFieldLimits.Nombres)]
     public string? Nombres

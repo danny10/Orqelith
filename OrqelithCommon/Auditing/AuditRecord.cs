@@ -27,12 +27,12 @@ public sealed class AuditRecord
     [Column("FECHA_UTC")] public DateTimeOffset FechaUtc { get; set; } = DateTimeOffset.UtcNow;
     public static AuditRecord Create(Guid organizationId, Guid? actorId, string resourceType,
         Guid resourceId, string operation, TimeProvider? clock = null) => new()
-    {
-        OrganizacionId = organizationId,
-        ActorId = actorId,
-        TipoRegistro = resourceType,
-        RegistroId = resourceId,
-        Operacion = operation,
-        FechaUtc = (clock ?? TimeProvider.System).GetUtcNow()
-    };
+        {
+            OrganizacionId = organizationId,
+            ActorId = actorId,
+            TipoRegistro = resourceType,
+            RegistroId = resourceId,
+            Operacion = operation,
+            FechaUtc = (clock ?? TimeProvider.System).GetUtcNow()
+        };
 }

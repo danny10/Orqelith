@@ -57,7 +57,8 @@ public sealed class OrganizacionesRepository(AuthDbContext db, TimeProvider? clo
         var query = db.Organizaciones.AsNoTracking();
         if (ids is not null)
             query = query.Where(o => ids.Contains(o.Id));
-        if (request.Id.HasValue) query = query.Where(o => o.Id == request.Id.Value);
+        if (request.Id.HasValue)
+            query = query.Where(o => o.Id == request.Id.Value);
         if (search is not null)
         {
             var nit = System.Text.RegularExpressions.Regex.Replace(search, @"[\s.\-]", "");
@@ -108,7 +109,8 @@ public sealed class OrganizacionesRepository(AuthDbContext db, TimeProvider? clo
 
     public async Task<PagedResponseDto<MisOrganizacionesItemDto>> Mias(MisOrganizacionesListRequestDto request, Guid userId, CancellationToken ct, bool paginated = true)
     {
-        if (paginated) PageBounds.Validate(request.Pagina, request.TamanoPagina);
+        if (paginated)
+            PageBounds.Validate(request.Pagina, request.TamanoPagina);
         var (campo, asc) = ListRules.ValidateSort(request, "nombre", "nombre", "rol");
         var nombre = ListRules.Text(request.Nombre, 180);
         var rol = ListRules.Text(request.Rol, 40);

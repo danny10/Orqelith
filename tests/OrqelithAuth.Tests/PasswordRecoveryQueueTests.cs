@@ -102,7 +102,8 @@ public sealed class PasswordRecoveryQueueTests
         services.AddScoped(_ => Service(users, mail, queue.Object));
         await using var provider = services.BuildServiceProvider();
         using var worker = new PasswordRecoveryWorker(provider.GetRequiredService<IServiceScopeFactory>(), Config(), NullLogger<PasswordRecoveryWorker>.Instance, TimeProvider.System);
-        for (var i = 0; i < 3; i++) Assert.True(await worker.ProcessOneAsync(default));
+        for (var i = 0; i < 3; i++)
+            Assert.True(await worker.ProcessOneAsync(default));
         Assert.False(await worker.ProcessOneAsync(default));
         queue.Verify(x => x.CompleteAsync(unknown, It.IsAny<CancellationToken>()), Times.Once);
         queue.Verify(x => x.CompleteAsync(second, It.IsAny<CancellationToken>()), Times.Once);

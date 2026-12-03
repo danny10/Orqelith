@@ -96,7 +96,9 @@ public sealed class MfaService(UserManager<Usuario> users, MfaRepository reposit
         await repository.SaveChangeAsync(new AuditEvent
         {
             CreadaUtc = (clock ?? TimeProvider.System).GetUtcNow(),
-            ActorId = user.Id, Accion = "MFA_RECOVERY_CODES_GENERATED", TransactionId = trace
+            ActorId = user.Id,
+            Accion = "MFA_RECOVERY_CODES_GENERATED",
+            TransactionId = trace
         });
         await transaction.CommitAsync();
         return new(codes);

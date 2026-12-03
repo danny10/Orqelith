@@ -219,7 +219,10 @@ export class SessionsComponent {
   }
 
   sortBy(field: string): void {
-    this.changeSort({ active: field, direction: this.sortField() === field && this.sortDirection() === 'asc' ? 'desc' : 'asc' });
+    this.changeSort({
+      active: field,
+      direction: this.sortField() === field && this.sortDirection() === 'asc' ? 'desc' : 'asc',
+    });
   }
 
   changeSort(event: Sort): void {

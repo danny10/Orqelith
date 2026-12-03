@@ -22,7 +22,8 @@ public sealed class RealtimeSecurityTests
     {
         var http = new DefaultHttpContext();
         http.Request.Path = path;
-        if (header is not null) http.Request.Headers.Authorization = header;
+        if (header is not null)
+            http.Request.Headers.Authorization = header;
         http.Request.QueryString = new QueryString(query);
         var context = new MessageReceivedContext(http,
             new AuthenticationScheme(JwtBearerDefaults.AuthenticationScheme, null, typeof(JwtBearerHandler)),

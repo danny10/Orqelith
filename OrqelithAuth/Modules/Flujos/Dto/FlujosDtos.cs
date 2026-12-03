@@ -30,21 +30,46 @@ public sealed class GuardarReglaDto : IValidatableObject
     private Guid? _responsableId;
     private Guid? _segundoResponsableId;
     private bool? _activa;
-    public Guid OrganizacionId { get; set; }
-    public Guid ContextoId { get; set; }
+    public Guid OrganizacionId
+    {
+        get; set;
+    }
+    public Guid ContextoId
+    {
+        get; set;
+    }
     [Required, StringLength(40)] public string Codigo { get; set; } = string.Empty;
-    public Guid? Version { get; set; }
+    public Guid? Version
+    {
+        get; set;
+    }
     [Required, StringLength(500, MinimumLength = 5)] public string Motivo { get; set; } = string.Empty;
-    [StringLength(180)] public string? Nombre { get => _nombre; set => PatchFields.Set(_present, ref _nombre, value); }
-    public Guid? ResponsableId { get => _responsableId; set => PatchFields.Set(_present, ref _responsableId, value); }
-    public Guid? SegundoResponsableId { get => _segundoResponsableId; set => PatchFields.Set(_present, ref _segundoResponsableId, value); }
-    public bool? Activa { get => _activa; set => PatchFields.Set(_present, ref _activa, value); }
+    [StringLength(180)]
+    public string? Nombre
+    {
+        get => _nombre; set => PatchFields.Set(_present, ref _nombre, value);
+    }
+    public Guid? ResponsableId
+    {
+        get => _responsableId; set => PatchFields.Set(_present, ref _responsableId, value);
+    }
+    public Guid? SegundoResponsableId
+    {
+        get => _segundoResponsableId; set => PatchFields.Set(_present, ref _segundoResponsableId, value);
+    }
+    public bool? Activa
+    {
+        get => _activa; set => PatchFields.Set(_present, ref _activa, value);
+    }
     public bool Has(string name) => _present.Contains(name);
     public IEnumerable<ValidationResult> Validate(ValidationContext context)
     {
-        foreach (var error in PatchFields.Validate(_present, (nameof(Nombre), Nombre))) yield return error;
-        if (Has(nameof(ResponsableId)) && (!ResponsableId.HasValue || ResponsableId == Guid.Empty)) yield return new ValidationResult("Responsable obligatorio.", new[] { nameof(ResponsableId) });
-        if (Has(nameof(Activa)) && !Activa.HasValue) yield return new ValidationResult("Estado obligatorio.", new[] { nameof(Activa) });
+        foreach (var error in PatchFields.Validate(_present, (nameof(Nombre), Nombre)))
+            yield return error;
+        if (Has(nameof(ResponsableId)) && (!ResponsableId.HasValue || ResponsableId == Guid.Empty))
+            yield return new ValidationResult("Responsable obligatorio.", new[] { nameof(ResponsableId) });
+        if (Has(nameof(Activa)) && !Activa.HasValue)
+            yield return new ValidationResult("Estado obligatorio.", new[] { nameof(Activa) });
     }
 }
 public sealed record CrearSolicitudDto(Guid OrganizacionId, Guid ContextoId, Guid Id, string ReglaCodigo,

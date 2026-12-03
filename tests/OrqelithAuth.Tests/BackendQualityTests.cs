@@ -46,7 +46,10 @@ public sealed class BackendQualityTests
         var now = DateTimeOffset.Parse("2026-11-30T12:00:00Z");
         var jwt = new JwtFunctions(Options.Create(new JwtOptions
         {
-            Key = new string('k', 40), Issuer = "test", Audience = "test", AccessTokenMinutes = 90
+            Key = new string('k', 40),
+            Issuer = "test",
+            Audience = "test",
+            AccessTokenMinutes = 90
         }), new FixedClock(now));
         var user = new Usuario { Id = Guid.NewGuid() };
         Assert.Equal(now.AddMinutes(15), jwt.CreateAccessToken(user, Array.Empty<string>(), Guid.NewGuid()).ExpiresAtUtc);
@@ -73,8 +76,12 @@ public sealed class BackendQualityTests
     {
         var dto = new OrqelithAuth.Modules.Users.Dto.DatosPersonalesDto
         {
-            PrimerNombre = "Test", PrimerApellido = "User", PaisDocumento = "CO",
-            TipoDocumento = "CC", NumeroDocumento = "12345", FechaNacimiento = new DateOnly(2000, 1, 2)
+            PrimerNombre = "Test",
+            PrimerApellido = "User",
+            PaisDocumento = "CO",
+            TipoDocumento = "CC",
+            NumeroDocumento = "12345",
+            FechaNacimiento = new DateOnly(2000, 1, 2)
         };
         var before = new FixedClock(new DateTimeOffset(2000, 1, 1, 23, 59, 59, TimeSpan.Zero));
         var at = new FixedClock(new DateTimeOffset(2000, 1, 2, 0, 0, 0, TimeSpan.Zero));
@@ -85,7 +92,9 @@ public sealed class BackendQualityTests
     [Fact]
     public void AuditRecordUsesExplicitTenantActorResourceAndClock()
     {
-        var tenant = Guid.NewGuid(); var actor = Guid.NewGuid(); var resource = Guid.NewGuid();
+        var tenant = Guid.NewGuid();
+        var actor = Guid.NewGuid();
+        var resource = Guid.NewGuid();
         var now = new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
         var audit = OrqelithCommon.Auditing.AuditRecord.Create(tenant, actor, "COBRO", resource, "ACTUALIZAR", new FixedClock(now));
         Assert.Equal(tenant, audit.OrganizacionId);
@@ -102,7 +111,9 @@ public sealed class BackendQualityTests
         var cutoff = new DateTimeOffset(2026, 12, 2, 0, 0, 0, TimeSpan.Zero);
         var options = new JwtOptions
         {
-            Issuer = "test", Audience = "test-api", AccessTokenMinutes = 15,
+            Issuer = "test",
+            Audience = "test-api",
+            AccessTokenMinutes = 15,
             SigningAlgorithm = Microsoft.IdentityModel.Tokens.SecurityAlgorithms.HmacSha256,
             Key = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)),
             AcceptLegacyUntilUtc = cutoff

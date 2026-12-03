@@ -397,12 +397,14 @@ public class AuthServiceTests
         {
             service = SUT(new JwtOptions
             {
-                Issuer = "Orqelith.Tests", Audience = "Orqelith.Tests.Api",
+                Issuer = "Orqelith.Tests",
+                Audience = "Orqelith.Tests.Api",
                 Key = "ClaveLocalSoloParaPruebasDeXunit1234567890ABCDEF",
                 RefreshDeliveryKey = "synthetic-new-delivery-key-for-tests-only",
                 AcceptLegacyUntilUtc = _clock.GetUtcNow().AddMinutes(10)
             });
-            if (scenario == "new-delivery-key-late") original.RevocadoUtc = now.AddSeconds(-16);
+            if (scenario == "new-delivery-key-late")
+                original.RevocadoUtc = now.AddSeconds(-16);
         }
         if (recover)
         {
@@ -564,7 +566,9 @@ public class AuthServiceTests
     {
         var user = new Usuario
         {
-            Id = Guid.NewGuid(), Email = "audit@example.test", Activo = scenario != "disabled",
+            Id = Guid.NewGuid(),
+            Email = "audit@example.test",
+            Activo = scenario != "disabled",
             TwoFactorEnabled = true
         };
         _usuarios.Setup(x => x.FindByEmailAsync(user.Email!)).ReturnsAsync(user);
@@ -586,7 +590,8 @@ public class AuthServiceTests
             _manager.Setup(x => x.VerifyTwoFactorTokenAsync(user, TokenOptions.DefaultAuthenticatorProvider, dto.CodigoMfa)).ReturnsAsync(true);
             _manager.Setup(x => x.GetAuthenticatorKeyAsync(user)).ReturnsAsync("SYNTHETICKEY");
         }
-        if (scenario == "invalid") dto.CodigoMfa = "not-a-valid-code";
+        if (scenario == "invalid")
+            dto.CodigoMfa = "not-a-valid-code";
         if (scenario == "audit-failure")
             _security.Setup(x => x.RecordRecoveryCodeUseAsync(user.Id, trace)).ThrowsAsync(new InvalidOperationException("Synthetic audit failure"));
 

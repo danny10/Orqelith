@@ -27,7 +27,8 @@ public static class DocumentIdentity
         var original = NormalizeNumber(number);
         if (original.Length is < 1 or > 30)
             throw new BusinessException("El número de documento debe contener entre 1 y 30 caracteres.");
-        if (!UsesFormattingEquivalence(type)) return original;
+        if (!UsesFormattingEquivalence(type))
+            return original;
         // Accept only ASCII letters and digits or the explicit formatting separators.
         if (original.Any(c => !(c is >= 'A' and <= 'Z' or >= 'a' and <= 'z' or >= '0' and <= '9' or ' ' or '.' or '-')))
             throw new BusinessException("El número de documento contiene caracteres no permitidos para este tipo.");

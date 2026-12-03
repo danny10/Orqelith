@@ -26,11 +26,17 @@ public sealed class ActualizarEmpresaDto : IValidatableObject
     private string? _digitoVerificacion;
 
     [JsonRequired, Required, MinLength(8), MaxLength(8)]
-    public byte[]? RowVersion { get; set; }
+    public byte[]? RowVersion
+    {
+        get; set;
+    }
 
     // Explicit null represents a legacy company with no detail row.
     [JsonRequired, MinLength(8), MaxLength(8)]
-    public byte[]? EmpresaRowVersion { get; set; }
+    public byte[]? EmpresaRowVersion
+    {
+        get; set;
+    }
 
     [StringLength(ClienteFieldLimits.RazonSocial)]
     public string? RazonSocial

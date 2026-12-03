@@ -72,7 +72,7 @@ public sealed class CuentasPersonalesService(CuentasPersonalesRepository reposit
         if (dto.Usuario is null || dto.Usuario.VincularExistente || dto.Usuario.EnviarInvitacion || string.IsNullOrWhiteSpace(dto.Usuario.Email) || string.IsNullOrWhiteSpace(dto.Usuario.Password))
             throw new BusinessException("Registra una cuenta nueva con contraseña inicial y activación administrativa.");
         await using var tx = await repository.BeginAsync(ct);
-        await repository.LockAsync( users.NormalizeEmail(dto.Usuario.Email.Trim()) ?? dto.Usuario.Email.Trim().ToUpperInvariant());
+        await repository.LockAsync(users.NormalizeEmail(dto.Usuario.Email.Trim()) ?? dto.Usuario.Email.Trim().ToUpperInvariant());
         var (user, created) = await provisioning.Provision(dto.Usuario);
         if (!created)
             throw new ConflictException("No se permite convertir una cuenta existente.");

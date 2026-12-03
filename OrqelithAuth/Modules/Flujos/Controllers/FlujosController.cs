@@ -25,20 +25,23 @@ public sealed class FlujosController(IFlujosService service, IAuthorizationServi
     [HttpPost("reglas/buscar")]
     public async Task<IActionResult> SearchRules([FromBody] RulesListDto request, CancellationToken ct)
     {
-        if (!Contexto(out var org, out var ctx)) return Forbid();
+        if (!Contexto(out var org, out var ctx))
+            return Forbid();
         return Ok(await service.SearchRules(org, ctx, await Admin(), request, ct));
     }
     [HttpPost("solicitudes/buscar")]
     public async Task<IActionResult> SearchRequests([FromBody] RequestsListDto request, CancellationToken ct)
     {
-        if (!Contexto(out var org, out var ctx)) return Forbid();
+        if (!Contexto(out var org, out var ctx))
+            return Forbid();
         return Ok(await service.SearchRequests(org, ctx, User.RequiredUserId(), await Admin(), request, ct));
     }
     [HttpPost("responsables/buscar")]
     [Authorize(Policy = Permissions.UsuariosManage)]
     public async Task<IActionResult> SearchReviewers([FromBody] ReviewersListDto request, CancellationToken ct)
     {
-        if (!Contexto(out var org, out var ctx) || !await Admin()) return Forbid();
+        if (!Contexto(out var org, out var ctx) || !await Admin())
+            return Forbid();
         return Ok(await service.SearchReviewers(org, ctx, request, ct));
     }
 
@@ -72,8 +75,13 @@ public sealed class FlujosController(IFlujosService service, IAuthorizationServi
     [ProducesResponseType(typeof(ReglaDto), 201)]
     public async Task<IActionResult> CreateRule(GuardarReglaDto dto, CancellationToken ct)
     {
-        if (!Matches(dto.OrganizacionId, dto.ContextoId) || !await Admin()) return Forbid();
-        if (dto.Version.HasValue) return BadRequest(new { detail = "La creación no admite versión existente." });
+        if (!Matches(dto.OrganizacionId, dto.ContextoId) || !await Admin())
+            return Forbid();
+        if (dto.Version.HasValue)
+            return BadRequest(new
+            {
+                detail = "La creación no admite versión existente."
+            });
         return StatusCode(201, await service.Guardar(dto.OrganizacionId, User.RequiredUserId(), dto, HttpContext.TraceIdentifier, ct));
     }
     [HttpPatch("reglas")]
@@ -83,7 +91,11 @@ public sealed class FlujosController(IFlujosService service, IAuthorizationServi
     {
         if (!Matches(dto.OrganizacionId, dto.ContextoId) || !await Admin())
             return Forbid();
-        if (!dto.Version.HasValue || dto.Version == Guid.Empty) return BadRequest(new { detail = "Versión obligatoria." });
+        if (!dto.Version.HasValue || dto.Version == Guid.Empty)
+            return BadRequest(new
+            {
+                detail = "Versión obligatoria."
+            });
         return Ok(await service.Guardar(dto.OrganizacionId, User.RequiredUserId(), dto, HttpContext.TraceIdentifier, ct));
     }
     [HttpPost("solicitudes")]

@@ -25,16 +25,26 @@ public static class PersonaMapper
 
     public static void ApplyPatch(Persona persona, UpdatePersonaDto dto)
     {
-        if (dto.Has(nameof(dto.Nombres))) persona.Nombres = dto.Nombres?.Trim();
-        if (dto.Has(nameof(dto.Apellidos))) persona.Apellidos = dto.Apellidos?.Trim();
-        if (dto.Has(nameof(dto.RazonSocial))) persona.RazonSocial = dto.RazonSocial?.Trim();
-        if (dto.Has(nameof(dto.Email))) persona.Email = dto.Email!.Trim();
-        if (dto.Has(nameof(dto.Telefono))) persona.Telefono = dto.Telefono?.Trim();
-        if (dto.Has(nameof(dto.Direccion))) persona.Direccion = dto.Direccion?.Trim();
-        if (dto.Has(nameof(dto.Ciudad))) persona.Ciudad = dto.Ciudad?.Trim();
-        if (dto.Has(nameof(dto.Departamento))) persona.Departamento = dto.Departamento?.Trim();
-        if (dto.Has(nameof(dto.Pais))) persona.Pais = dto.Pais!.Trim();
-        if (dto.Has(nameof(dto.Activo))) persona.Activo = dto.Activo;
+        if (dto.Has(nameof(dto.Nombres)))
+            persona.Nombres = dto.Nombres?.Trim();
+        if (dto.Has(nameof(dto.Apellidos)))
+            persona.Apellidos = dto.Apellidos?.Trim();
+        if (dto.Has(nameof(dto.RazonSocial)))
+            persona.RazonSocial = dto.RazonSocial?.Trim();
+        if (dto.Has(nameof(dto.Email)))
+            persona.Email = dto.Email!.Trim();
+        if (dto.Has(nameof(dto.Telefono)))
+            persona.Telefono = dto.Telefono?.Trim();
+        if (dto.Has(nameof(dto.Direccion)))
+            persona.Direccion = dto.Direccion?.Trim();
+        if (dto.Has(nameof(dto.Ciudad)))
+            persona.Ciudad = dto.Ciudad?.Trim();
+        if (dto.Has(nameof(dto.Departamento)))
+            persona.Departamento = dto.Departamento?.Trim();
+        if (dto.Has(nameof(dto.Pais)))
+            persona.Pais = dto.Pais!.Trim();
+        if (dto.Has(nameof(dto.Activo)))
+            persona.Activo = dto.Activo;
     }
 
     private static string DisplayName(Persona p) => p.TipoPersona == TipoPersona.Juridica

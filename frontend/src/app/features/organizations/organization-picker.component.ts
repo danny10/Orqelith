@@ -19,12 +19,7 @@ import { SessionStore } from '../../core/auth/session.store';
 @Component({
   selector: 'app-organizations',
   standalone: true,
-  imports: [
-    RouterLink,
-    MatButtonModule,
-    MatProgressSpinnerModule,
-    PaginationComponent,
-  ],
+  imports: [RouterLink, MatButtonModule, MatProgressSpinnerModule, PaginationComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './organization-picker.component.css',
   template: `

@@ -106,16 +106,24 @@ public static class JwtSigningConfiguration
         var publicKeys = PublicKeys(options);
         var legacy = LegacyConfigured(options, clock) ? new SymmetricSecurityKey(Encoding.UTF8.GetBytes(options.Key)) : null;
         var algorithms = new List<string>();
-        if (legacy is not null) algorithms.Add(SecurityAlgorithms.HmacSha256);
-        if (publicKeys.Count > 0) algorithms.Add(SecurityAlgorithms.RsaSha256);
+        if (legacy is not null)
+            algorithms.Add(SecurityAlgorithms.HmacSha256);
+        if (publicKeys.Count > 0)
+            algorithms.Add(SecurityAlgorithms.RsaSha256);
         var parameters = new TokenValidationParameters
         {
-            ValidateIssuer = true, ValidIssuer = options.Issuer,
-            ValidateAudience = true, ValidAudience = options.Audience,
-            ValidAlgorithms = algorithms, ValidateIssuerSigningKey = true,
-            RequireSignedTokens = true, RequireExpirationTime = true,
-            ValidateLifetime = true, ClockSkew = TimeSpan.FromMinutes(1),
-            NameClaimType = ClaimTypes.NameIdentifier, RoleClaimType = ClaimTypes.Role,
+            ValidateIssuer = true,
+            ValidIssuer = options.Issuer,
+            ValidateAudience = true,
+            ValidAudience = options.Audience,
+            ValidAlgorithms = algorithms,
+            ValidateIssuerSigningKey = true,
+            RequireSignedTokens = true,
+            RequireExpirationTime = true,
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.FromMinutes(1),
+            NameClaimType = ClaimTypes.NameIdentifier,
+            RoleClaimType = ClaimTypes.Role,
             TryAllIssuerSigningKeys = false,
             IssuerSigningKeyResolver = (_, _, kid, _) =>
             {

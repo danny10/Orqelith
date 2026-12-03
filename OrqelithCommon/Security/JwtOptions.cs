@@ -14,7 +14,10 @@ public sealed class JwtOptions
     public string RsaPrivateKey { get; set; } = string.Empty;
     // SubjectPublicKeyInfo DER, base64, keyed by explicit kid.
     public Dictionary<string, string> RsaPublicKeys { get; set; } = new(StringComparer.Ordinal);
-    public DateTimeOffset? AcceptLegacyUntilUtc { get; set; }
+    public DateTimeOffset? AcceptLegacyUntilUtc
+    {
+        get; set;
+    }
     // Auth only. Preserve the exact legacy Key value when first migrating.
     public string RefreshDeliveryKey { get; set; } = string.Empty;
     public int AccessTokenMinutes { get; set; } = 15;

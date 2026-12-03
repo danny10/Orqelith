@@ -45,12 +45,14 @@ public sealed class GestionUsuariosRepository(AuthDbContext db, TimeProvider? cl
         var org = scope ?? request.OrganizacionId;
         // Shared identity is editable only if the administrator controls every membership, including inactive ones.
         var editableIds = db.Users.Where(u => !db.Membresias.Any(m => m.UsuarioId == u.Id && (m.Rol != CompanyRoles.Operador || !db.Membresias.Any(a => a.UsuarioId == actorId && a.OrganizacionId == m.OrganizacionId && a.Activa && a.Organizacion.Activa && a.Rol == CompanyRoles.AdministradorEmpresa)))).Select(u => u.Id);
-        if (paginated) PageBounds.Validate(request.Pagina, request.TamanoPagina);
+        if (paginated)
+            PageBounds.Validate(request.Pagina, request.TamanoPagina);
         var (sort, asc) = ListRules.ValidateSort(request, "nombre", "nombre", "email", "rol", "organizacion", "activa", "usuarioactivo");
         var search = ListRules.Text(request.Busqueda, 256);
         var role = ListRules.Text(request.Rol, 40);
         var query = db.Membresias.AsNoTracking().Where(m => !org.HasValue || m.OrganizacionId == org.Value);
-        if (request.UsuarioId.HasValue) query = query.Where(m => m.UsuarioId == request.UsuarioId.Value);
+        if (request.UsuarioId.HasValue)
+            query = query.Where(m => m.UsuarioId == request.UsuarioId.Value);
         if (search != null)
             query = query.Where(m => m.Usuario.NombreCompleto.Contains(search) || (m.Usuario.Email != null && m.Usuario.Email.Contains(search)) || ((!scope.HasValue || editableIds.Contains(m.UsuarioId)) && m.Usuario.NumeroDocumento != null && m.Usuario.NumeroDocumento.Contains(search)));
         if (role != null)
@@ -124,7 +126,8 @@ public sealed class GestionUsuariosRepository(AuthDbContext db, TimeProvider? cl
 
     public async Task<PagedResponseDto<DestinoItem>> Destinations(DestinosListDto request, Guid? scope, Guid actorId, CancellationToken ct, bool paginated = true)
     {
-        if (paginated) PageBounds.Validate(request.Pagina, request.TamanoPagina);
+        if (paginated)
+            PageBounds.Validate(request.Pagina, request.TamanoPagina);
         var (sort, asc) = ListRules.ValidateSort(request, "nombre", "nombre");
         var text = ListRules.Text(request.Nombre, 180);
         var query = db.Organizaciones.AsNoTracking().Where(o => ((!request.SoloActivas && !scope.HasValue) || o.Activa) && (!request.Id.HasValue || o.Id == request.Id.Value));

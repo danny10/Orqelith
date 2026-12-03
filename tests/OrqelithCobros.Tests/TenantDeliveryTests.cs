@@ -31,7 +31,8 @@ public sealed class TenantDeliveryTests
     {
         var claims = new List<Claim> { new(ClaimTypes.NameIdentifier, owner.ToString()), new(ClaimTypes.Role, Roles.Operador),
             new("org_id", tenant.ToString()), new("sid", Guid.NewGuid().ToString()) };
-        if (permission) claims.Add(new Claim(Permissions.ClaimType, Permissions.CobrosRead));
+        if (permission)
+            claims.Add(new Claim(Permissions.ClaimType, Permissions.CobrosRead));
         var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, "test"));
         var request = new DefaultHttpContext();
         request.Request.Path = "/hubs/tenant";
@@ -53,7 +54,9 @@ public sealed class TenantDeliveryTests
     [Fact]
     public async Task DeliveryRevalidatesOnlyEligibleTenantAndOwnerAndRemovesRevokedConnection()
     {
-        var org = Guid.NewGuid(); var owner = Guid.NewGuid(); var resource = Guid.NewGuid();
+        var org = Guid.NewGuid();
+        var owner = Guid.NewGuid();
+        var resource = Guid.NewGuid();
         var reply = new Reply();
         var sender = new Mock<ISingleClientProxy>(MockBehavior.Strict);
         sender.Setup(s => s.SendCoreAsync("entity.changed", It.Is<object?[]>(args => args.Length == 1 &&
@@ -85,7 +88,8 @@ public sealed class TenantDeliveryTests
             .ThrowsAsync(new InvalidOperationException("synthetic registration failure"));
         failed.Hub.Groups = failingGroups.Object;
         await Assert.ThrowsAsync<InvalidOperationException>(() => failed.Hub.OnConnectedAsync());
-        foreach (var c in new[] { eligible, revoked, wrongTenant, wrongOwner, denied }) await c.Hub.OnConnectedAsync();
+        foreach (var c in new[] { eligible, revoked, wrongTenant, wrongOwner, denied })
+            await c.Hub.OnConnectedAsync();
         denied.Caller.Verify(c => c.Abort(), Times.Once);
         var publisher = scope.ServiceProvider.GetRequiredService<ITenantChangePublisher>();
         await publisher.PublishAsync(org, "cobro", "updated", resource, default);

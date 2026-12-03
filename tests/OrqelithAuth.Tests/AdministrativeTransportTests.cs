@@ -29,11 +29,17 @@ public sealed class AdministrativeTransportTests
         });
         var token = host.Token();
         var actor = Guid.Parse(new JwtSecurityTokenHandler().ReadJwtToken(token).Claims.Single(c => c.Type == ClaimTypes.NameIdentifier).Value);
-        using var bad = await host.SendAsync(HttpMethod.Post, "/api/auth/mfa/enable", token, new { codigo = "abc" });
+        using var bad = await host.SendAsync(HttpMethod.Post, "/api/auth/mfa/enable", token, new
+        {
+            codigo = "abc"
+        });
         Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
         mfa.VerifyNoOtherCalls();
         mfa.Setup(s => s.EnableAsync(actor, new MfaCodeDto("123456"), It.IsAny<string>())).Returns(Task.CompletedTask);
-        using var good = await host.SendAsync(HttpMethod.Post, "/api/auth/mfa/enable", token, new { codigo = "123456" });
+        using var good = await host.SendAsync(HttpMethod.Post, "/api/auth/mfa/enable", token, new
+        {
+            codigo = "123456"
+        });
         Assert.Equal(HttpStatusCode.NoContent, good.StatusCode);
         mfa.Verify(s => s.EnableAsync(actor, new MfaCodeDto("123456"), It.IsAny<string>()), Times.Once);
     }
@@ -44,11 +50,17 @@ public sealed class AdministrativeTransportTests
         var service = new Mock<IEmailSecurityService>(MockBehavior.Strict);
         await using var host = await IsolatedHttpHost.StartAsync(typeof(EmailSecurityController), false,
             configure: services => services.AddSingleton(service.Object));
-        using var invalid = await host.SendAsync(HttpMethod.Post, "/api/auth/email/recuperacion/solicitar", body: new { email = "invalid" });
+        using var invalid = await host.SendAsync(HttpMethod.Post, "/api/auth/email/recuperacion/solicitar", body: new
+        {
+            email = "invalid"
+        });
         Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
         service.VerifyNoOtherCalls();
         service.Setup(s => s.RequestResetAsync(new ResetRequestDto("synthetic@example.test"))).Returns(Task.CompletedTask);
-        using var accepted = await host.SendAsync(HttpMethod.Post, "/api/auth/email/recuperacion/solicitar", body: new { email = "synthetic@example.test" });
+        using var accepted = await host.SendAsync(HttpMethod.Post, "/api/auth/email/recuperacion/solicitar", body: new
+        {
+            email = "synthetic@example.test"
+        });
         Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
         service.Verify(s => s.RequestResetAsync(new ResetRequestDto("synthetic@example.test")), Times.Once);
     }
@@ -86,7 +98,11 @@ public sealed class AdministrativeTransportTests
         service.Setup(s => s.Mias(It.Is<MisOrganizacionesListRequestDto>(r => r.Pagina == 1 && r.TamanoPagina == 20),
             It.Is<ClaimsPrincipal>(p => p.FindFirst(ClaimTypes.NameIdentifier)!.Value == actor), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new PagedResponseDto<MisOrganizacionesItemDto>(1, 20, 0, 0, Array.Empty<MisOrganizacionesItemDto>()));
-        using var response = await host.SendAsync(HttpMethod.Post, "/api/organizaciones/mias", token, new { pagina = 1, tamanoPagina = 20 });
+        using var response = await host.SendAsync(HttpMethod.Post, "/api/organizaciones/mias", token, new
+        {
+            pagina = 1,
+            tamanoPagina = 20
+        });
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         service.VerifyAll();
     }

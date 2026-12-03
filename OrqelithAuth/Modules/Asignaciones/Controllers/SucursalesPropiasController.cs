@@ -19,7 +19,8 @@ public sealed class SucursalesPropiasController(IAsignacionSucursalService servi
     [HttpPost("buscar")]
     public async Task<IActionResult> Search([FromBody] AssignmentsListDto request, CancellationToken ct)
     {
-        if (!User.TryBusinessContext(out var org, out var ctx)) return Forbid();
+        if (!User.TryBusinessContext(out var org, out var ctx))
+            return Forbid();
         return Ok(await service.GetOwnAsync(org, ctx, User.RequiredUserId(), request, ct));
     }
 

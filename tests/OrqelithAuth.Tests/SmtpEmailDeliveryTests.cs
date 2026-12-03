@@ -21,7 +21,8 @@ public sealed class SmtpEmailDeliveryTests
         var port = ((IPEndPoint)listener.LocalEndpoint).Port;
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["Mail:Mode"] = "Mailpit", ["Mail:Mailpit:Host"] = "127.0.0.1",
+            ["Mail:Mode"] = "Mailpit",
+            ["Mail:Mailpit:Host"] = "127.0.0.1",
             ["Mail:Mailpit:Port"] = port.ToString(System.Globalization.CultureInfo.InvariantCulture)
         }).Build();
         var host = new Mock<IHostEnvironment>();
@@ -47,7 +48,8 @@ public sealed class SmtpEmailDeliveryTests
         var options = new Mock<IOptionsMonitor<SecurityMailOptions>>();
         options.SetupGet(x => x.CurrentValue).Returns(new SecurityMailOptions
         {
-            Mode = mode, Mailpit = new MailProfileOptions { Port = port }
+            Mode = mode,
+            Mailpit = new MailProfileOptions { Port = port }
         });
         var host = new Mock<IHostEnvironment>();
         host.SetupGet(x => x.EnvironmentName).Returns(environment);

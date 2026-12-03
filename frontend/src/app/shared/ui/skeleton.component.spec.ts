@@ -9,6 +9,8 @@ describe('Skeleton accessibility', () => {
     const root = fixture.nativeElement as HTMLElement;
     expect(root.querySelectorAll('.line[aria-hidden="true"]')).toHaveLength(5);
     expect(root.querySelectorAll('[role="status"]')).toHaveLength(1);
-    expect(root.querySelector('[role="status"]')?.getAttribute('aria-label')).toBe('Cargando información');
+    expect(root.querySelector('[role="status"]')?.getAttribute('aria-label')).toBe(
+      'Cargando información',
+    );
   });
 });

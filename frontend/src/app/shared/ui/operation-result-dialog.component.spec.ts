@@ -5,10 +5,15 @@ import { OperationResultDialogComponent } from './operation-result-dialog.compon
 afterEach(() => TestBed.resetTestingModule());
 describe('Operation result actions', () => {
   it('shows only an acknowledgment when no review is available', () => {
-    TestBed.configureTestingModule({ providers: [
-      { provide: MAT_DIALOG_DATA, useValue: { success: true, title: 'Saved', description: 'Complete' } },
-      { provide: MatDialogRef, useValue: { close: vi.fn() } },
-    ] });
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: MAT_DIALOG_DATA,
+          useValue: { success: true, title: 'Saved', description: 'Complete' },
+        },
+        { provide: MatDialogRef, useValue: { close: vi.fn() } },
+      ],
+    });
     const f = TestBed.createComponent(OperationResultDialogComponent);
     f.detectChanges();
     const buttons = (f.nativeElement as HTMLElement).querySelectorAll('button');

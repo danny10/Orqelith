@@ -77,7 +77,18 @@ public sealed class SqlServerWorkflowTests
             var s = new FlujosService(new FlujosRepository(db));
             var ctx = Guid.NewGuid();
             var ct = CancellationToken.None;
-            GuardarReglaDto Rule(Guid who, Guid? version = null, string name = "Aprobación administrativa", bool active = true, Guid? second = null) => new() { OrganizacionId = a.Id, ContextoId = ctx, Codigo = "TEST", Nombre = name, ResponsableId = who, Activa = active, Version = version, Motivo = "Configuración de prueba", SegundoResponsableId = second };
+            GuardarReglaDto Rule(Guid who, Guid? version = null, string name = "Aprobación administrativa", bool active = true, Guid? second = null) => new()
+            {
+                OrganizacionId = a.Id,
+                ContextoId = ctx,
+                Codigo = "TEST",
+                Nombre = name,
+                ResponsableId = who,
+                Activa = active,
+                Version = version,
+                Motivo = "Configuración de prueba",
+                SegundoResponsableId = second
+            };
             await Assert.ThrowsAsync<ConflictException>(() => s.Guardar(a.Id, requester.Id, Rule(other.Id), "t", ct));
             var rule = await s.Guardar(a.Id, requester.Id, Rule(reviewer.Id), "t", ct);
             Assert.Empty((await s.Reglas(b.Id, ctx, 1, true, ct)).Items);

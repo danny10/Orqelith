@@ -105,41 +105,113 @@ public sealed class DatosOrganizacionPatchDto : IValidatableObject
     private readonly HashSet<string> _present = new();
     public bool Has(string name) => _present.Contains(name);
     private string? _nombre;
-    [StringLength(180)] public string? Nombre { get => _nombre; set => PatchFields.Set(_present, ref _nombre, value); }
+    [StringLength(180)]
+    public string? Nombre
+    {
+        get => _nombre; set => PatchFields.Set(_present, ref _nombre, value);
+    }
     private string? _razonSocial;
-    [StringLength(250)] public string? RazonSocial { get => _razonSocial; set => PatchFields.Set(_present, ref _razonSocial, value); }
+    [StringLength(250)]
+    public string? RazonSocial
+    {
+        get => _razonSocial; set => PatchFields.Set(_present, ref _razonSocial, value);
+    }
     private string? _nombreComercial;
-    [StringLength(180)] public string? NombreComercial { get => _nombreComercial; set => PatchFields.Set(_present, ref _nombreComercial, value); }
+    [StringLength(180)]
+    public string? NombreComercial
+    {
+        get => _nombreComercial; set => PatchFields.Set(_present, ref _nombreComercial, value);
+    }
     private string? _tipoIdentificacion;
-    [StringLength(20)] public string? TipoIdentificacion { get => _tipoIdentificacion; set => PatchFields.Set(_present, ref _tipoIdentificacion, value); }
+    [StringLength(20)]
+    public string? TipoIdentificacion
+    {
+        get => _tipoIdentificacion; set => PatchFields.Set(_present, ref _tipoIdentificacion, value);
+    }
     private string? _numeroIdentificacion;
-    [StringLength(50)] public string? NumeroIdentificacion { get => _numeroIdentificacion; set => PatchFields.Set(_present, ref _numeroIdentificacion, value); }
+    [StringLength(50)]
+    public string? NumeroIdentificacion
+    {
+        get => _numeroIdentificacion; set => PatchFields.Set(_present, ref _numeroIdentificacion, value);
+    }
     private string? _correoCorporativo;
-    [EmailAddress, StringLength(256)] public string? CorreoCorporativo { get => _correoCorporativo; set => PatchFields.Set(_present, ref _correoCorporativo, value); }
+    [EmailAddress, StringLength(256)]
+    public string? CorreoCorporativo
+    {
+        get => _correoCorporativo; set => PatchFields.Set(_present, ref _correoCorporativo, value);
+    }
     private string? _telefono;
-    [StringLength(30)] public string? Telefono { get => _telefono; set => PatchFields.Set(_present, ref _telefono, value); }
+    [StringLength(30)]
+    public string? Telefono
+    {
+        get => _telefono; set => PatchFields.Set(_present, ref _telefono, value);
+    }
     private string? _sitioWeb;
-    [StringLength(500)] public string? SitioWeb { get => _sitioWeb; set => PatchFields.Set(_present, ref _sitioWeb, value); }
+    [StringLength(500)]
+    public string? SitioWeb
+    {
+        get => _sitioWeb; set => PatchFields.Set(_present, ref _sitioWeb, value);
+    }
     private string? _pais;
-    [StringLength(2)] public string? Pais { get => _pais; set => PatchFields.Set(_present, ref _pais, value); }
+    [StringLength(2)]
+    public string? Pais
+    {
+        get => _pais; set => PatchFields.Set(_present, ref _pais, value);
+    }
     private string? _departamento;
-    [StringLength(100)] public string? Departamento { get => _departamento; set => PatchFields.Set(_present, ref _departamento, value); }
+    [StringLength(100)]
+    public string? Departamento
+    {
+        get => _departamento; set => PatchFields.Set(_present, ref _departamento, value);
+    }
     private string? _ciudad;
-    [StringLength(100)] public string? Ciudad { get => _ciudad; set => PatchFields.Set(_present, ref _ciudad, value); }
+    [StringLength(100)]
+    public string? Ciudad
+    {
+        get => _ciudad; set => PatchFields.Set(_present, ref _ciudad, value);
+    }
     private string? _direccion;
-    [StringLength(250)] public string? Direccion { get => _direccion; set => PatchFields.Set(_present, ref _direccion, value); }
+    [StringLength(250)]
+    public string? Direccion
+    {
+        get => _direccion; set => PatchFields.Set(_present, ref _direccion, value);
+    }
     private string? _codigoPostal;
-    [StringLength(20)] public string? CodigoPostal { get => _codigoPostal; set => PatchFields.Set(_present, ref _codigoPostal, value); }
+    [StringLength(20)]
+    public string? CodigoPostal
+    {
+        get => _codigoPostal; set => PatchFields.Set(_present, ref _codigoPostal, value);
+    }
     private string? _representanteLegal;
-    [StringLength(180)] public string? RepresentanteLegal { get => _representanteLegal; set => PatchFields.Set(_present, ref _representanteLegal, value); }
+    [StringLength(180)]
+    public string? RepresentanteLegal
+    {
+        get => _representanteLegal; set => PatchFields.Set(_present, ref _representanteLegal, value);
+    }
     private string? _logotipoUrl;
-    [StringLength(500)] public string? LogotipoUrl { get => _logotipoUrl; set => PatchFields.Set(_present, ref _logotipoUrl, value); }
+    [StringLength(500)]
+    public string? LogotipoUrl
+    {
+        get => _logotipoUrl; set => PatchFields.Set(_present, ref _logotipoUrl, value);
+    }
     private string? _moneda;
-    [StringLength(3)] public string? Moneda { get => _moneda; set => PatchFields.Set(_present, ref _moneda, value); }
+    [StringLength(3)]
+    public string? Moneda
+    {
+        get => _moneda; set => PatchFields.Set(_present, ref _moneda, value);
+    }
     private string? _zonaHoraria;
-    [StringLength(100)] public string? ZonaHoraria { get => _zonaHoraria; set => PatchFields.Set(_present, ref _zonaHoraria, value); }
+    [StringLength(100)]
+    public string? ZonaHoraria
+    {
+        get => _zonaHoraria; set => PatchFields.Set(_present, ref _zonaHoraria, value);
+    }
     private string? _idioma;
-    [StringLength(10)] public string? Idioma { get => _idioma; set => PatchFields.Set(_present, ref _idioma, value); }
+    [StringLength(10)]
+    public string? Idioma
+    {
+        get => _idioma; set => PatchFields.Set(_present, ref _idioma, value);
+    }
     public IEnumerable<ValidationResult> Validate(ValidationContext context) => PatchFields.Validate(_present, (nameof(Nombre), Nombre));
 }
 [System.Text.Json.Serialization.JsonUnmappedMemberHandlingAttribute(System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow)]

@@ -40,7 +40,8 @@ public sealed class GestionUsuariosController(IGestionUsuariosService service) :
         await service.EditAccess(org, id, dto, User, HttpContext.TraceIdentifier, ct);
         return NoContent();
     }
-    [HttpPost("cuentas/estado")][Authorize(Roles = CompanyRoles.AdministradorGlobal)]
+    [HttpPost("cuentas/estado")]
+    [Authorize(Roles = CompanyRoles.AdministradorGlobal)]
     [ProducesResponseType(typeof(ResultadoLoteUsuariosDto), 200)]
     public async Task<IActionResult> State(EstadoCuentasDto dto, CancellationToken ct) => Ok(await service.AccountState(dto, User, HttpContext.TraceIdentifier, ct));
 }

@@ -9,7 +9,9 @@ describe('ForbiddenComponent information', () => {
     const f = TestBed.createComponent(ForbiddenComponent);
     f.detectChanges();
     const root = f.nativeElement as HTMLElement;
-    expect(root.querySelector('main')?.textContent).toContain('No tienes permiso para acceder a esta sección.');
+    expect(root.querySelector('main')?.textContent).toContain(
+      'No tienes permiso para acceder a esta sección.',
+    );
     expect(root.querySelector('input[type="password"]')).toBeNull();
   });
 });

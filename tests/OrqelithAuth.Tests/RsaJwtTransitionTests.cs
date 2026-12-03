@@ -15,10 +15,18 @@ public sealed class RsaJwtTransitionTests
     private const string Legacy = "synthetic-test-only-key-0123456789-0123456789";
     private static JwtOptions OptionsFor(RSA rsa, string kid = "test-v1") => new()
     {
-        Issuer = "test", Audience = "test", Key = Legacy, SigningAlgorithm = "RS256",
-        RsaSigningKeyId = kid, RsaPrivateKey = Convert.ToBase64String(rsa.ExportPkcs8PrivateKey()),
-        RsaPublicKeys = new() { [kid] = Convert.ToBase64String(rsa.ExportSubjectPublicKeyInfo()) },
-        RefreshDeliveryKey = "distinct-synthetic-refresh-secret-0123456789", AcceptLegacyUntilUtc = DateTimeOffset.UtcNow.AddMinutes(10)
+        Issuer = "test",
+        Audience = "test",
+        Key = Legacy,
+        SigningAlgorithm = "RS256",
+        RsaSigningKeyId = kid,
+        RsaPrivateKey = Convert.ToBase64String(rsa.ExportPkcs8PrivateKey()),
+        RsaPublicKeys = new()
+        {
+            [kid] = Convert.ToBase64String(rsa.ExportSubjectPublicKeyInfo())
+        },
+        RefreshDeliveryKey = "distinct-synthetic-refresh-secret-0123456789",
+        AcceptLegacyUntilUtc = DateTimeOffset.UtcNow.AddMinutes(10)
     };
     private static JwtFunctions Issuer(JwtOptions config) => new(Options.Create(config));
     private static string Issue(JwtOptions config) => Issuer(config).CreateAccessToken(new Usuario { Id = Guid.NewGuid() },
@@ -26,7 +34,11 @@ public sealed class RsaJwtTransitionTests
     private static bool Accept(string token, JwtOptions config)
     {
         var handler = new JwtSecurityTokenHandler { MapInboundClaims = false };
-        try { handler.ValidateToken(token, JwtSigningConfiguration.ValidationParameters(config), out _); return true; }
+        try
+        {
+            handler.ValidateToken(token, JwtSigningConfiguration.ValidationParameters(config), out _);
+            return true;
+        }
         catch (SecurityTokenException) { return false; }
     }
 
@@ -77,7 +89,10 @@ public sealed class RsaJwtTransitionTests
 
     private sealed class TransitionClock : TimeProvider
     {
-        public DateTimeOffset Now { get; set; }
+        public DateTimeOffset Now
+        {
+            get; set;
+        }
         public override DateTimeOffset GetUtcNow() => Now;
     }
 
@@ -89,7 +104,9 @@ public sealed class RsaJwtTransitionTests
         JwtSigningConfiguration.Validate(issuer, true);
         var validator = new JwtOptions
         {
-            Issuer = issuer.Issuer, Audience = issuer.Audience, SigningAlgorithm = "RS256",
+            Issuer = issuer.Issuer,
+            Audience = issuer.Audience,
+            SigningAlgorithm = "RS256",
             RsaPublicKeys = new(issuer.RsaPublicKeys, StringComparer.Ordinal)
         };
         JwtSigningConfiguration.Validate(validator, false);

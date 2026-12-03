@@ -19,7 +19,8 @@ public sealed class PasswordRecoveryWorker(IServiceScopeFactory scopes, IConfigu
             {
                 if (configuration.GetValue("Mail:SecurityFlowsEnabled", false))
                 {
-                    if (await ProcessOneAsync(stoppingToken)) continue;
+                    if (await ProcessOneAsync(stoppingToken))
+                        continue;
                 }
                 else
                 {
@@ -48,7 +49,8 @@ public sealed class PasswordRecoveryWorker(IServiceScopeFactory scopes, IConfigu
         await using var scope = scopes.CreateAsyncScope();
         var queue = scope.ServiceProvider.GetRequiredService<IPasswordRecoveryQueue>();
         var lease = await queue.ClaimAsync(cancellationToken);
-        if (lease is null) return false;
+        if (lease is null)
+            return false;
         try
         {
             // No email or token is put in logs or in persistent queue plaintext.

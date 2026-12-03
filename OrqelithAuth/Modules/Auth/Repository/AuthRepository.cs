@@ -44,8 +44,8 @@ public sealed class AuthRepository(AuthDbContext db, TimeProvider? clock = null)
     }
     public async Task LockRefreshAsync(string hash)
     {
-            var resource = "Orqelith.Refresh." + hash;
-            await db.Database.ExecuteSqlInterpolatedAsync($@"
+        var resource = "Orqelith.Refresh." + hash;
+        await db.Database.ExecuteSqlInterpolatedAsync($@"
                 DECLARE @result int;
                 EXEC @result = sys.sp_getapplock @Resource={resource}, @LockMode='Exclusive', @LockOwner='Transaction', @LockTimeout=10000;
                 IF @result < 0 THROW 51002, 'Refresh security lock unavailable.', 1;");

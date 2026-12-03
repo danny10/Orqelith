@@ -13,7 +13,10 @@ using OrqelithCommon.Security;
 
 namespace OrqelithAuth.Modules.Password.Services;
 
-public enum PasswordChangeOutcome { Unauthorized, IncorrectPassword, Locked, Changed }
+public enum PasswordChangeOutcome
+{
+    Unauthorized, IncorrectPassword, Locked, Changed
+}
 
 public sealed class PasswordService(UserManager<Usuario> users, PasswordRepository repository, IAuthService auth, TimeProvider? clock = null) : IPasswordService
 {

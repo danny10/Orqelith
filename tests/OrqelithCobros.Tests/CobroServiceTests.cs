@@ -189,8 +189,15 @@ public class CobroServiceTests
         dto.ValorTotal = decimal.Parse(original, CultureInfo.InvariantCulture);
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(dto))));
         var key = Guid.NewGuid().ToString();
-        var cobro = new Cobro { Id = Guid.NewGuid(), PersonaId = dto.PersonaId, UsuarioId = _usuario,
-            ValorTotal = dto.ValorTotal, SaldoPendiente = dto.ValorTotal, Estado = EstadoCobro.Pendiente };
+        var cobro = new Cobro
+        {
+            Id = Guid.NewGuid(),
+            PersonaId = dto.PersonaId,
+            UsuarioId = _usuario,
+            ValorTotal = dto.ValorTotal,
+            SaldoPendiente = dto.ValorTotal,
+            Estado = EstadoCobro.Pendiente
+        };
         _idempotencia.Setup(x => x.GetAsync(_usuario, key)).ReturnsAsync(new IdempotencyRecord { RequestHash = hash, Cobro = cobro });
         dto.ValorTotal = decimal.Parse(retry, CultureInfo.InvariantCulture);
         var service = SUT();

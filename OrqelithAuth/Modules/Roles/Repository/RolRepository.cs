@@ -17,7 +17,8 @@ public sealed class RolRepository(RoleManager<IdentityRole<Guid>> roles)
         var (_, asc) = ListRules.ValidateSort(request, "nombre", "nombre");
         var nombre = ListRules.Text(request.Nombre, 80);
         var query = roles.Roles.AsNoTracking().AsQueryable();
-        if (request.Id.HasValue) query = query.Where(x => x.Id == request.Id.Value);
+        if (request.Id.HasValue)
+            query = query.Where(x => x.Id == request.Id.Value);
         if (nombre is not null)
             query = query.Where(x => x.Name != null && x.Name.Contains(nombre));
         var ordered = asc ? query.OrderBy(x => x.Name) : query.OrderByDescending(x => x.Name);

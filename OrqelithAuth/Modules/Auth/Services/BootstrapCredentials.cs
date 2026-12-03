@@ -14,8 +14,14 @@ public sealed class BootstrapCredentials
         Password = password;
     }
 
-    public string Email { get; }
-    public string Password { get; }
+    public string Email
+    {
+        get;
+    }
+    public string Password
+    {
+        get;
+    }
 
     public static BootstrapCredentials Read(TextReader reader)
     {
@@ -23,7 +29,8 @@ public sealed class BootstrapCredentials
         try
         {
             var line = reader.ReadLine();
-            if (string.IsNullOrWhiteSpace(line)) throw new FormatException();
+            if (string.IsNullOrWhiteSpace(line))
+                throw new FormatException();
             bytes = Convert.FromBase64String(line);
             using var document = JsonDocument.Parse(bytes);
             var email = document.RootElement.GetProperty("Email").GetString()?.Trim();
@@ -38,7 +45,8 @@ public sealed class BootstrapCredentials
         }
         finally
         {
-            if (bytes is not null) CryptographicOperations.ZeroMemory(bytes);
+            if (bytes is not null)
+                CryptographicOperations.ZeroMemory(bytes);
         }
     }
 }

@@ -186,12 +186,14 @@ public sealed class GestionUsuariosService(GestionUsuariosRepository repository,
             ConcurrencyVersion.RequireMatch(dto.Seleccion[i].MembresiaVersion, member.RowVersion);
             if (!organization.Activa)
                 throw new BusinessException("Organización inactiva.");
-            if (member.Activa == active) continue;
+            if (member.Activa == active)
+                continue;
             var permissions = MembresiasService.Perms(member.Rol,
                 member.Permisos.Split(',', StringSplitOptions.RemoveEmptyEntries), Global(actor));
             changes.Add((member, permissions));
         }
-        if (changes.Count == 0) return (0, sources.Count);
+        if (changes.Count == 0)
+            return (0, sources.Count);
 
         if (!active)
             await RequireRemainingAdministratorsAsync(changes, ct);
@@ -199,11 +201,21 @@ public sealed class GestionUsuariosService(GestionUsuariosRepository repository,
         var reason = dto.Motivo.Trim();
         foreach (var (member, permissions) in changes)
         {
-            var before = new { member.Rol, member.Permisos, member.Activa };
+            var before = new
+            {
+                member.Rol,
+                member.Permisos,
+                member.Activa
+            };
             member.Activa = active;
             member.Permisos = permissions;
             Audit(actor, member.OrganizacionId, "Membresia", member.UsuarioId, "MEMBRESIA_ACTUALIZADA",
-                before, new { member.Rol, member.Permisos, member.Activa }, trace, reason);
+                before, new
+                {
+                    member.Rol,
+                    member.Permisos,
+                    member.Activa
+                }, trace, reason);
         }
         await Save(ct);
 
@@ -241,14 +253,22 @@ public sealed class GestionUsuariosService(GestionUsuariosRepository repository,
             var hasAccess = access.Contains(user.Id);
             if (!((!hasAccess && user.Activo) || (hasAccess && !user.Activo && user.SuspendidoPorOrganizacion)))
                 continue;
-            var before = new { user.Activo, user.SuspendidoPorOrganizacion };
+            var before = new
+            {
+                user.Activo,
+                user.SuspendidoPorOrganizacion
+            };
             user.Activo = hasAccess;
             user.SuspendidoPorOrganizacion = !hasAccess;
             if (!(await users.UpdateAsync(user)).Succeeded)
                 throw new ConflictException("No se pudo actualizar el acceso de la cuenta.");
             Audit(actor, member.OrganizacionId, "Usuario", user.Id,
                 hasAccess ? "USUARIO_REACTIVADO_POR_MEMBRESIA" : "USUARIO_SUSPENDIDO_POR_MEMBRESIA",
-                before, new { user.Activo, user.SuspendidoPorOrganizacion }, trace, reason);
+                before, new
+                {
+                    user.Activo,
+                    user.SuspendidoPorOrganizacion
+                }, trace, reason);
         }
         await Save(ct);
         await repository.RevokeBatchAsync(ids, ct);

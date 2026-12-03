@@ -14,15 +14,21 @@ public static partial class RealtimeLogSafety
 
     public static bool ContainsCredentialMarker(string? text)
     {
-        if (string.IsNullOrEmpty(text)) return false;
+        if (string.IsNullOrEmpty(text))
+            return false;
         // URL decode at most twice to detect escaped query keys without changing request processing.
         for (var i = 0; i < 3; i++)
         {
-            if (CredentialMarker().IsMatch(text)) return true;
+            if (CredentialMarker().IsMatch(text))
+                return true;
             string decoded;
-            try { decoded = Uri.UnescapeDataString(text); }
+            try
+            {
+                decoded = Uri.UnescapeDataString(text);
+            }
             catch (UriFormatException) { return true; }
-            if (decoded == text) break;
+            if (decoded == text)
+                break;
             text = decoded;
         }
         return false;

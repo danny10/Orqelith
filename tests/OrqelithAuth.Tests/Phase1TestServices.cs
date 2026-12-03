@@ -20,10 +20,22 @@ namespace OrqelithAuth.Tests;
 
 internal sealed class Phase1TestServices
 {
-    public OrganizacionesService Organizations { get; }
-    public MembresiasService Memberships { get; }
-    public GestionUsuariosService Users { get; }
-    public CuentasPersonalesService Personal { get; }
+    public OrganizacionesService Organizations
+    {
+        get;
+    }
+    public MembresiasService Memberships
+    {
+        get;
+    }
+    public GestionUsuariosService Users
+    {
+        get;
+    }
+    public CuentasPersonalesService Personal
+    {
+        get;
+    }
 
     public Phase1TestServices(AuthDbContext db, UserManager<Usuario> users)
     {

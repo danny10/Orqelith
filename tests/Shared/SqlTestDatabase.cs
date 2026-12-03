@@ -2,7 +2,10 @@ using Microsoft.Data.SqlClient;
 
 namespace Orqelith.Tests.Shared;
 
-internal enum SqlTestHost { LocalInstance, BasicLoopback, LocalhostMaster }
+internal enum SqlTestHost
+{
+    LocalInstance, BasicLoopback, LocalhostMaster
+}
 
 internal static class SqlTestDatabase
 {

@@ -4,7 +4,10 @@ namespace OrqelithCommon.Dto;
 
 public interface IResourceResponse
 {
-    Guid Id { get; }
+    Guid Id
+    {
+        get;
+    }
 }
 
 public interface IResourceResponseEnvelope
