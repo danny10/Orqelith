@@ -152,7 +152,7 @@ async function main() {
       const alias = aliases[i], service = expectedNames[i];
       const connection = `Server=localhost;Database=${dbs[i]};Integrated Security=true;Encrypt=true;TrustServerCertificate=true;Pooling=false;`;
       const env = { ...homeEnv, ASPNETCORE_URLS: `http://127.0.0.1:${ports[alias]}`,
-        [`${alias.toUpperCase()}_DB_CONNECTION_STRING`]: connection,
+        [`TRAMAVIREL_${alias.toUpperCase()}_DB_CONNECTION_STRING`]: connection,
         ConnectionStrings__DefaultConnection: connection,
         Jwt__Issuer: 'OrqelithAuth', Jwt__Audience: 'OrqelithApis',
         Jwt__SigningAlgorithm: mode === 'HS256' ? 'HS256' : 'RS256',

@@ -16,9 +16,9 @@ if (-not (Test-Path -LiteralPath $keyDir -PathType Container) -or -not (Get-Chil
 if ($JwtMode -ceq 'Final') { $JwtLegacyUntilUtc = '' }
 Assert-TramavirelJwtSelection $root $JwtMode $JwtKid $JwtAcceptedKids $JwtLegacyUntilUtc
 $services = @(
-    @{ Name='OrqelithAuth'; Port=5101; Variable='AUTH_DB_CONNECTION_STRING'; Database='OrqelithAuthValidacion' },
-    @{ Name='OrqelithClientes'; Port=5102; Variable='CLIENTES_DB_CONNECTION_STRING'; Database='OrqelithClientesValidacion' },
-    @{ Name='OrqelithCobros'; Port=5103; Variable='COBROS_DB_CONNECTION_STRING'; Database='OrqelithCobrosValidacion' }
+    @{ Name='OrqelithAuth'; Port=5101; Variable='TRAMAVIREL_AUTH_DB_CONNECTION_STRING'; Database='OrqelithAuthValidacion' },
+    @{ Name='OrqelithClientes'; Port=5102; Variable='TRAMAVIREL_CLIENTES_DB_CONNECTION_STRING'; Database='OrqelithClientesValidacion' },
+    @{ Name='OrqelithCobros'; Port=5103; Variable='TRAMAVIREL_COBROS_DB_CONNECTION_STRING'; Database='OrqelithCobrosValidacion' }
 )
 # Validate all profiles before opening any child process; no profile overrides to connection or key store.
 foreach ($s in $services) {

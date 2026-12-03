@@ -31,7 +31,7 @@ $oldPass = [Environment]::GetEnvironmentVariable('ORQ_BOOTSTRAP_PASSWORD','Proce
 $oldEnv = [Environment]::GetEnvironmentVariable('ASPNETCORE_ENVIRONMENT','Process')
 $oldDotnetEnv = $env:DOTNET_ENVIRONMENT
 $oldKey = $env:Jwt__Key
-$oldConnection = $env:AUTH_DB_CONNECTION_STRING
+$oldConnection = $env:TRAMAVIREL_AUTH_DB_CONNECTION_STRING
 try {
     if ($fresh) { Set-TramavirelLocalEnvironment $root $service }
     # The child must not inherit legacy bootstrap variables. Send a single ASCII line
@@ -65,7 +65,7 @@ finally {
     if ($fresh) {
         $env:DOTNET_ENVIRONMENT = $oldDotnetEnv
         $env:Jwt__Key = $oldKey
-        $env:AUTH_DB_CONNECTION_STRING = $oldConnection
+        $env:TRAMAVIREL_AUTH_DB_CONNECTION_STRING = $oldConnection
     }
     $password = $null
     $privateJson = $null

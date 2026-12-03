@@ -12,9 +12,9 @@ Cada servicio usa primero la variable de conexión específica y, en su ausencia
 
 | Servicio | Variable | Configuración adicional |
 | --- | --- | --- |
-| Auth | `AUTH_DB_CONNECTION_STRING` | `Jwt__Issuer`, `Jwt__Audience`, `Jwt__Key`, opcional `Jwt__AccessTokenMinutes` |
-| Clientes | `CLIENTES_DB_CONNECTION_STRING` | Los mismos parámetros de validación JWT |
-| Cobros | `COBROS_DB_CONNECTION_STRING` | JWT + `Services__ClientesBaseUrl` |
+| Auth | `TRAMAVIREL_AUTH_DB_CONNECTION_STRING` | `Jwt__Issuer`, `Jwt__Audience`, `Jwt__Key`, opcional `Jwt__AccessTokenMinutes` |
+| Clientes | `TRAMAVIREL_CLIENTES_DB_CONNECTION_STRING` | Los mismos parámetros de validación JWT |
+| Cobros | `TRAMAVIREL_COBROS_DB_CONNECTION_STRING` | JWT + `Services__ClientesBaseUrl` |
 
 Para Cobros, usar `http://localhost:5102/` únicamente en Development local o una URL HTTPS válida en otros entornos. No subir claves de firma, credenciales, tokens ni datos reales. Los `appsettings.Development.example.json` son plantillas sin credenciales utilizables.
 

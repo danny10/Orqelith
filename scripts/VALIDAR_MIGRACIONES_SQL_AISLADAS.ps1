@@ -9,9 +9,9 @@ if ($SqlServer -notmatch '^((localhost|127\.0\.0\.1|\.|\(local\)|\(localdb\))(\\
 $root=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $id=[Guid]::NewGuid().ToString('N').Substring(0,12)
 $targets=@(
-  @{Project='OrqelithAuth';Context='AuthDbContext';Var='AUTH_DB_CONNECTION_STRING';Db="OrqelithMigAuth_$id"},
-  @{Project='OrqelithClientes';Context='ClientesDbContext';Var='CLIENTES_DB_CONNECTION_STRING';Db="OrqelithMigClientes_$id"},
-  @{Project='OrqelithCobros';Context='CobrosDbContext';Var='COBROS_DB_CONNECTION_STRING';Db="OrqelithMigCobros_$id"}
+  @{Project='OrqelithAuth';Context='AuthDbContext';Var='TRAMAVIREL_AUTH_DB_CONNECTION_STRING';Db="OrqelithMigAuth_$id"},
+  @{Project='OrqelithClientes';Context='ClientesDbContext';Var='TRAMAVIREL_CLIENTES_DB_CONNECTION_STRING';Db="OrqelithMigClientes_$id"},
+  @{Project='OrqelithCobros';Context='CobrosDbContext';Var='TRAMAVIREL_COBROS_DB_CONNECTION_STRING';Db="OrqelithMigCobros_$id"}
 )
 if (-not $Run) {
  Write-Host 'DRY RUN: creates 3 brand-new GUID-suffixed SQL databases, applies current EF migrations, leaves databases available for inspection.'
