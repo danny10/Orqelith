@@ -19,6 +19,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OrqelithClientes.Tests", "t
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OrqelithCobros.Tests", "tests\OrqelithCobros.Tests\OrqelithCobros.Tests.csproj", "{92157CC4-CB93-474E-B392-9CC667D8F9A6}"
 EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "OrqelithInventario", "OrqelithInventario\OrqelithInventario.csproj", "{D6A02C91-89F4-4F17-AD12-6A318B4F09E2}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -113,6 +115,18 @@ Global
 		{92157CC4-CB93-474E-B392-9CC667D8F9A6}.Release|x64.Build.0 = Release|Any CPU
 		{92157CC4-CB93-474E-B392-9CC667D8F9A6}.Release|x86.ActiveCfg = Release|Any CPU
 		{92157CC4-CB93-474E-B392-9CC667D8F9A6}.Release|x86.Build.0 = Release|Any CPU
+		{D6A02C91-89F4-4F17-AD12-6A318B4F09E2}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D6A02C91-89F4-4F17-AD12-6A318B4F09E2}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D6A02C91-89F4-4F17-AD12-6A318B4F09E2}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{D6A02C91-89F4-4F17-AD12-6A318B4F09E2}.Debug|x64.Build.0 = Debug|Any CPU
+		{D6A02C91-89F4-4F17-AD12-6A318B4F09E2}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{D6A02C91-89F4-4F17-AD12-6A318B4F09E2}.Debug|x86.Build.0 = Debug|Any CPU
+		{D6A02C91-89F4-4F17-AD12-6A318B4F09E2}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D6A02C91-89F4-4F17-AD12-6A318B4F09E2}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D6A02C91-89F4-4F17-AD12-6A318B4F09E2}.Release|x64.ActiveCfg = Release|Any CPU
+		{D6A02C91-89F4-4F17-AD12-6A318B4F09E2}.Release|x64.Build.0 = Release|Any CPU
+		{D6A02C91-89F4-4F17-AD12-6A318B4F09E2}.Release|x86.ActiveCfg = Release|Any CPU
+		{D6A02C91-89F4-4F17-AD12-6A318B4F09E2}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
