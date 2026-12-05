@@ -41,6 +41,14 @@ Configure `Services:ClientesBaseUrl` for Cobros to `http://localhost:5102/` **on
 
 `.github/workflows/ci.yml` restores dependencies, builds Release and runs non-SQL xUnit tests and, in a separate job, isolated SQL integration automatically on push and pull request. See [Testing](TESTING.md). [Docker Compose](DOCKER.md) provides an optional, independent SQL Server container. The Cobros-to-Clientes internal HTTP exception is limited to an explicitly enabled development-only Docker environment; production still requires HTTPS. Container execution has not been validated here. Working database migrations remain manual and require authorization. TRAMAVIREL remains a local development project; production deployment and CD are deferred until an approved environment and operational requirements are defined.
 
+## Frontend license policy
+
+From `frontend`, with Node.js 26.13.1 and npm 11.20.0 (validated local environment), run `npm.cmd ci`, `npm.cmd run licenses:test`, `npm.cmd run licenses` and `npm.cmd audit --audit-level=low`. On Linux use `npm` instead of `npm.cmd`. The `frontend.yml` workflow runs license tests and policy checks after dependency installation, retaining its existing audit threshold.
+
+The native Node.js and npm check replaces `license-checker` without adding dependencies. It checks the v3 lockfile, including transitive and optional dependencies, compares installed metadata and checks tree problems using `npm ls`. Only the project root is excluded. The policy accepts MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, 0BSD, BlueOak-1.0.0, MPL-2.0, Python-2.0, CC-BY-4.0, CC-BY-3.0, CC0-1.0 and the explicit expressions Apache-2.0 AND BSD-3-Clause and MIT AND CC-BY-3.0. New or unknown expressions require review; do not broaden the policy to pass CI. Missing optional dependencies are allowed, but their lockfile licenses are checked.
+
+The JSON report and exit code provide audit evidence. This check does not certify legal texts or replace review of notices, attribution, distribution obligations and MPL-2.0-covered files before distribution. It does not change TRAMAVIREL's proprietary license. npm audit results reflect known advisories at execution time.
+
 ## Approved formatting
 
 C#: four spaces, recommended 120 characters; `.editorconfig` and `dotnet format whitespace` excluding migrations, snapshots and generated source. Do not apply `dotnet format style` indiscriminately. Angular: [Frontend](FRONTEND.md) configuration and `npm.cmd run format:check`. Preserve `package-lock.json` and dependencies during formatting. Review differences and use separate format commits; do not rely solely on `git diff -w`. Hooks and CI format gates present; configure the local editor. Do not regenerate keys, migrations or MFA to start an existing installation.

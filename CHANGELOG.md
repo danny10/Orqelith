@@ -1,6 +1,7 @@
 # Cambios de la revisión vigente / Current revision changes
 
 ## Unreleased
+- Sustituir license-checker por un control nativo de licencias, eliminar glob de su cadena transitiva e integrar pruebas y política de licencias en CI. / Replace license-checker with native license checks, remove glob from its transitive chain, and integrate license tests and policy checks into CI.
 
 - Auditoría transaccional del consumo de códigos MFA, sin SMTP ni migración; rollback ante fallo de escritura. / Transactional MFA recovery-code consumption audit, without SMTP or migration; rollback on audit write failure.
 - CI frontend exige compilación de producción. / Frontend CI requires a production build.
